@@ -1,0 +1,714 @@
+{
+  "schemaVersion": 1,
+  "id": "C-01",
+  "theme": "C",
+  "title": "1台の感染PCから管理者権限が奪われる",
+  "summary": "ウイルスに感染した1台の社員PCから、管理者の資格情報が盗まれ、AD（認証基盤）と社内サーバー全体が乗っ取られる。管理者権限の扱い方と横展開の防ぎ方を考える。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 20,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 250,
+        "y": 20,
+        "width": 330,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 610,
+        "y": 20,
+        "width": 330,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 120,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "感染したPCを、インターネット越しに遠くから操っている人です。",
+          "deep": "感染端末と通信する指令サーバー（C2サーバー）を通じて、社内の端末を遠隔操作する攻撃者。"
+        }
+      },
+      {
+        "id": "n-pc-a",
+        "label": "感染PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 400,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "メールの添付ファイルを開いて、ウイルスに感染してしまった社員のPCです。",
+          "deep": "マルウェアに感染した社員端末。以前、情シス担当がドメイン管理者アカウントで保守ログインしたことがある。"
+        },
+        "weaknesses": [
+          "過去の保守ログインで、ドメイン管理者の資格情報がメモリに残っている",
+          "ローカル管理者のパスワードが全PCで同じ"
+        ]
+      },
+      {
+        "id": "n-pc-b",
+        "label": "他の社員PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 400,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "同じ部署の別の社員のPCです。",
+          "deep": "感染PCと同じセグメントの社員端末。ローカル管理者のパスワードが感染PCと共通。"
+        },
+        "weaknesses": [
+          "ローカル管理者のパスワードが全PCで同じ"
+        ]
+      },
+      {
+        "id": "n-admin",
+        "label": "情シス担当PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 500,
+        "y": 290,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員のPCやサーバーを管理する情報システム担当のPCです。",
+          "deep": "管理業務と通常業務（メール・Web閲覧）を同じ端末・同じアカウントで行っている情シス担当の端末。"
+        },
+        "weaknesses": [
+          "日常の保守でもドメイン管理者アカウントを使っている"
+        ]
+      },
+      {
+        "id": "n-dc",
+        "label": "AD（認証基盤）",
+        "kind": "directory",
+        "zoneId": "z-server",
+        "x": 770,
+        "y": 140,
+        "isAsset": true,
+        "role": {
+          "beginner": "社内のすべてのIDとパスワード、だれが何をできるかを管理する、会社の「鍵束」です。",
+          "deep": "Active Directoryのドメインコントローラー。全アカウントと権限、グループポリシーを管理し、奪われるとドメイン全体の支配につながる。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 770,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の大切なファイルが置いてある金庫です。",
+          "deep": "部署共有のファイルサーバー。アクセス権はADのグループで管理されている。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pca-c2",
+        "from": "n-pc-a",
+        "to": "n-attacker",
+        "protocol": "HTTPS（遠隔操作）",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "感染PCが外の攻撃者に「指示をください」と連絡する通り道です。",
+          "deep": "感染端末からC2サーバーへの外向き通信。通常のWeb閲覧と同じ443/TCPに紛れるため、FWでは止めにくい。"
+        },
+        "label": "遠隔操作 443/TCP"
+      },
+      {
+        "id": "e-admin-pca",
+        "from": "n-admin",
+        "to": "n-pc-a",
+        "protocol": "リモートデスクトップ",
+        "port": "3389/TCP",
+        "description": {
+          "beginner": "情シス担当が、社員のPCを遠隔で直すときに使う通り道です。",
+          "deep": "保守のためのリモートデスクトップ接続。ドメイン管理者でログオンすると、その資格情報が接続先の端末に残りうる。"
+        },
+        "label": "RDP 3389/TCP"
+      },
+      {
+        "id": "e-pca-pcb",
+        "from": "n-pc-a",
+        "to": "n-pc-b",
+        "protocol": "SMB（管理共有）",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "PCどうしでファイルをやりとりできる通り道です。",
+          "deep": "端末間の管理共有への接続。ローカル管理者の資格情報があれば、他の端末へリモートで処理を実行できる。"
+        },
+        "label": "SMB 445/TCP"
+      },
+      {
+        "id": "e-pca-dc",
+        "from": "n-pc-a",
+        "to": "n-dc",
+        "protocol": "Kerberos/LDAP",
+        "port": "88, 389/TCP",
+        "description": {
+          "beginner": "PCがADに「この人はだれか」を確認してもらう通り道です。",
+          "deep": "ドメイン参加端末からドメインコントローラーへの認証・ディレクトリ照会。全端末で必須の通信。"
+        }
+      },
+      {
+        "id": "e-pca-file",
+        "from": "n-pc-a",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "社員がファイルサーバーの共有フォルダを開く通り道です。",
+          "deep": "ファイル共有へのアクセス。アクセス可否はADのグループとアクセス権で決まる。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal",
+      "kind": "explain",
+      "level": 1,
+      "title": "社内PCとADの関係",
+      "highlight": {
+        "nodeIds": [
+          "n-pc-a",
+          "n-dc",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-pca-dc",
+          "e-pca-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員のPCは、ADでIDを確かめてもらってから、ファイルサーバーを使います。",
+          "mechanism": "AD（会社の鍵束）が「この人はこのフォルダを開けてよい」と決めています。",
+          "caution": "鍵束そのものを奪われると、会社のどの扉も開けられてしまいます。"
+        },
+        "deep": {
+          "conclusion": "社内の認証と認可はAD（ドメインコントローラー）に集約されている。",
+          "mechanism": "端末はKerberosでADから認証を受け、そのチケットでファイルサーバー等の資源にアクセスする。",
+          "caution": "集約は管理を楽にする一方、ADとドメイン管理者アカウントが単一の急所になる。"
+        }
+      }
+    },
+    {
+      "id": "s-admin-habit",
+      "kind": "explain",
+      "level": 1,
+      "title": "情シス担当の「いつものやり方」",
+      "highlight": {
+        "nodeIds": [
+          "n-admin",
+          "n-pc-a"
+        ],
+        "edgeIds": [
+          "e-admin-pca"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "情シス担当は、PCの修理にも「何でもできる管理者ID」を使っています。",
+          "mechanism": "便利なので、ふだんのPC保守でも一番強いIDでログインしています。",
+          "caution": "強いIDでログインしたPCには、そのIDの「合鍵」の情報が残ることがあります。"
+        },
+        "deep": {
+          "conclusion": "日常のPC保守にドメイン管理者アカウントを使う運用になっている。",
+          "mechanism": "対話型ログオンやリモートデスクトップで管理者がログオンすると、資格情報が端末のメモリに残りうる。",
+          "caution": "管理者が一般端末にログオンするたびに、最高権限の資格情報が盗まれうる場所が増える。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：最も守るべきものはどれ？",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "奪われると被害が一番広がる機器を1つ選んでください。",
+          "mechanism": "「それを奪えば、ほかの全部も開けられる」ものはどれかを考えます。",
+          "caution": "ファイルの中身だけでなく、鍵を管理しているものにも注目しましょう。"
+        },
+        "deep": {
+          "conclusion": "侵害時の影響範囲が最も大きいノードを選ぶ。",
+          "mechanism": "個々のデータの価値ではなく、他の資産への到達性を左右する認証基盤に注目する。",
+          "caution": "午後問題では、ADの侵害が「全サーバーの侵害」と同義になる点がよく問われる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-c2",
+      "kind": "attack",
+      "level": 2,
+      "title": "感染PCが外から操られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pc-a"
+        ],
+        "edgeIds": [
+          "e-pca-c2"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "感染したPCは、外の攻撃者に連絡し、言われたとおりに動くようになります。",
+          "mechanism": "感染PC → 攻撃者。PCの方から外へ連絡するので、外からの侵入を防ぐ壁では止まりません。",
+          "caution": "ふつうのWeb閲覧と同じ通り道を使うため、見た目では区別しにくいです。"
+        },
+        "deep": {
+          "conclusion": "感染端末がC2サーバーへ外向きに接続し、攻撃者の遠隔操作を受け付ける状態になる。",
+          "mechanism": "感染PC → C2（443/TCP）。内側から外への通信は許可されていることが多く、境界FWでは止まりにくい。",
+          "caution": "以降の攻撃はすべて感染PCを起点に、正規の社内通信として行われる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-lateral",
+      "kind": "attack",
+      "level": 2,
+      "title": "同じパスワードで他のPCへ広がる",
+      "highlight": {
+        "nodeIds": [
+          "n-pc-a",
+          "n-pc-b"
+        ],
+        "edgeIds": [
+          "e-pca-pcb"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "全PCの管理者パスワードが同じなので、1台から他のPCへも入れてしまいます。",
+          "mechanism": "感染PC → 他の社員PC。1台で盗んだパスワードが、ほかのPCの鍵にもなります。",
+          "caution": "1本の合鍵で、同じ形の鍵穴をすべて開けられる状態です。"
+        },
+        "deep": {
+          "conclusion": "共通のローカル管理者パスワードにより、感染PCから他端末へ横展開される。",
+          "mechanism": "感染PC → 他PC（SMB 445/TCP）。感染端末から得たローカル管理者の資格情報が他端末でもそのまま通る。",
+          "caution": "横展開で侵害端末が増えるほど、管理者の資格情報が残った端末に当たる確率も上がる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-dc",
+      "kind": "attack",
+      "level": 2,
+      "title": "残っていた管理者の資格情報でADを奪う",
+      "highlight": {
+        "nodeIds": [
+          "n-pc-a",
+          "n-dc"
+        ],
+        "edgeIds": [
+          "e-pca-dc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCに残っていた「何でもできる管理者ID」の情報を盗まれ、ADを乗っ取られます。",
+          "mechanism": "感染PC → AD。情シス担当が以前ログインしたときの情報が使われます。",
+          "caution": "会社の鍵束が奪われた状態です。ここからは何でもできてしまいます。"
+        },
+        "deep": {
+          "conclusion": "感染PCのメモリに残ったドメイン管理者の資格情報が窃取され、ADが掌握される。",
+          "mechanism": "感染PC → DC（Kerberos/LDAP）。窃取した資格情報で正規の管理者として認証される。",
+          "caution": "正規の管理者による正規の操作に見えるため、ログだけで不正と判断するのは難しい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 2,
+      "title": "管理者として全サーバーへ",
+      "highlight": {
+        "nodeIds": [
+          "n-pc-a",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-pca-dc",
+          "e-pca-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ADを奪った攻撃者は、ファイルサーバーを含む社内のどこにでも入れます。",
+          "mechanism": "感染PC → AD → ファイルサーバー。管理者の権限で、どのフォルダも開けられます。",
+          "caution": "データを盗むだけでなく、暗号化して身代金を要求される被害にもつながります。"
+        },
+        "deep": {
+          "conclusion": "ドメイン管理者権限で、ファイルサーバーを含むドメイン内の全資産にアクセスされる。",
+          "mechanism": "感染PC → ファイルサーバー（SMB）。ADで管理されたアクセス権は、管理者権限の前では制約にならない。",
+          "caution": "ランサムウェアの多くはこの段階で、グループポリシー等を悪用して全端末へ一斉に展開される。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "1台の感染から、どうやって会社全体に広がったかを思い出します。",
+          "caution": "どこで止めれば被害が一番小さいかも考えてみましょう。"
+        },
+        "deep": {
+          "conclusion": "初期侵入から権限昇格、全体掌握までの順に並べる。",
+          "mechanism": "遠隔操作の確立 → 横展開 → 特権の窃取 → 資産への到達、という典型的な流れに当てはめる。",
+          "caution": "各段階に対応する対策（検知、パスワードの個別化、特権の分離）を対で整理しておく。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "感染を前提に、広がらない仕組みを作る",
+      "highlight": {
+        "nodeIds": [
+          "n-pc-a",
+          "n-admin"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-edr",
+        "cm-laps",
+        "cm-tier"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "1台の感染は防ぎきれない前提で、早く気づき、広がらないようにします。",
+          "mechanism": "気づく仕組み、パスワードを共通にしない仕組み、管理者IDを守る仕組みを重ねます。",
+          "caution": "対策ごとに、どの段階の攻撃を止めるかが違います。付け外しして確かめてください。"
+        },
+        "deep": {
+          "conclusion": "侵入を前提に、検知（EDR）、横展開の抑止（LAPS）、特権の保護（管理者権限の分離）を組み合わせる。",
+          "mechanism": "各対策は攻撃の異なる段階を断ち切る。特権の分離は、被害を「1台の感染」に留める最も効果の大きい対策である。",
+          "caution": "どれか1つでは足りない。特にEDRは検知と対応の体制がなければ効果が出ない。"
+        }
+      },
+      "presenterNote": "管理者権限の分離だけを選ぶと、ADとファイルサーバーへの経路が止まることを見せてください。横展開（他PC）は残る点も確認します。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：LAPSで防げること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "LAPSが何を変える対策かを思い出して答えてください。",
+          "mechanism": "「全PCで同じパスワード」が、どの攻撃に使われていたかを考えます。",
+          "caution": "パスワードを変えても、管理者IDの扱い方が同じなら防げない攻撃もあります。"
+        },
+        "deep": {
+          "conclusion": "LAPSが断ち切る攻撃段階を選ぶ。",
+          "mechanism": "LAPSが管理するのはローカル管理者のパスワードであり、ドメインアカウントには作用しない。",
+          "caution": "対策の適用範囲（ローカルかドメインか）を取り違えると、対策の効果を過大評価する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "対策が「守っていない場所」はどこかを考えます。",
+          "caution": "対策を入れても、危険がゼロになるわけではありません。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "各対策の前提（検知できること、管理端末が安全であること）が崩れる場合を考える。",
+          "caution": "残存リスクは、管理専用端末の保護、ログ監視、バックアップの隔離などで受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-edr",
+      "name": "EDR（端末の監視と隔離）",
+      "summary": {
+        "beginner": "PCの怪しい動きを見張り、見つけたらそのPCをネットワークから切り離します。",
+        "deep": "端末の挙動を常時記録・分析し、不審な通信やプロセスを検知したら端末をネットワークから隔離する。"
+      },
+      "targetNodeIds": [
+        "n-pc-a"
+      ],
+      "blocksEdgeIds": [
+        "e-pca-c2"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-c2"
+      ],
+      "businessImpact": {
+        "beginner": "アラートを確かめる担当者が必要です。まちがいで仕事中のPCが切り離されることもあります。",
+        "deep": "アラートを24時間監視・判断する体制（自社SOCまたは外部委託）が必要。誤検知による業務端末の隔離も起こりうる。"
+      },
+      "residualRisk": {
+        "beginner": "見張りに気づかれないように動く攻撃や、気づいてから対応するまでの間の被害は残ります。",
+        "deep": "検知を回避する手口や、検知から隔離までの間に行われる操作は防げない。アラートを放置すれば効果はない。"
+      }
+    },
+    {
+      "id": "cm-laps",
+      "name": "LAPS（ローカル管理者パスワードの個別化）",
+      "summary": {
+        "beginner": "PCごとに管理者パスワードを別々の長いものにし、自動で定期的に変えます。",
+        "deep": "端末ごとにローカル管理者パスワードを自動生成・定期変更し、ADで安全に保管する。"
+      },
+      "targetNodeIds": [
+        "n-pc-a",
+        "n-pc-b"
+      ],
+      "blocksEdgeIds": [
+        "e-pca-pcb"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-lateral"
+      ],
+      "businessImpact": {
+        "beginner": "PCの修理のときに、そのPC用のパスワードを調べる手間が増えます。",
+        "deep": "保守時にパスワードを都度参照する運用になる。参照権限の設計と、参照操作のログ確認が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "会社全体で使う管理者IDの情報が盗まれた場合は防げません。",
+        "deep": "ドメインアカウントの資格情報には作用しない。ドメイン管理者の資格情報が端末に残る運用のままでは、ADの掌握は防げない。"
+      }
+    },
+    {
+      "id": "cm-tier",
+      "name": "管理者権限の分離",
+      "summary": {
+        "beginner": "「何でもできる管理者ID」は、ADを管理する専用のPCでしか使わないルールにします。",
+        "deep": "ドメイン管理者は管理専用端末からDCの管理にのみ使用し、一般端末へのログオンを禁止する。PC保守には別の限定権限アカウントを使う。"
+      },
+      "targetNodeIds": [
+        "n-admin",
+        "n-dc"
+      ],
+      "blocksEdgeIds": [
+        "e-pca-dc",
+        "e-pca-file"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-dc",
+        "s-attack-file"
+      ],
+      "businessImpact": {
+        "beginner": "管理用のIDとPCが増え、情シス担当の作業手順が変わります。",
+        "deep": "管理用アカウントと管理専用端末の追加、作業手順の変更が必要になる。ログオン制限はグループポリシー等で強制する。"
+      },
+      "residualRisk": {
+        "beginner": "管理専用のPCそのものが感染すると防げません。",
+        "deep": "管理専用端末が侵害された場合や、DC自体の脆弱性を突かれた場合は防げない。管理端末の厳重な保護が前提となる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 1,
+      "question": "奪われたときに被害が最も広がるのはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-dc"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはAD（認証基盤）です。",
+          "mechanism": "ADは会社の鍵束なので、奪われるとファイルサーバーも含めて全部開けられてしまいます。",
+          "caution": "ファイルサーバーも大切ですが、ADを守ることがそのままファイルを守ることにもなります。"
+        },
+        "deep": {
+          "conclusion": "ADのドメインコントローラーである。",
+          "mechanism": "全アカウントと権限を管理しており、掌握されるとドメイン内の全資産に到達可能になる。",
+          "caution": "ADの侵害からの復旧は、全アカウントのリセットや再構築を伴い、長期化しやすい。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-dc",
+          "text": "盗んだ管理者IDでADにログインする"
+        },
+        {
+          "id": "o-c2",
+          "text": "感染PCが外の攻撃者と通信を始める"
+        },
+        {
+          "id": "o-file",
+          "text": "ファイルサーバーのデータを盗み出す"
+        },
+        {
+          "id": "o-cred",
+          "text": "感染PCに残っていた管理者IDの情報を盗む"
+        }
+      ],
+      "answerOrder": [
+        "o-c2",
+        "o-cred",
+        "o-dc",
+        "o-file"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "外と通信 → 管理者IDを盗む → ADにログイン → データを盗む、の順です。",
+          "mechanism": "1台の感染PCに強いIDの情報が残っていたことが、被害を会社全体に広げました。",
+          "caution": "強いIDを一般のPCで使わなければ、2つ目の段階で止まります。"
+        },
+        "deep": {
+          "conclusion": "C2確立 → 資格情報の窃取 → ADの掌握 → 資産への到達、の順である。",
+          "mechanism": "権限昇格の鍵は、一般端末に残った特権アカウントの資格情報だった。",
+          "caution": "特権アカウントの使用範囲を限定すれば、資格情報窃取の段階で攻撃の伸びが止まる。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "LAPSを導入したときに断ち切れる攻撃はどれですか。",
+      "choices": [
+        {
+          "id": "c-c2",
+          "text": "感染PCが外の攻撃者と通信すること"
+        },
+        {
+          "id": "c-lateral",
+          "text": "共通のローカル管理者パスワードで、他のPCへ広がること"
+        },
+        {
+          "id": "c-dc",
+          "text": "PCに残っていたドメイン管理者の情報でADにログインすること"
+        },
+        {
+          "id": "c-mail",
+          "text": "メールの添付ファイルからPCが感染すること"
+        }
+      ],
+      "answerId": "c-lateral",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「共通のパスワードで、他のPCへ広がること」です。",
+          "mechanism": "LAPSはPCごとにパスワードを変えるので、1台で盗んだパスワードが他のPCで使えなくなります。",
+          "caution": "会社全体の管理者IDの問題は、LAPSでは解決しません。"
+        },
+        "deep": {
+          "conclusion": "正解は、共通のローカル管理者パスワードを使った横展開である。",
+          "mechanism": "LAPSは端末ごとにローカル管理者パスワードを一意にし、資格情報の使い回しによる横展開を防ぐ。",
+          "caution": "ドメイン管理者の資格情報窃取には、管理者権限の分離が必要である。LAPSと混同しない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "EDR・LAPS・管理者権限の分離をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-admin-pc",
+          "text": "ADを管理する専用PCそのものが感染する"
+        },
+        {
+          "id": "r-shared-pw",
+          "text": "全PC共通の管理者パスワードで、他のPCに広がる"
+        },
+        {
+          "id": "r-evade",
+          "text": "EDRに気づかれない手口で、感染PCが操られ続ける"
+        },
+        {
+          "id": "r-cached",
+          "text": "一般のPCに残ったドメイン管理者の情報で、ADにログインされる"
+        }
+      ],
+      "answerIds": [
+        "r-admin-pc",
+        "r-evade"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「管理専用PCの感染」と「EDRに気づかれない手口」です。",
+          "mechanism": "どちらも、対策が前提にしている「管理PCは安全」「見張りが気づく」が崩れる場合です。",
+          "caution": "共通パスワードと、一般PCに残る管理者IDは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理専用端末の侵害と、EDRの検知回避である。",
+          "mechanism": "権限分離は管理端末の安全性を、EDRは検知できることを前提とする。前提が崩れると効果を失う。",
+          "caution": "管理専用端末はインターネット閲覧やメールに使わない。ADのバックアップはドメインから隔離して保管する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "1台の感染は防ぎきれない。被害を1台で止められるかどうかは、管理者権限の扱い方で決まる。",
+    "全PCで共通のパスワードは横展開の近道になる。LAPSで端末ごとに変える。",
+    "ドメイン管理者は管理専用の端末でだけ使う。一般PCにログオンすると資格情報が残る。"
+  ]
+}

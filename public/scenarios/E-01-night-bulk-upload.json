@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 1,
+  "id": "E-01",
+  "theme": "E",
+  "title": "深夜の不審な大量通信に気づいたら",
+  "summary": "深夜2時、社内のPCから外部へ大量のデータが送られているというアラートが出た。構成図のどこを見て、どう切り分け、だれにつなぐかを順にたどる。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "DMZ",
+        "kind": "dmz",
+        "x": 250,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 480,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 730,
+        "y": 20,
+        "width": 210,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-ext",
+        "label": "不明な外部サーバー",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 120,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社が取引していない、正体の分からない外部のサーバーです。",
+          "deep": "業務上の取引実績がない宛先。取得から日が浅いドメインや、一般的なクラウドストレージを装う場合もある。"
+        }
+      },
+      {
+        "id": "n-proxy",
+        "label": "Webプロキシ",
+        "kind": "proxy",
+        "zoneId": "z-dmz",
+        "x": 350,
+        "y": 270,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内から外へのWeb通信がすべて通る窓口で、だれがどこにどれだけ送ったかの記録が残ります。",
+          "deep": "外向きWeb通信の中継点。送信元IP・ユーザー・宛先URL・送受信量・時刻のアクセスログを記録し、ログ管理サーバーへ転送する。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "経理部のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 590,
+        "y": 140,
+        "isAsset": true,
+        "role": {
+          "beginner": "経理部の社員が使うPCです。請求書や取引先の情報が入っています。",
+          "deep": "経理部の社員端末。取引先情報や請求データを扱っており、外部への大量送信の送信元として検知された。"
+        }
+      },
+      {
+        "id": "n-admin",
+        "label": "情シス担当（あなた）",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 590,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "アラートを受け取った、情報システム担当のあなたです。",
+          "deep": "当番としてアラートを受けた情報システム担当。初動対応とCSIRTへのエスカレーションを担う。"
+        }
+      },
+      {
+        "id": "n-log",
+        "label": "ログ管理サーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 835,
+        "y": 270,
+        "isAsset": false,
+        "role": {
+          "beginner": "いろいろな機器の記録を集めて、おかしな動きがあれば知らせてくれるサーバーです。",
+          "deep": "各機器のログを集約し、相関分析とアラート通知を行うサーバー（SIEM）。各機器の時刻がそろっていることが分析の前提。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pc-proxy",
+        "from": "n-pc",
+        "to": "n-proxy",
+        "protocol": "HTTP/HTTPS",
+        "port": "8080/TCP",
+        "description": {
+          "beginner": "経理部のPCが、外へ通信するときにプロキシへ頼む通り道です。",
+          "deep": "社内端末からプロキシへの接続。外向きWeb通信はすべてプロキシ経由に強制されている。"
+        }
+      },
+      {
+        "id": "e-proxy-ext",
+        "from": "n-proxy",
+        "to": "n-ext",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "プロキシから外部のサーバーへ、データが送られた通り道です。",
+          "deep": "プロキシから外部宛先へのHTTPS通信。中身は暗号化されているが、宛先と送信量はプロキシのログで確認できる。"
+        }
+      },
+      {
+        "id": "e-proxy-log",
+        "from": "n-proxy",
+        "to": "n-log",
+        "protocol": "syslog",
+        "port": "514/UDP",
+        "description": {
+          "beginner": "プロキシの記録を、ログ管理サーバーに送る通り道です。",
+          "deep": "プロキシのアクセスログをSIEMへ転送する経路。"
+        }
+      },
+      {
+        "id": "e-admin-log",
+        "from": "n-admin",
+        "to": "n-log",
+        "protocol": "HTTPS（管理画面）",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "情シス担当が、ログ管理サーバーの記録を見る通り道です。",
+          "deep": "SIEMの管理画面へのアクセス。ログの検索と、調査用のログ保全（エクスポート）を行う。"
+        },
+        "label": "管理画面 443/TCP"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-alert",
+      "kind": "explain",
+      "level": 1,
+      "title": "気づく：深夜2時のアラート",
+      "highlight": {
+        "nodeIds": [
+          "n-log",
+          "n-proxy",
+          "n-admin"
+        ],
+        "edgeIds": [
+          "e-proxy-log",
+          "e-admin-log"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "深夜2時、「社内から外へ大量の送信」というアラートがあなたに届きました。",
+          "mechanism": "プロキシの記録を集めたログ管理サーバーが、いつもと違う量に気づいて知らせました。",
+          "caution": "アラートは「おかしいかもしれない」の合図です。まず事実を確かめます。"
+        },
+        "deep": {
+          "conclusion": "SIEMが、プロキシログ上の通常時と大きく異なる外向き送信量を検知し、当番に通知した。",
+          "mechanism": "プロキシ → SIEM（syslog）でログを集約し、送信量の閾値や時間帯の条件で相関ルールが発火した。",
+          "caution": "アラートは誤検知もありうる。結論を急がず、ログで事実を確認してから判断する。"
+        }
+      }
+    },
+    {
+      "id": "s-traffic",
+      "kind": "attack",
+      "level": 1,
+      "title": "何が起きているか：PCから外部へ3GB",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-proxy",
+          "n-ext"
+        ],
+        "edgeIds": [
+          "e-pc-proxy",
+          "e-proxy-ext"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "経理部のPCから、知らない外部のサーバーへ、約3GBのデータが送られていました。",
+          "mechanism": "経理部のPC → プロキシ → 外部の不明なサーバーの順に、データが流れています。",
+          "caution": "だれもいない深夜に、ふだんの何十倍もの量が送られていることが不自然な点です。"
+        },
+        "deep": {
+          "conclusion": "経理部端末から未知の外部宛先へ、深夜帯に約3GBのアップロードが発生している。",
+          "mechanism": "経理部PC → プロキシ → 外部（443/TCP）。HTTPSのため中身は見えないが、宛先・量・時刻はログで追える。",
+          "caution": "マルウェアによる情報の持ち出しや、ランサムウェアの暗号化前の窃取の可能性を考える。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-source",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：送信元はどれ？",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-source",
+      "explanation": {
+        "beginner": {
+          "conclusion": "大量のデータを送っていた送信元を、構成図から1つ選んでください。",
+          "mechanism": "データがどこから出て、どこへ向かったかを矢印でたどります。",
+          "caution": "途中で中継しているだけの機器と、送り出している機器を区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "通信の起点となった端末を選ぶ。",
+          "mechanism": "プロキシは中継点であり、送信元はプロキシログの送信元IP・ユーザーから特定する。",
+          "caution": "プロキシを経由すると、外部から見た送信元はプロキシになる。社内の送信元はプロキシのログでしか分からない。"
+        }
+      }
+    },
+    {
+      "id": "s-check-log",
+      "kind": "explain",
+      "level": 1,
+      "title": "切り分け①：ログで事実を確かめる",
+      "highlight": {
+        "nodeIds": [
+          "n-admin",
+          "n-log",
+          "n-proxy"
+        ],
+        "edgeIds": [
+          "e-admin-log",
+          "e-proxy-log"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "まず記録で「いつ・どのPCから・どこへ・どれだけ」を確かめます。",
+          "mechanism": "プロキシの記録に、送ったPCと相手、量と時刻が残っています。",
+          "caution": "思い込みで動かず、確かめたことと推測を分けてメモに残します。"
+        },
+        "deep": {
+          "conclusion": "プロキシログで送信元・宛先・送信量・開始時刻と継続状況を確定させる。",
+          "mechanism": "SIEMで同じ宛先への他端末からの通信や、同じ端末の過去の通信も検索し、影響範囲の見当をつける。",
+          "caution": "機器間の時刻がずれていると時系列を誤る。NTPによる時刻同期がログ分析の前提になる。"
+        }
+      }
+    },
+    {
+      "id": "s-check-business",
+      "kind": "explain",
+      "level": 2,
+      "title": "切り分け②：業務か、不正か",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-ext"
+        ],
+        "edgeIds": [
+          "e-proxy-ext"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "仕事での通信かどうかを確かめます。バックアップなど正しい理由があるかもしれません。",
+          "mechanism": "送り先が取引のある会社か、その時間に作業する予定があったかを調べます。",
+          "caution": "確かめている間も送信は続きます。時間をかけすぎないことが大切です。"
+        },
+        "deep": {
+          "conclusion": "宛先の正当性と業務上の理由の有無で、不正の疑いの濃さを判断する。",
+          "mechanism": "宛先ドメインの登録時期や評判、利用部署の作業予定、同じ宛先への過去の通信実績を確認する。",
+          "caution": "確認に時間をかけるほど持ち出し量は増える。疑いが濃い時点で次の初動に移る判断基準を事前に決めておく。"
+        }
+      }
+    },
+    {
+      "id": "s-contain",
+      "kind": "explain",
+      "level": 2,
+      "title": "初動：PCをネットワークから切り離す",
+      "highlight": {
+        "nodeIds": [
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-pc-proxy"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "不正の疑いが濃ければ、PCのLANケーブルを抜き、Wi-Fiも切ります。電源は切りません。",
+          "mechanism": "ネットワークから外せば送信は止まり、電源を入れたままなら調べるための手がかりが残ります。",
+          "caution": "電源を切ったり再起動したりすると、原因を調べる手がかりが消えてしまいます。"
+        },
+        "deep": {
+          "conclusion": "端末をネットワークから隔離し、電源は入れたまま保全する。",
+          "mechanism": "隔離で外部への送信と横展開を止める。メモリ上のプロセスや通信状態は、電源断で失われる証拠である。",
+          "caution": "利用者に操作をさせない。EDRがあれば遠隔隔離を使い、物理的な抜線は手順に従って記録を残す。"
+        }
+      }
+    },
+    {
+      "id": "s-escalate",
+      "kind": "explain",
+      "level": 2,
+      "title": "つなぐ：報告とログの保全",
+      "highlight": {
+        "nodeIds": [
+          "n-admin",
+          "n-log"
+        ],
+        "edgeIds": [
+          "e-admin-log"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "決められた連絡先（上司・セキュリティ担当）に、分かっていることをすぐ報告します。",
+          "mechanism": "いつ、何に気づき、何を確かめ、何をしたかを時刻つきで伝えます。",
+          "caution": "記録が消えないように、関係するログを保存しておきます。"
+        },
+        "deep": {
+          "conclusion": "定められたエスカレーション先（CSIRT等）に、確認済みの事実と実施した対応を時系列で報告する。",
+          "mechanism": "プロキシ・SIEMの該当ログをエクスポートして保全し、ハッシュ値を記録して改ざんされていないことを示せるようにする。",
+          "caution": "未確認の推測は推測と明記する。第一報は速さを優先し、詳細は続報で補う。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：初動の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "対応した順番に並べ替えてください。",
+          "mechanism": "気づく → 切り分ける → つなぐ、の流れを思い出します。",
+          "caution": "順番を決めておくと、深夜でも落ち着いて動けます。"
+        },
+        "deep": {
+          "conclusion": "検知から報告までの初動を順に並べる。",
+          "mechanism": "事実確認 → 正当性の判断 → 封じ込め → 報告の流れに当てはめる。",
+          "caution": "組織の手順で「第一報を先に」と定めている場合は、それに従う。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-contain",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：PCへの初動",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-contain",
+      "explanation": {
+        "beginner": {
+          "conclusion": "疑わしいPCへの最初の対応として、適切なものを選んでください。",
+          "mechanism": "「被害を止める」と「手がかりを残す」の両方を満たすものはどれかを考えます。",
+          "caution": "よかれと思った操作が、手がかりを消すことがあります。"
+        },
+        "deep": {
+          "conclusion": "封じ込めと証拠保全を両立する初動を選ぶ。",
+          "mechanism": "揮発性の高い証拠（メモリ、通信状態）を失わずに、外部との通信を止める方法を考える。",
+          "caution": "午後問題では、初動の操作が証拠保全に与える影響を理由とともに問われやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-report",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：報告に含めること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-report",
+      "explanation": {
+        "beginner": {
+          "conclusion": "報告に含めるべきことを、すべて選んでください。",
+          "mechanism": "受け取った人が次の判断をするのに必要なことは何かを考えます。",
+          "caution": "分からないことは「分からない」と伝えることも大切です。"
+        },
+        "deep": {
+          "conclusion": "第一報に含めるべき事項をすべて選ぶ。",
+          "mechanism": "受け手が影響範囲と緊急度を判断し、次の指示を出せる情報かどうかで考える。",
+          "caution": "事実と推測を分け、推測には根拠を添える。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-source",
+      "type": "node",
+      "level": 1,
+      "question": "大量のデータを外へ送り出していたのはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-pc"
+      ],
+      "candidateNodeIds": [
+        "n-ext",
+        "n-proxy",
+        "n-pc",
+        "n-log"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは経理部のPCです。",
+          "mechanism": "データは経理部のPCから出て、プロキシを通って外部へ送られていました。",
+          "caution": "プロキシは中継しているだけで、送り出しているのはPCです。"
+        },
+        "deep": {
+          "conclusion": "送信元は経理部の端末である。",
+          "mechanism": "プロキシログの送信元IPとユーザー情報から、通信の起点を特定できる。",
+          "caution": "外部の宛先側から見ると送信元はプロキシになる。社内の送信元特定にはプロキシログが不可欠である。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "初動対応を、行う順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-report",
+          "text": "確かめたことと行ったことを、時刻つきで報告する"
+        },
+        {
+          "id": "o-isolate",
+          "text": "PCをネットワークから切り離す（電源は切らない）"
+        },
+        {
+          "id": "o-log",
+          "text": "ログで送信元・送り先・量・時刻を確かめる"
+        },
+        {
+          "id": "o-business",
+          "text": "仕事での通信かどうかを確かめる"
+        }
+      ],
+      "answerOrder": [
+        "o-log",
+        "o-business",
+        "o-isolate",
+        "o-report"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ログで確かめる → 仕事か確かめる → 切り離す → 報告する、の順です。",
+          "mechanism": "事実を確かめてから動くことで、まちがって仕事を止めることを防げます。",
+          "caution": "疑いが濃いときは、確かめるのを短く切り上げて切り離しに進みます。"
+        },
+        "deep": {
+          "conclusion": "事実確認 → 正当性の判断 → 封じ込め → 報告、の順である。",
+          "mechanism": "誤検知による業務停止を避けつつ、被害の拡大を止める判断を最短で行う流れ。",
+          "caution": "組織によっては、確認と並行して第一報を入れる手順もある。自組織の手順を優先する。"
+        }
+      }
+    },
+    {
+      "id": "q-contain",
+      "type": "single",
+      "level": 2,
+      "question": "不正な送信の疑いが濃いPCへの最初の対応として、最も適切なものはどれですか。",
+      "choices": [
+        {
+          "id": "c-power",
+          "text": "すぐに電源を切る"
+        },
+        {
+          "id": "c-isolate",
+          "text": "ネットワークから切り離し、電源は入れたままにする"
+        },
+        {
+          "id": "c-scan",
+          "text": "ウイルス対策ソフトでフルスキャンし、結果を待つ"
+        },
+        {
+          "id": "c-reboot",
+          "text": "再起動して、送信が止まるか様子を見る"
+        }
+      ],
+      "answerId": "c-isolate",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ネットワークから切り離し、電源は入れたままにする」です。",
+          "mechanism": "送信は止まり、原因を調べるための手がかりもPCに残ります。",
+          "caution": "電源を切る・再起動すると手がかりが消えます。スキャンを待つ間も送信は続きます。"
+        },
+        "deep": {
+          "conclusion": "正解はネットワーク隔離と電源の維持である。",
+          "mechanism": "外部との通信を断ちつつ、メモリ上のプロセスや通信状態といった揮発性の証拠を保全できる。",
+          "caution": "フルスキャンはファイルのアクセス日時を書き換えうる。スキャンは保全後に行う。"
+        }
+      }
+    },
+    {
+      "id": "q-report",
+      "type": "multiple",
+      "level": 2,
+      "question": "第一報に含めるべきことを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-time",
+          "text": "アラートに気づいた時刻と、送信元・送り先"
+        },
+        {
+          "id": "r-action",
+          "text": "行った対応（切り離し等）とその時刻"
+        },
+        {
+          "id": "r-attacker",
+          "text": "攻撃者の正体についての自分の推測（根拠なし）"
+        },
+        {
+          "id": "r-scope",
+          "text": "同じ送り先と通信していた、ほかのPCの有無"
+        }
+      ],
+      "answerIds": [
+        "r-time",
+        "r-action",
+        "r-scope"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「気づいた時刻と相手」「行った対応」「ほかのPCの有無」です。",
+          "mechanism": "受け取った人が、被害の広さと急ぐ度合いを判断するのに必要な情報です。",
+          "caution": "根拠のない推測は、判断をまちがえさせるおそれがあります。"
+        },
+        "deep": {
+          "conclusion": "検知の事実、実施済みの対応、影響範囲の見込みを含める。",
+          "mechanism": "受け手が緊急度を判定し、追加の封じ込めや外部連絡の要否を決めるための材料になる。",
+          "caution": "根拠のない攻撃者の推定は第一報に含めない。推測を書く場合は根拠とともに推測と明記する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "アラートは「おかしいかもしれない」の合図。まずログで、いつ・どこから・どこへ・どれだけかを確かめる。",
+    "疑わしいPCはネットワークから切り離し、電源は切らない。手がかりを残すため。",
+    "確かめた事実と行った対応を、時刻つきで決められた連絡先へすぐ報告する。"
+  ]
+}

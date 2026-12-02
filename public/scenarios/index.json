@@ -1,13 +1,10 @@
 {
   "schemaVersion": 1,
   "scenarios": [
-    {
-      "id": "A-01",
-      "file": "A-01-vpn-weak-auth.json",
-      "theme": "A",
-      "title": "VPNのパスワードだけで社内に入られる",
-      "levels": [1, 2, 3],
-      "estimatedMinutes": 15
-    }
+    { "id": "A-01", "file": "A-01-vpn-weak-auth.json", "theme": "A", "title": "VPNのパスワードだけで社内に入られる", "levels": [1, 2, 3], "estimatedMinutes": 15 },
+    { "id": "B-01", "file": "B-01-dmz-web-to-db.json", "theme": "B", "title": "公開Webサーバーから社内DBへ届いてしまう", "levels": [1, 2, 3], "estimatedMinutes": 15 },
+    { "id": "C-01", "file": "C-01-infected-pc-domain-admin.json", "theme": "C", "title": "1台の感染PCから管理者権限が奪われる", "levels": [1, 2, 3], "estimatedMinutes": 20 },
+    { "id": "D-01", "file": "D-01-phishing-fake-login.json", "theme": "D", "title": "なりすましメールから偽ログイン画面へ誘導される", "levels": [1, 2, 3], "estimatedMinutes": 15 },
+    { "id": "E-01", "file": "E-01-night-bulk-upload.json", "theme": "E", "title": "深夜の不審な大量通信に気づいたら", "levels": [1, 2], "estimatedMinutes": 15 }
   ]
 }

@@ -572,6 +572,13 @@
           "$ref": "#/definitions/ModalText",
           "description": "対策の要点（チェックボックス横の短い説明）"
         },
+        "targetNodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "対策を施す機器。適用時に緑の鍵アイコンを付ける"
+        },
         "blocksEdgeIds": {
           "type": "array",
           "items": {
@@ -599,6 +606,7 @@
         "id",
         "name",
         "summary",
+        "targetNodeIds",
         "blocksEdgeIds",
         "mitigatesStepIds",
         "businessImpact",

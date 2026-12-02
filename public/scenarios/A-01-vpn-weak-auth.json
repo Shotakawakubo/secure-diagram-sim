@@ -319,6 +319,7 @@
         "beginner": "パスワードに加えて、スマホのアプリなどでも本人確認をします。",
         "deep": "VPN認証に、ワンタイムパスワードやプッシュ通知などの所持要素を追加する。"
       },
+      "targetNodeIds": ["n-vpn", "n-auth"],
       "blocksEdgeIds": ["e-attacker-vpn"],
       "mitigatesStepIds": ["s-attack-login", "s-attack-file"],
       "businessImpact": {
@@ -337,6 +338,7 @@
         "beginner": "会社が配った端末からしか、VPNにつなげないようにします。",
         "deep": "会社管理端末にクライアント証明書を配布し、VPN接続時に証明書の提示を必須にする。"
       },
+      "targetNodeIds": ["n-vpn", "n-auth"],
       "blocksEdgeIds": ["e-attacker-vpn"],
       "mitigatesStepIds": ["s-attack-login", "s-attack-file"],
       "businessImpact": {

@@ -113,6 +113,7 @@ export function checkScenario(s: Scenario): Issue[] {
   // ── 対策
   s.countermeasures.forEach((c, i) => {
     const p = `countermeasures[${i}]`;
+    c.targetNodeIds.forEach((id, j) => refNode(id, `${p}.targetNodeIds[${j}]`));
     c.blocksEdgeIds.forEach((id, j) => refEdge(id, `${p}.blocksEdgeIds[${j}]`));
     c.mitigatesStepIds.forEach((id, j) => {
       const st = stepById.get(id);

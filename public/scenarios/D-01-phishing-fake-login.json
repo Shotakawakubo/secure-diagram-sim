@@ -1,0 +1,720 @@
+{
+  "schemaVersion": 1,
+  "id": "D-01",
+  "theme": "D",
+  "title": "なりすましメールから偽ログイン画面へ誘導される",
+  "summary": "自社を名乗るなりすましメールで偽のログイン画面に誘導され、業務クラウドのIDとパスワードを盗まれる。メールの送信元認証、URLフィルタ、教育の役割分担を考える。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "DMZ",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 520,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "クラウド",
+        "kind": "cloud",
+        "x": 750,
+        "y": 20,
+        "width": 190,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-atk-mail",
+        "label": "攻撃者の送信元",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 120,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社の情報システム部を名乗って、ニセのメールを送ってくる攻撃者です。",
+          "deep": "差出人（From）に自社ドメインを詐称したメールを、攻撃者が用意したメールサーバーから送信する。"
+        }
+      },
+      {
+        "id": "n-fake",
+        "label": "偽ログインサイト",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 120,
+        "y": 280,
+        "isAsset": false,
+        "role": {
+          "beginner": "本物そっくりに作られた、ニセのログイン画面です。入力したIDとパスワードが攻撃者に送られます。",
+          "deep": "業務クラウドのログイン画面を模倣したフィッシングサイト。正規に似せたドメインと有効なサーバー証明書を持つことも多い。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 120,
+        "y": 440,
+        "isAsset": false,
+        "role": {
+          "beginner": "盗んだIDとパスワードで、業務クラウドにログインしようとする攻撃者です。",
+          "deep": "フィッシングで得た認証情報を使い、正規利用者として業務クラウドにログインする攻撃者。"
+        }
+      },
+      {
+        "id": "n-mail",
+        "label": "メールサーバー",
+        "kind": "mail",
+        "zoneId": "z-dmz",
+        "x": 390,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外からのメールを受け取り、社員に届ける郵便局です。",
+          "deep": "外部からのメールを受信するMTA。送信元ドメイン認証（SPF/DKIM/DMARC）の検証結果に基づき受信可否を判断できる。"
+        },
+        "weaknesses": [
+          "送信元ドメイン認証の結果を受信判定に使っていない",
+          "自社ドメインにDMARCポリシーを設定していない"
+        ]
+      },
+      {
+        "id": "n-proxy",
+        "label": "Webプロキシ",
+        "kind": "proxy",
+        "zoneId": "z-dmz",
+        "x": 390,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員がWebサイトを見るときに必ず通る、中継の窓口です。",
+          "deep": "社内からのWeb通信を中継するプロキシ。URLカテゴリやレピュテーションに基づく遮断機能を持たせられる。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社員PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 640,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "メールを読み、Webで業務クラウドを使う社員のPCです。",
+          "deep": "メールクライアントとブラウザを使う社員端末。業務クラウドはID/パスワードのみでログインできる設定。"
+        },
+        "weaknesses": [
+          "メールのリンク先URLを確かめずに開いてしまう"
+        ]
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 845,
+        "y": 300,
+        "isAsset": true,
+        "role": {
+          "beginner": "顧客情報や社内の資料を置いている、インターネット上の業務サービスです。",
+          "deep": "顧客管理や文書共有に使う業務SaaS。インターネットのどこからでもID/パスワードでログインできる。本シナリオの資産。"
+        },
+        "weaknesses": [
+          "ID/パスワードだけでログインできる"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-atk-mail",
+        "from": "n-atk-mail",
+        "to": "n-mail",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "description": {
+          "beginner": "社外から会社のメールサーバーにメールが届く通り道です。",
+          "deep": "外部MTAから自社MTAへのメール配送。SMTPは差出人を自由に名乗れるため、送信元ドメイン認証で正当性を確かめる。"
+        }
+      },
+      {
+        "id": "e-mail-pc",
+        "from": "n-mail",
+        "to": "n-pc",
+        "protocol": "メール受信",
+        "description": {
+          "beginner": "社員がメールを受け取る通り道です。",
+          "deep": "社員端末のメールクライアントが受信箱を参照する経路（IMAPS等）。"
+        }
+      },
+      {
+        "id": "e-pc-proxy",
+        "from": "n-pc",
+        "to": "n-proxy",
+        "protocol": "HTTP/HTTPS",
+        "port": "8080/TCP",
+        "description": {
+          "beginner": "社員のPCが、Webを見るためにプロキシへ頼む通り道です。",
+          "deep": "社内端末からプロキシへのWeb通信。社外へのWebアクセスはすべてプロキシ経由に強制している。"
+        }
+      },
+      {
+        "id": "e-proxy-fake",
+        "from": "n-proxy",
+        "to": "n-fake",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "プロキシから、ニセのログイン画面へ向かう通り道です。",
+          "deep": "フィッシングサイトへのHTTPS通信。通信は暗号化されており、鍵マークが表示されても正規サイトの保証にはならない。"
+        }
+      },
+      {
+        "id": "e-proxy-saas",
+        "from": "n-proxy",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "社員が本物の業務クラウドを使う通り道です。",
+          "deep": "正規の業務SaaSへのHTTPS通信。"
+        }
+      },
+      {
+        "id": "e-attacker-saas",
+        "from": "n-attacker",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "攻撃者が、盗んだIDで業務クラウドにログインする通り道です。社内を通りません。",
+          "deep": "攻撃者がインターネットから直接SaaSへログインする経路。社内のプロキシやFWを経由しないため、社内側では見えない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal",
+      "kind": "explain",
+      "level": 1,
+      "title": "メールとWebのふだんの通り道",
+      "highlight": {
+        "nodeIds": [
+          "n-mail",
+          "n-pc",
+          "n-proxy",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-mail-pc",
+          "e-pc-proxy",
+          "e-proxy-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールはメールサーバーから、WebはプロキシからPCに届きます。",
+          "mechanism": "社員PC → プロキシ → 業務クラウドの順に、Webの通信が流れます。",
+          "caution": "業務クラウドはインターネット上にあり、会社の外からもログインできます。"
+        },
+        "deep": {
+          "conclusion": "メールはDMZのMTA経由、WebはDMZのプロキシ経由で社内端末とやりとりする。",
+          "mechanism": "業務SaaSへは 社員PC → プロキシ → SaaS（443/TCP）で接続する。",
+          "caution": "SaaSはインターネットに直接公開されており、認証情報さえあれば社外のどこからでもログインできる。"
+        }
+      }
+    },
+    {
+      "id": "s-asset",
+      "kind": "explain",
+      "level": 1,
+      "title": "守るべきものと、狙われるもの",
+      "highlight": {
+        "nodeIds": [
+          "n-saas",
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "守るべきは業務クラウドのデータ、狙われるのはそこに入るためのIDとパスワードです。",
+          "mechanism": "攻撃者は、社員をだましてIDとパスワードを入力させようとします。",
+          "caution": "機械の弱点ではなく、人の思い込みが狙われます。"
+        },
+        "deep": {
+          "conclusion": "資産は業務SaaS上のデータで、攻撃対象はその認証情報である。",
+          "mechanism": "SaaSがID/パスワードのみで利用できる場合、認証情報の窃取がそのまま資産への到達になる。",
+          "caution": "境界防御の内側にない資産は、認証の強さがほぼ唯一の防御線になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-mail",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：なりすましを見分ける場所",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-where",
+      "explanation": {
+        "beginner": {
+          "conclusion": "差出人が本物かどうかを確かめられる機器を1つ選んでください。",
+          "mechanism": "メールが社員に届く前に、必ず通る場所はどこかを考えます。",
+          "caution": "社員の目で確かめるより前に、機械で確かめられる場所があります。"
+        },
+        "deep": {
+          "conclusion": "送信元ドメイン認証の検証を行うノードを選ぶ。",
+          "mechanism": "SPF/DKIM/DMARCの検証は、受信側のMTAが行う。",
+          "caution": "送信側（自社ドメインの管理者）が行うのはDNSへのポリシー公開であり、検証は受信側で行われる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mail",
+      "kind": "attack",
+      "level": 2,
+      "title": "自社を名乗るなりすましメールが届く",
+      "highlight": {
+        "nodeIds": [
+          "n-atk-mail",
+          "n-mail",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-atk-mail",
+          "e-mail-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "「情報システム部」を名乗る、パスワード確認をうながすニセのメールが届きます。",
+          "mechanism": "攻撃者 → メールサーバー → 社員PC。差出人の名前とアドレスは自由に書けてしまいます。",
+          "caution": "差出人が自社のアドレスでも、本物とは限りません。"
+        },
+        "deep": {
+          "conclusion": "Fromに自社ドメインを詐称したメールが、検証されないまま社員に配送される。",
+          "mechanism": "攻撃者MTA → 自社MTA（SMTP 25/TCP）→ 社員PC。SMTPはFromの詐称を防ぐ仕組みを持たない。",
+          "caution": "受信側がSPF/DKIM/DMARCの結果を判定に使わなければ、詐称メールも通常のメールと同じに扱われる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-click",
+      "kind": "attack",
+      "level": 2,
+      "title": "リンクを開き、偽の画面にIDを入力してしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-proxy",
+          "n-fake"
+        ],
+        "edgeIds": [
+          "e-pc-proxy",
+          "e-proxy-fake"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールのリンクを開くと、本物そっくりの画面が出て、IDとパスワードを入力してしまいます。",
+          "mechanism": "社員PC → プロキシ → 偽ログインサイト。入力した内容は攻撃者に送られます。",
+          "caution": "画面の見た目や鍵マークだけでは、本物かどうかは分かりません。"
+        },
+        "deep": {
+          "conclusion": "利用者がフィッシングサイトに誘導され、認証情報を入力して窃取される。",
+          "mechanism": "社員PC → プロキシ → 偽サイト（443/TCP）。正規に似せたドメインと有効な証明書で利用者の判断を誤らせる。",
+          "caution": "HTTPSは通信の暗号化を保証するだけで、接続先が正規の事業者であることは保証しない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗まれたIDで業務クラウドに入られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-attacker-saas"
+        ]
+      },
+      "residualRisk": {
+        "beginner": "メールやWebの対策だけでは、盗まれたIDでのログインは止まりません。業務クラウド側の多要素認証が必要です（A-01参照）。",
+        "deep": "メール・Web経路の対策はいずれも窃取の段階に作用する。窃取後のログインを止めるには、SaaS側の多要素認証や条件付きアクセスが必要である。"
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は盗んだIDとパスワードで、会社の外から業務クラウドにログインします。",
+          "mechanism": "攻撃者 → 業務クラウド。会社のネットワークを通らないので、社内の見張りでは気づけません。",
+          "caution": "IDとパスワードだけで入れる設定だと、盗まれた時点で入られてしまいます。"
+        },
+        "deep": {
+          "conclusion": "窃取した認証情報で、攻撃者が社外から直接SaaSにログインする。",
+          "mechanism": "攻撃者 → SaaS（443/TCP）。社内のプロキシやFWを経由しないため、社内のログには一切残らない。",
+          "caution": "この段階は、メールやWebの対策では断ち切れない。SaaS側のログイン監視と多要素認証が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "メールが届いてから、データが盗まれるまでを思い出します。",
+          "caution": "途中で「おかしい」と気づける場面がいくつあるかも考えてみましょう。"
+        },
+        "deep": {
+          "conclusion": "配送 → 誘導 → 窃取 → 不正利用の順に並べる。",
+          "mechanism": "各段階に対応する対策（送信元認証、URLフィルタ、教育、多要素認証）を対で整理する。",
+          "caution": "不正利用の段階だけは社内の経路を通らない点に注意する。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "届かせない・開かせない・入力させない",
+      "highlight": {
+        "nodeIds": [
+          "n-mail",
+          "n-proxy",
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-dmarc",
+        "cm-urlfilter",
+        "cm-training"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ニセのメールを届かせない、ニセのサイトを開かせない、気づいて入力しない、の3段で守ります。",
+          "mechanism": "メールサーバー、プロキシ、社員それぞれに役割を持たせます。",
+          "caution": "3つ全部を入れても、業務クラウドへの不正ログインは残ります。確かめてください。"
+        },
+        "deep": {
+          "conclusion": "配送段階（送信元ドメイン認証）、誘導段階（URLフィルタ）、利用者の判断（教育）の3層で窃取を防ぐ。",
+          "mechanism": "各対策は攻撃の異なる段階に作用し、すり抜けた攻撃を次の段階で止める。",
+          "caution": "いずれも認証情報の窃取を防ぐ対策で、窃取後のSaaSへのログインには作用しない。"
+        }
+      },
+      "presenterNote": "3つすべてを選んでも「盗まれたIDで業務クラウドに入られる」が残ることを見せ、A-01の多要素認証につなげてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：DMARCで防げること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "DMARCが何を確かめる仕組みかを思い出して答えてください。",
+          "mechanism": "「差出人のアドレスが本物か」と「内容が安全か」は別の話です。",
+          "caution": "よく似た別のアドレスからのメールには注意が必要です。"
+        },
+        "deep": {
+          "conclusion": "DMARCが防げる攻撃を選ぶ。",
+          "mechanism": "DMARCはFromドメインとSPF/DKIMで認証されたドメインの一致を検証する。",
+          "caution": "類似ドメインや、正規アカウントの乗っ取りによる送信には作用しない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "それぞれの対策が「何を見て判断しているか」を考えます。",
+          "caution": "どの対策にも、見分けられないものがあります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "各対策の判定材料（送信元ドメイン、URLの評判、利用者の注意力）の限界を考える。",
+          "caution": "残存リスクは、SaaSの多要素認証、不審ログインの監視、報告しやすい文化づくりで受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-dmarc",
+      "name": "送信元ドメイン認証（SPF/DKIM/DMARC）",
+      "summary": {
+        "beginner": "差出人のアドレスが本物かを機械で確かめ、ニセモノはメールボックスに届けないようにします。",
+        "deep": "自社ドメインにSPF/DKIMを設定しDMARCポリシーを公開する。受信側ではDMARC検証に失敗したメールを隔離・拒否する。"
+      },
+      "targetNodeIds": [
+        "n-mail"
+      ],
+      "blocksEdgeIds": [
+        "e-atk-mail"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-mail"
+      ],
+      "businessImpact": {
+        "beginner": "設定をまちがえると、会社から送った本物のメールが相手に届かなくなります。",
+        "deep": "正規の送信経路（外部の配信サービス等）を洗い出さずにポリシーを厳しくすると、正規メールが拒否される。段階的な適用が必要。"
+      },
+      "residualRisk": {
+        "beginner": "会社のアドレスによく似た別のアドレスからのメールは、見分けられません。",
+        "deep": "類似ドメインや無関係なドメインからのメール、正規アカウントを乗っ取った送信には作用しない。"
+      }
+    },
+    {
+      "id": "cm-urlfilter",
+      "name": "URLフィルタ",
+      "summary": {
+        "beginner": "危ないと分かっているWebサイトを、プロキシで開けないようにします。",
+        "deep": "プロキシでURLのカテゴリと評判を判定し、フィッシングとして既知のサイトや新規登録ドメインへのアクセスを遮断する。"
+      },
+      "targetNodeIds": [
+        "n-proxy"
+      ],
+      "blocksEdgeIds": [
+        "e-proxy-fake"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-click"
+      ],
+      "businessImpact": {
+        "beginner": "仕事で必要なサイトがまちがって止められることがあり、解除の申請が必要になります。",
+        "deep": "誤判定で業務サイトが遮断されることがある。例外登録の申請・承認の運用が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "作られたばかりで、まだ危ないと知られていないサイトは開けてしまいます。",
+        "deep": "評判データベースに未登録の新しいサイトはすり抜けうる。社外や自宅でプロキシを通らない端末には効かない。"
+      }
+    },
+    {
+      "id": "cm-training",
+      "name": "標的型メール訓練・教育",
+      "summary": {
+        "beginner": "ニセのメールの見分け方を学び、怪しいと思ったら開かずに報告する習慣をつけます。",
+        "deep": "訓練メールを用いた定期的な教育で、不審メールの見分け方と、開いてしまった場合の報告手順を定着させる。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-proxy"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-click"
+      ],
+      "businessImpact": {
+        "beginner": "研修や訓練の時間が必要です。",
+        "deep": "訓練の企画・実施・集計の工数と、従業員の受講時間が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "よくできたニセメールは、注意していてもだまされることがあります。",
+        "deep": "精巧な文面や、業務の流れに合わせたタイミングの攻撃では、一定の割合で開封・入力が起きる前提に立つ必要がある。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-where",
+      "type": "node",
+      "level": 1,
+      "question": "差出人のアドレスが本物かどうかを、機械で確かめられるのはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-mail"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはメールサーバーです。",
+          "mechanism": "メールは必ずメールサーバーを通って届くので、そこで差出人を確かめられます。",
+          "caution": "プロキシはWebの窓口で、メールは通りません。"
+        },
+        "deep": {
+          "conclusion": "受信側のMTA（メールサーバー）である。",
+          "mechanism": "受信MTAが送信元ドメインのDNSを参照し、SPF/DKIM/DMARCを検証する。",
+          "caution": "検証結果を受信判定に使う設定まで行わなければ、検証しても防御にはならない。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-login",
+          "text": "攻撃者が業務クラウドにログインする"
+        },
+        {
+          "id": "o-input",
+          "text": "偽の画面にIDとパスワードを入力する"
+        },
+        {
+          "id": "o-mail",
+          "text": "自社を名乗るメールが届く"
+        },
+        {
+          "id": "o-click",
+          "text": "メールのリンクを開く"
+        }
+      ],
+      "answerOrder": [
+        "o-mail",
+        "o-click",
+        "o-input",
+        "o-login"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールが届く → リンクを開く → 入力する → ログインされる、の順です。",
+          "mechanism": "最初の3つは社内で起きますが、最後のログインは社外から行われます。",
+          "caution": "「入力してしまった」と気づいたら、すぐ報告してパスワードを変えることが大切です。"
+        },
+        "deep": {
+          "conclusion": "配送 → 誘導 → 認証情報の入力 → 不正ログイン、の順である。",
+          "mechanism": "前半3段階は社内の経路上で起き、最後の不正ログインは社外から直接行われる。",
+          "caution": "入力直後の報告とパスワード変更、セッションの無効化が被害を最小化する。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "DMARCを正しく設定・運用したときに、防げる攻撃はどれですか。",
+      "choices": [
+        {
+          "id": "c-lookalike",
+          "text": "自社に似た別のドメインから送られるメール"
+        },
+        {
+          "id": "c-spoof",
+          "text": "自社のドメインを差出人に詐称したメール"
+        },
+        {
+          "id": "c-hijack",
+          "text": "取引先の正規のメールアカウントを乗っ取って送られるメール"
+        },
+        {
+          "id": "c-link",
+          "text": "正規のメールに書かれた、改ざんされたWebサイトへのリンク"
+        }
+      ],
+      "answerId": "c-spoof",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「自社のドメインを差出人に詐称したメール」です。",
+          "mechanism": "DMARCは、差出人のアドレスがそのドメインの本当の送信元から来たかを確かめます。",
+          "caution": "似た別のアドレスや、本物のアカウントからの送信は見分けられません。"
+        },
+        "deep": {
+          "conclusion": "正解は自社ドメインの詐称メールである。",
+          "mechanism": "DMARCはFromドメインの正当性を検証するため、そのドメインを詐称したメールを判別できる。",
+          "caution": "類似ドメインは別ドメインとして検証に成功しうる。乗っ取りアカウントからの送信は正当な送信として扱われる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "送信元ドメイン認証・URLフィルタ・教育の3つを導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-new-site",
+          "text": "作られたばかりの偽サイトに誘導され、IDを入力してしまう"
+        },
+        {
+          "id": "r-spoof",
+          "text": "自社のドメインを詐称したメールが、そのまま届く"
+        },
+        {
+          "id": "r-login",
+          "text": "盗まれたIDで、社外から業務クラウドにログインされる"
+        },
+        {
+          "id": "r-known",
+          "text": "フィッシングとして知られているサイトを開いてしまう"
+        }
+      ],
+      "answerIds": [
+        "r-new-site",
+        "r-login"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「新しい偽サイトへの誘導」と「盗まれたIDでのログイン」です。",
+          "mechanism": "新しいサイトはまだ危ないと知られておらず、ログインは社内を通らずに行われます。",
+          "caution": "自社を名乗るニセメールと、知られた偽サイトは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、未知のフィッシングサイトへの誘導と、窃取後のSaaSへの不正ログインである。",
+          "mechanism": "URLフィルタは評判情報に依存し、3つの対策はいずれも窃取後の段階に作用しない。",
+          "caution": "SaaSに多要素認証と条件付きアクセスを設け、不審なログインを監視する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "差出人のアドレスは自由に名乗れる。送信元ドメイン認証で機械的に確かめる。",
+    "メール・Web・人の対策は「盗まれるまで」を防ぐ。盗まれた後のログインは業務クラウド側の多要素認証で止める。",
+    "だまされてもすぐ報告できれば、パスワード変更などで被害を小さくできる。"
+  ]
+}

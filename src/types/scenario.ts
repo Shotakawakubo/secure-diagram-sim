@@ -184,6 +184,8 @@ export interface Countermeasure {
   name: string;
   /** 対策の要点（チェックボックス横の短い説明） */
   summary: ModalText;
+  /** 対策を施す機器。適用時に緑の鍵アイコンを付ける */
+  targetNodeIds: string[];
   /** 適用時に遮断表示（灰色の破線と×印）にするエッジ */
   blocksEdgeIds: string[];
   /** この対策で断ち切れる attack ステップ */

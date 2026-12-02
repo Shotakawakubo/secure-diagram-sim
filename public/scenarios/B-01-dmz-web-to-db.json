@@ -1,0 +1,691 @@
+{
+  "schemaVersion": 1,
+  "id": "B-01",
+  "theme": "B",
+  "title": "公開Webサーバーから社内DBへ届いてしまう",
+  "summary": "DMZに置いた公開Webサーバーが乗っ取られ、そこから社内の顧客DBやファイルサーバーまで届いてしまう。DMZを「緩衝地帯」として機能させる設計を考える。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "DMZ",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "社内サーバーセグメント",
+        "kind": "server",
+        "x": 520,
+        "y": 20,
+        "width": 420,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "公開されているWebサイトの弱点を探して、入り込もうとする人です。",
+          "deep": "公開Webアプリの入力処理などの不備を探し、Webサーバー上で任意の処理を実行させることを狙う攻撃者。"
+        }
+      },
+      {
+        "id": "n-customer",
+        "label": "顧客",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 380,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のWebサイトで会員登録や注文をするお客さまです。",
+          "deep": "公開Webサイトの正規利用者。ブラウザからHTTPSでWebサーバーにアクセスする。"
+        }
+      },
+      {
+        "id": "n-web",
+        "label": "公開Webサーバー",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 390,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネットに公開しているWebサイトのサーバーです。だれでもアクセスできます。",
+          "deep": "DMZに置いた公開Webサーバー。外部から直接アクセスされるため、侵害される前提で配置と通信許可を設計する必要がある。"
+        },
+        "weaknesses": [
+          "Webアプリの入力チェックに不備がある",
+          "顧客DBへの接続情報（ID/パスワード）を設定ファイルに保存している"
+        ]
+      },
+      {
+        "id": "n-ap",
+        "label": "APサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 700,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "注文の受付など、業務の処理を担当するサーバーです。",
+          "deep": "業務ロジックを実行するアプリケーションサーバー。WebサーバーからのAPI要求を受け、顧客DBを読み書きする。"
+        }
+      },
+      {
+        "id": "n-db",
+        "label": "顧客DB",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 850,
+        "y": 110,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまの名前や住所、注文履歴が入っている大切なデータの保管庫です。",
+          "deep": "顧客の個人情報と取引履歴を保持するデータベース。漏えい時は個人情報保護法上の報告対象になりうる、本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "社内ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 830,
+        "y": 430,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が使う資料を置いている共有フォルダです。Webサイトとは関係ありません。",
+          "deep": "社員用のファイル共有サーバー。公開Webサーバーとは業務上の通信がないにもかかわらず、FWのルール上は到達できる。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-customer-web",
+        "from": "n-customer",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "お客さまがWebサイトを見る通り道です。",
+          "deep": "インターネットからDMZへの通信は、FWで443/TCPのみ許可している。"
+        }
+      },
+      {
+        "id": "e-attacker-web",
+        "from": "n-attacker",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "攻撃者も、お客さまと同じ入口からWebサイトにアクセスします。",
+          "deep": "正規の利用と同じ443/TCP。FWのポート制限では、正規の通信と攻撃リクエストを区別できない。"
+        }
+      },
+      {
+        "id": "e-web-ap",
+        "from": "n-web",
+        "to": "n-ap",
+        "protocol": "API（HTTPS）",
+        "port": "8443/TCP",
+        "description": {
+          "beginner": "Webサーバーが、注文の処理をAPサーバーに頼む通り道です。",
+          "deep": "WebサーバーからAPサーバーのAPIを呼び出す通信。業務上必要なDMZ→社内の通信はこれだけである。"
+        },
+        "label": "API 8443/TCP"
+      },
+      {
+        "id": "e-ap-db",
+        "from": "n-ap",
+        "to": "n-db",
+        "protocol": "DB接続（SQL）",
+        "port": "5432/TCP",
+        "description": {
+          "beginner": "APサーバーが顧客DBのデータを読み書きする通り道です。",
+          "deep": "APサーバーから顧客DBへの接続。社内セグメント内に閉じた通信。"
+        },
+        "label": "DB接続 5432/TCP"
+      },
+      {
+        "id": "e-web-db",
+        "from": "n-web",
+        "to": "n-db",
+        "protocol": "DB接続（SQL）",
+        "port": "5432/TCP",
+        "description": {
+          "beginner": "古い機能のために残っている、Webサーバーから顧客DBへの直通の道です。",
+          "deep": "旧機能のために残したWebサーバーからDBへの直結。DMZのサーバーが資産へ直接届く経路になっている。"
+        },
+        "label": "DB接続 5432/TCP"
+      },
+      {
+        "id": "e-web-file",
+        "from": "n-web",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "仕事では使わないのに、ふさがれていない通り道です。",
+          "deep": "業務上の必要はないが、FWがDMZ→社内を全許可しているため到達できる。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal-path",
+      "kind": "explain",
+      "level": 1,
+      "title": "お客さまの注文が届くまで",
+      "highlight": {
+        "nodeIds": [
+          "n-customer",
+          "n-web",
+          "n-ap",
+          "n-db"
+        ],
+        "edgeIds": [
+          "e-customer-web",
+          "e-web-ap",
+          "e-ap-db"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "注文は、Webサーバー → APサーバー → 顧客DBの順にリレーされます。",
+          "mechanism": "外から直接さわれるのはWebサーバーだけで、顧客DBは社内の奥にあります。",
+          "caution": "ただし今の構成には、Webサーバーから奥へ近道できる道が残っています。"
+        },
+        "deep": {
+          "conclusion": "正規経路は 顧客 → Web（443/TCP）→ AP（8443/TCP）→ DB（5432/TCP）の3層構成である。",
+          "mechanism": "外部公開はDMZのWebサーバーに限定し、業務処理とデータは社内セグメントに置く。",
+          "caution": "旧機能のWeb→DB直結と、FWのDMZ→社内全許可が残っており、3層構成の意味が薄れている。"
+        }
+      }
+    },
+    {
+      "id": "s-asset-boundary",
+      "kind": "explain",
+      "level": 1,
+      "title": "DMZは「玄関ホール」",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-db"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "DMZは、外の人を迎える玄関ホールです。奥の部屋（社内）とは分けておきます。",
+          "mechanism": "玄関ホールに不審者が入っても、奥の部屋に入れなければ被害は広がりません。",
+          "caution": "玄関ホールから奥へ自由に行けるなら、分けた意味がなくなります。"
+        },
+        "deep": {
+          "conclusion": "DMZは、外部公開サーバーを社内と切り離して置く緩衝セグメントである。",
+          "mechanism": "公開サーバーは侵害されうる前提に立ち、DMZから社内への通信を業務上必要な最小限に絞る。",
+          "caution": "DMZ→社内を広く許可すると、DMZは単なる「入口を増やしたセグメント」になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：守るべき資産はどれ？",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "構成図の中から、守るべき資産を1つ選んでください。",
+          "mechanism": "盗まれたら会社として一番困るデータがどこにあるかを考えます。",
+          "caution": "外から見えるWebサーバーと、守りたい中身を区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "構成図上で、本シナリオの情報資産を保持するノードを選ぶ。",
+          "mechanism": "公開サーバーは攻撃の入口であり、資産そのものではない点に注意する。",
+          "caution": "午後問題では、資産の所在と、そこへ到達しうる経路の洗い出しが最初の論点になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-web",
+      "kind": "attack",
+      "level": 2,
+      "title": "Webアプリの弱点を突かれ、Webサーバーが乗っ取られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-attacker-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、Webアプリの弱点を突いてWebサーバーを思いどおりに動かします。",
+          "mechanism": "攻撃者 → Webサーバー。お客さまと同じ入口から、細工した入力を送り込みます。",
+          "caution": "通り道（443番）はお客さまも使うため、入口を閉じることはできません。"
+        },
+        "deep": {
+          "conclusion": "入力値の検証不備を突かれ、Webサーバー上で攻撃者の意図した処理が実行される。",
+          "mechanism": "攻撃者 → Web（443/TCP）。正規と同じポート・プロトコルのため、FWのポート制限では止まらない。",
+          "caution": "侵害後のWebサーバーは攻撃者の踏み台になる。以降は「Webサーバーから何に届くか」で被害が決まる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-db",
+      "kind": "attack",
+      "level": 2,
+      "title": "直通の道から顧客DBへ届いてしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web",
+          "n-db"
+        ],
+        "edgeIds": [
+          "e-attacker-web",
+          "e-web-db"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "乗っ取ったWebサーバーから、直通の道を使って顧客DBのデータを抜き出します。",
+          "mechanism": "攻撃者 → Webサーバー → 顧客DB。Webサーバーに保存されたDBのパスワードも使われます。",
+          "caution": "APサーバーを通さない近道があるため、業務の手順を飛ばしてDBに届いてしまいます。"
+        },
+        "deep": {
+          "conclusion": "侵害したWebサーバーに保存されたDB接続情報で、顧客DBへ直接接続される。",
+          "mechanism": "攻撃者 → Web → DB（5432/TCP）。APサーバーでの業務ロジックや入力検証を経由しない。",
+          "caution": "DMZのサーバーに資産への直接経路と認証情報があることが、被害を顧客情報漏えいまで広げる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 2,
+      "title": "関係のない社内サーバーにも届いてしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-attacker-web",
+          "e-web-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "Webサイトとは関係のない社内のファイルサーバーにも手が届きます。",
+          "mechanism": "攻撃者 → Webサーバー → ファイルサーバー。仕事で使わない道がふさがれていません。",
+          "caution": "玄関ホールから奥の部屋へ、鍵のかかっていない扉が開いている状態です。"
+        },
+        "deep": {
+          "conclusion": "FWがDMZ→社内を全許可しているため、業務上無関係なサーバーへも到達できる。",
+          "mechanism": "攻撃者 → Web → ファイルサーバー（445/TCP）。踏み台から社内の探索と侵入が始まる。",
+          "caution": "許可ルールが「全許可」のままだと、被害範囲は社内ネットワーク全体に及びうる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "入口、踏み台、到達先の順に考えます。",
+          "caution": "構成図の矢印の向きがヒントになります。"
+        },
+        "deep": {
+          "conclusion": "侵入口 → 踏み台 → 資産への到達の順に並べる。",
+          "mechanism": "各段階が構成図のどのエッジに対応するかを確認する。",
+          "caution": "どの段階で断ち切るかによって、必要な対策の種類が変わる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "入口・近道・余計な扉をそれぞれ閉じる",
+      "highlight": {
+        "nodeIds": [
+          "n-web"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-waf",
+        "cm-3tier",
+        "cm-fw-min"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "入口で止める対策と、乗っ取られても奥へ行かせない対策を組み合わせます。",
+          "mechanism": "1つの対策が破られても、次の対策で止まるように重ねて守ります。",
+          "caution": "対策を1つずつ付け外しして、どの道が閉じるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "入口対策（WAF）と、侵害後の到達範囲を絞る対策（3層化・FW最小許可）を組み合わせる多層防御を取る。",
+          "mechanism": "WAFは侵入の成功率を下げ、3層化とFW最小許可はWebサーバー侵害時の被害範囲を限定する。",
+          "caution": "WAFだけでは未知の攻撃をすり抜けられる。侵害を前提とした内側の対策が不可欠である。"
+        }
+      },
+      "presenterNote": "WAFだけを選ぶと入口は閉じますが、「すり抜けられたら？」と問いかけてから他の対策を足すと多層防御の意味が伝わります。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：WAFだけで足りない理由",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "Webサーバーが乗っ取られた後のことを考えて答えてください。",
+          "mechanism": "入口の対策が破られたとき、どの対策が奥を守るかを考えます。",
+          "caution": "「入口を守る」と「奥へ行かせない」は別の役割です。"
+        },
+        "deep": {
+          "conclusion": "Webサーバー侵害を前提に、顧客DBへの到達を防ぐ対策を選ぶ。",
+          "mechanism": "各対策が断ち切るエッジを、侵害後の攻撃経路と対応づける。",
+          "caution": "午後問題では「WAFを導入しても残るリスク」と「それに対する追加対策」を対で問われやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "まだ開いている通り道はどれかを、構成図で確かめます。",
+          "caution": "業務で必要な道は、閉じることができません。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "業務上残さざるを得ない経路（Web→AP）と、各対策の限界を考える。",
+          "caution": "残る経路はAPサーバー側の入力検証や権限設計で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-waf",
+      "name": "WAF（Webアプリケーションファイアウォール）",
+      "summary": {
+        "beginner": "Webサイトへの怪しい入力を見分けて止める、Web専用の見張り番を置きます。",
+        "deep": "Webサーバーの前段にWAFを置き、既知の攻撃パターンを含むリクエストを遮断する。"
+      },
+      "targetNodeIds": [
+        "n-web"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-web"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-web"
+      ],
+      "businessImpact": {
+        "beginner": "正しい入力をまちがって止めることがあり、調整の手間がかかります。",
+        "deep": "誤検知で正規のリクエストが遮断されうる。導入時のチューニングと、シグネチャ更新の運用が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "見張り番が知らない新しい手口は、すり抜けられることがあります。",
+        "deep": "未知の攻撃や、検知ルールを回避する細工をしたリクエストはすり抜けうる。Webアプリ自体の修正が本質的な対策である。"
+      }
+    },
+    {
+      "id": "cm-3tier",
+      "name": "DMZ分離の徹底（DB直結の廃止・3層化）",
+      "summary": {
+        "beginner": "Webサーバーから顧客DBへの直通の道をなくし、必ずAPサーバーを通すようにします。",
+        "deep": "Web→DBの直結を廃止し、DBへのアクセスをAPサーバー経由に限定する。WebサーバーからDB接続情報も削除する。"
+      },
+      "targetNodeIds": [
+        "n-ap",
+        "n-db"
+      ],
+      "blocksEdgeIds": [
+        "e-web-db"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-db"
+      ],
+      "businessImpact": {
+        "beginner": "古い機能を作り直す必要があり、費用と期間がかかります。",
+        "deep": "旧機能のAP経由への改修が必要で、改修期間中は旧機能の停止か暫定措置の判断が要る。"
+      },
+      "residualRisk": {
+        "beginner": "APサーバーの受付窓口に弱点があれば、そこを通って顧客DBに届くおそれは残ります。",
+        "deep": "Web→APのAPIは残るため、APIの認可不備や入力検証の不備を突かれるとDBへ到達されうる。"
+      }
+    },
+    {
+      "id": "cm-fw-min",
+      "name": "FWの最小許可（DMZ→社内）",
+      "summary": {
+        "beginner": "DMZから社内へは、仕事で必要な道だけを通すようにファイアウォールを設定し直します。",
+        "deep": "DMZ→社内の全許可を廃止し、業務上必要な通信だけを許可するホワイトリスト方式にする。"
+      },
+      "targetNodeIds": [
+        "n-file"
+      ],
+      "blocksEdgeIds": [
+        "e-web-file"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-file"
+      ],
+      "businessImpact": {
+        "beginner": "新しい通信が必要になるたびに、申請と設定変更の手間がかかります。",
+        "deep": "通信要件の棚卸しと、変更時の申請・承認フローが必要になる。ルールの定期的な見直しも欠かせない。"
+      },
+      "residualRisk": {
+        "beginner": "仕事で必要として許可した道は、攻撃にも使われるおそれが残ります。",
+        "deep": "許可した通信（Web→AP、旧機能が残る間はWeb→DB）は攻撃にも使われうる。FWは経路を絞るが、通る中身は検査しない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 1,
+      "question": "このシナリオで守るべき資産はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-db"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは顧客DBです。",
+          "mechanism": "お客さまの個人情報が入っていて、漏れると会社の信用を大きく失うからです。",
+          "caution": "Webサーバーは入口です。守りたい中身は奥にあります。"
+        },
+        "deep": {
+          "conclusion": "資産は顧客DBである。",
+          "mechanism": "個人情報と取引履歴を保持し、漏えい時の影響（報告義務、損害賠償、信用失墜）が最も大きい。",
+          "caution": "社内ファイルサーバーも重要だが、本シナリオの公開Webに関わる資産は顧客DBである。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-db",
+          "text": "顧客DBからデータを抜き出す"
+        },
+        {
+          "id": "o-probe",
+          "text": "公開Webサイトの弱点を探す"
+        },
+        {
+          "id": "o-cred",
+          "text": "Webサーバー内にあるDBの接続情報を見つける"
+        },
+        {
+          "id": "o-takeover",
+          "text": "細工した入力でWebサーバーを乗っ取る"
+        }
+      ],
+      "answerOrder": [
+        "o-probe",
+        "o-takeover",
+        "o-cred",
+        "o-db"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "弱点を探す → 乗っ取る → DBのパスワードを見つける → データを抜く、の順です。",
+          "mechanism": "Webサーバーが乗っ取られると、そこに置いてあるものはすべて攻撃者に使われます。",
+          "caution": "Webサーバーに大事なパスワードを置かないことも、被害を小さくするポイントです。"
+        },
+        "deep": {
+          "conclusion": "偵察 → Webサーバーの侵害 → 認証情報の窃取 → 資産への到達、の順である。",
+          "mechanism": "公開サーバーの侵害から、そこに保存された認証情報を足がかりに内部へ進む典型的な流れ。",
+          "caution": "DMZのサーバーに内部の認証情報を置かない設計は、侵害時の被害拡大を防ぐ基本である。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "WAFをすり抜けられてWebサーバーが乗っ取られた場合でも、顧客DBへの到達を防ぐのに最も有効な対策はどれですか。",
+      "choices": [
+        {
+          "id": "c-sig",
+          "text": "WAFの検知ルールを最新にする"
+        },
+        {
+          "id": "c-3tier",
+          "text": "Webサーバーから顧客DBへの直結をやめ、APサーバー経由に限定する"
+        },
+        {
+          "id": "c-fw",
+          "text": "DMZからファイルサーバーへの通信をFWで拒否する"
+        },
+        {
+          "id": "c-tls",
+          "text": "顧客とWebサーバーの間の通信をTLS 1.3にする"
+        }
+      ],
+      "answerId": "c-3tier",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「直結をやめ、APサーバー経由に限定する」です。",
+          "mechanism": "乗っ取られたWebサーバーからDBへの直通の道がなくなれば、DBには届きません。",
+          "caution": "WAFの更新は入口の対策で、乗っ取られた後には効きません。"
+        },
+        "deep": {
+          "conclusion": "正解はWeb→DB直結の廃止（3層化）である。",
+          "mechanism": "侵害後の攻撃経路 Web→DB のエッジ自体を除去し、DB接続情報もWebサーバーから消える。",
+          "caution": "FWでファイルサーバーを閉じても顧客DBへの経路は残る。TLSは通信路の保護であり侵害後の到達とは無関係である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "WAF・3層化・FW最小許可の3つをすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-unknown",
+          "text": "WAFが検知できない新しい手口で、Webサーバーが乗っ取られる"
+        },
+        {
+          "id": "r-file",
+          "text": "WebサーバーからファイルサーバーへSMBで接続される"
+        },
+        {
+          "id": "r-api",
+          "text": "APサーバーのAPIの不備を突かれ、顧客DBのデータを引き出される"
+        },
+        {
+          "id": "r-direct",
+          "text": "Webサーバーから顧客DBへ直接接続される"
+        }
+      ],
+      "answerIds": [
+        "r-unknown",
+        "r-api"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「新しい手口での乗っ取り」と「APサーバーの窓口の不備」です。",
+          "mechanism": "どちらも、仕事のために開けておく必要がある道を通る攻撃です。",
+          "caution": "ファイルサーバーへの道と、DBへの直通の道は、対策で閉じています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、WAFをすり抜ける未知の攻撃と、業務上残るWeb→APの経路を使う攻撃である。",
+          "mechanism": "3層化とFW最小許可は経路を絞るが、許可した経路を通る要求の中身までは検査しない。",
+          "caution": "残存リスクはWebアプリとAPIの脆弱性診断、APサーバーでの認可と入力検証、DBの権限最小化で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "公開Webサーバーは「いつか侵害される」前提で、DMZに置き、社内への通信を最小限に絞る。",
+    "WAFは入口の対策。乗っ取られた後の被害範囲は、3層化やFWの最小許可で決まる。",
+    "DMZのサーバーに資産への近道や認証情報を残すと、DMZに置いた意味がなくなる。"
+  ]
+}
