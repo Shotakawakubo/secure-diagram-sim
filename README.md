@@ -4,13 +4,16 @@ JSONで定義した構成図と攻撃シナリオをステップ再生し、「�
 
 公開URL：https://shotakawakubo.github.io/secure-diagram-sim/
 
-現在は **Phase 1（MVP）**：F-01〜F-09 と ★シナリオ5本（A-01 / B-01 / C-01 / D-01 / E-01）。
+現在は **Phase 2**：F-01〜F-13（用語集、講師モード、学習記録のエクスポート/インポート、オフライン対応を含む）とシナリオ10本（テーマA〜E 各2本）。
+
+勉強会で使う講師向けの手順は [docs/instructor-guide.md](docs/instructor-guide.md) を参照してください。
 
 | 画面 | パス |
 | --- | --- |
 | ホーム（シナリオ一覧） | `#/` |
-| シナリオ再生 | `#/scenario/:id`（`?step=N` で N 番目のステップから開く） |
+| シナリオ再生 | `#/scenario/:id`（`?step=N` で N 番目のステップから、`&presenter=1` で講師モードで開く） |
 | 結果 | `#/scenario/:id/result` |
+| 用語集 | `#/glossary`（`?q=VPN` で検索語を指定） |
 | 設定 | `#/settings` |
 
 操作：「次へ/戻る」または ←/→ キーでステップ移動。構成図の機器や線を選ぶと詳細が出ます。拡大は ＋／－ ボタンか Ctrl＋ホイール。

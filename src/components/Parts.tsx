@@ -1,4 +1,8 @@
-import type { DiagramEdge, DiagramNode, ExplainMode, Explanation, Scenario, StepKind } from '../types/scenario';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { DiagramEdge, DiagramNode, ExplainMode, Explanation, GlossaryEntry, Scenario, StepKind } from '../types/scenario';
+import { useGlossaryEntries } from '../data/load';
+import { buildMatchers, segmentText } from '../lib/glossary';
+import { href } from '../lib/router';
 import { useAppState } from '../state/AppState';
 import { KIND_ICON } from './DiagramView';
 
@@ -32,18 +36,61 @@ export function ModeToggle() {
   );
 }
 
-/** 3段構成の解説（8章） */
+/**
+ * 3段構成の解説（8章）。本文中の用語は初出だけ用語集へのリンクにする（F-10）。
+ * 解説が切り替わったら開いている用語を閉じるため、呼び出し側で key を付けること。
+ */
 export function ExplanationView({ ex, compact = false }: { ex: Explanation; compact?: boolean }) {
   const H = compact ? 'h4' : 'h3';
+  const entries = useGlossaryEntries();
+  const matchers = useMemo(() => buildMatchers(entries), [entries]);
+  const [open, setOpen] = useState<GlossaryEntry | null>(null);
+
+  const linked = new Set<string>();
+  const rich = (text: string): ReactNode[] =>
+    segmentText(text, matchers, linked).map((s, i) =>
+      'entry' in s ? (
+        <button
+          key={i}
+          type="button"
+          className="gloss"
+          aria-expanded={open?.term === s.entry.term}
+          aria-label={`${s.text}（用語の説明を${open?.term === s.entry.term ? '閉じる' : '開く'}）`}
+          onClick={() => setOpen((o) => (o?.term === s.entry.term ? null : s.entry))}
+        >
+          {s.text}
+        </button>
+      ) : (
+        <span key={i}>{s.text}</span>
+      ),
+    );
+
   return (
     <div className="explanation">
       <H>結論・ポイント</H>
-      <p>{ex.conclusion}</p>
+      <p>{rich(ex.conclusion)}</p>
       <H>なぜそうなるか</H>
-      <p>{ex.mechanism}</p>
+      <p>{rich(ex.mechanism)}</p>
       <H>注意点・残存リスク</H>
-      <p>{ex.caution}</p>
+      <p>{rich(ex.caution)}</p>
+      {open && <GlossaryCard entry={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** 用語の説明カード（本文中の用語を選んだときに出す） */
+export function GlossaryCard({ entry, onClose }: { entry: GlossaryEntry; onClose(): void }) {
+  const { mode } = useAppState();
+  return (
+    <aside className="gloss-card" role="note" aria-label={`用語：${entry.term}`}>
+      <button type="button" className="close" onClick={onClose} aria-label="用語の説明を閉じる">✕</button>
+      <p className="gloss-term">
+        {entry.term}
+        <span className="muted small full-name">{entry.fullName}</span>
+      </p>
+      <p>{entry[mode]}</p>
+      <a className="small" href={href.glossary(entry.term)}>用語集で見る</a>
+    </aside>
   );
 }
 

@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 1,
+  "id": "E-02",
+  "theme": "E",
+  "title": "ログからどこまで侵入されたかを追う",
+  "summary": "不審な通信をしていたPCを切り離した翌朝。プロキシ・FW・ADのログを突き合わせて、ほかに侵入された端末やアカウントがないかを追う。時刻同期、ログ保全、相関分析の意味を体験する。",
+  "levels": [2, 3],
+  "estimatedMinutes": 20,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 180, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 230, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 460, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 710, "y": 20, "width": 230, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-ext",
+        "label": "不審な外部サーバー",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 110,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "感染したPCが連絡していた、攻撃者の司令塔とみられるサーバーです。",
+          "deep": "PC-1が通信していたC2サーバーとみられる宛先。同じ宛先への通信が他の端末にもないかが調査の起点になる。"
+        }
+      },
+      {
+        "id": "n-fw",
+        "label": "FW",
+        "kind": "firewall",
+        "zoneId": "z-dmz",
+        "x": 330,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内と外の境目で、通信を通すか止めるかを決める受付です。通った記録が残ります。",
+          "deep": "境界のファイアウォール。許可・拒否した通信のログを記録する。内蔵時計がNTPと同期しておらず、9分遅れていた。"
+        },
+        "weaknesses": ["時計が9分遅れている（NTPと同期していない）"]
+      },
+      {
+        "id": "n-proxy",
+        "label": "Webプロキシ",
+        "kind": "proxy",
+        "zoneId": "z-dmz",
+        "x": 330,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内から外へのWeb通信の窓口です。どのPCがどこへ通信したかの記録が残ります。",
+          "deep": "外向きWeb通信の中継点。送信元IP、ユーザー、宛先、送受信量を記録する。ログの保存期間は30日。"
+        }
+      },
+      {
+        "id": "n-pc1",
+        "label": "PC-1（経理部）",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 570,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "昨夜、不審な通信をしていて切り離したPCです。",
+          "deep": "前夜、外部への大量送信で検知・隔離した端末（E-01の続き）。電源は入れたまま保全している。"
+        }
+      },
+      {
+        "id": "n-pc2",
+        "label": "PC-2（営業部）",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 570,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "別の部署のPCです。今のところ、だれもおかしいと気づいていません。",
+          "deep": "PC-1と同じセグメントの端末。アラートは上がっていないが、ログの突き合わせで関与が判明する。"
+        }
+      },
+      {
+        "id": "n-ad",
+        "label": "AD（認証基盤）",
+        "kind": "directory",
+        "zoneId": "z-server",
+        "x": 825,
+        "y": 140,
+        "isAsset": true,
+        "role": {
+          "beginner": "社内のIDとパスワードを管理する、会社の鍵束です。ログインの記録が残ります。",
+          "deep": "ドメインコントローラー。ログオンの成功・失敗、使われたアカウント、接続元端末をイベントログに記録する。"
+        }
+      },
+      {
+        "id": "n-log",
+        "label": "ログ管理サーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 825,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "いろいろな機器の記録を一か所に集めて、並べて見られるようにするサーバーです。",
+          "deep": "各機器のログを集約するSIEM。収集時の時刻ではなく、各機器が記録した時刻をそのまま保持している。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pc1-proxy",
+        "from": "n-pc1",
+        "to": "n-proxy",
+        "protocol": "HTTP/HTTPS",
+        "port": "8080/TCP",
+        "description": {
+          "beginner": "PC-1が外へ通信するときに、プロキシへ頼む通り道です。",
+          "deep": "PC-1からプロキシへの接続。C2との通信もこの経路を通っていた。"
+        }
+      },
+      {
+        "id": "e-pc2-proxy",
+        "from": "n-pc2",
+        "to": "n-proxy",
+        "protocol": "HTTP/HTTPS",
+        "port": "8080/TCP",
+        "description": {
+          "beginner": "PC-2が外へ通信するときに、プロキシへ頼む通り道です。",
+          "deep": "PC-2からプロキシへの接続。プロキシログの宛先で絞り込むと、PC-2からも同じ宛先への通信が見つかる。"
+        }
+      },
+      {
+        "id": "e-proxy-fw",
+        "from": "n-proxy",
+        "to": "n-fw",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "プロキシから外へ出る通信が、FWを通る道です。",
+          "deep": "プロキシから境界FWへの外向き通信。FWのログには送信元としてプロキシのアドレスが記録される。"
+        }
+      },
+      {
+        "id": "e-fw-ext",
+        "from": "n-fw",
+        "to": "n-ext",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "FWから、不審な外部サーバーへの通り道です。",
+          "deep": "外部C2への通信。FWのログだけでは、社内のどの端末からの通信かは分からない（送信元はプロキシ）。"
+        }
+      },
+      {
+        "id": "e-pc1-pc2",
+        "from": "n-pc1",
+        "to": "n-pc2",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "PC-1からPC-2への、ファイル共有の通り道です。ふだんは使われていません。",
+          "deep": "端末間のSMB接続。業務上の通信はなく、横展開の痕跡として扱う。"
+        }
+      },
+      {
+        "id": "e-pc2-ad",
+        "from": "n-pc2",
+        "to": "n-ad",
+        "protocol": "Kerberos",
+        "port": "88/TCP",
+        "description": {
+          "beginner": "PC-2がADでログインの確認をしてもらう通り道です。",
+          "deep": "PC-2からドメインコントローラーへの認証要求。ADのログに、使われたアカウントと成否が残る。"
+        }
+      },
+      {
+        "id": "e-proxy-log",
+        "from": "n-proxy",
+        "to": "n-log",
+        "protocol": "syslog",
+        "port": "514/UDP",
+        "description": {
+          "beginner": "プロキシの記録を、ログ管理サーバーに送る通り道です。",
+          "deep": "プロキシのアクセスログの転送経路。"
+        }
+      },
+      {
+        "id": "e-fw-log",
+        "from": "n-fw",
+        "to": "n-log",
+        "protocol": "syslog",
+        "port": "514/UDP",
+        "description": {
+          "beginner": "FWの記録を、ログ管理サーバーに送る通り道です。",
+          "deep": "FWの通信ログの転送経路。FWの時計のずれは、そのままログの時刻のずれになる。"
+        }
+      },
+      {
+        "id": "e-ad-log",
+        "from": "n-ad",
+        "to": "n-log",
+        "protocol": "ログ転送",
+        "port": "5986/TCP",
+        "description": {
+          "beginner": "ADのログインの記録を、ログ管理サーバーに送る通り道です。",
+          "deep": "ドメインコントローラーのセキュリティイベントログの転送経路。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-start",
+      "kind": "explain",
+      "level": 2,
+      "title": "起点：PC-1が通信していた相手",
+      "highlight": { "nodeIds": ["n-pc1", "n-proxy", "n-fw", "n-ext"], "edgeIds": ["e-pc1-proxy", "e-proxy-fw", "e-fw-ext"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "調べ始める手がかりは、PC-1が通信していた外部サーバーのアドレスです。",
+          "mechanism": "PC-1 → プロキシ → FW → 外部サーバーの道に、それぞれ記録が残っています。",
+          "caution": "PC-1を止めて終わりにせず、ほかにも同じ相手と話していたPCがないかを調べます。"
+        },
+        "deep": {
+          "conclusion": "調査の起点は、PC-1が通信していたC2の宛先（ドメインとIPアドレス）である。",
+          "mechanism": "宛先は、プロキシ（送信元端末と宛先）とFW（送信元はプロキシ）の両方のログに現れる。",
+          "caution": "1台の検知は侵入の一部にすぎない前提で、宛先を手がかりに影響範囲を広げて調べる。"
+        }
+      }
+    },
+    {
+      "id": "s-proxy-log",
+      "kind": "explain",
+      "level": 2,
+      "title": "プロキシのログで、同じ相手と話したPCを探す",
+      "highlight": { "nodeIds": ["n-proxy", "n-pc2", "n-log"], "edgeIds": ["e-pc2-proxy", "e-proxy-log"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "プロキシの記録を外部サーバーのアドレスで探すと、PC-2も通信していたと分かりました。",
+          "mechanism": "プロキシには「どのPCが、どこへ」の記録が残るので、相手から逆にたどれます。",
+          "caution": "FWの記録だけでは、送り主がプロキシとしか分からず、PCまでたどれません。"
+        },
+        "deep": {
+          "conclusion": "プロキシログを宛先で検索し、PC-2からも同じC2宛ての通信があったことを特定する。",
+          "mechanism": "プロキシログは社内の送信元端末とユーザーを記録する。FWログではプロキシのIPしか分からない。",
+          "caution": "プロキシログの保存期間は30日。初期侵入がそれより前なら痕跡は失われている。"
+        }
+      }
+    },
+    {
+      "id": "s-spread",
+      "kind": "attack",
+      "level": 2,
+      "title": "推定される侵入の広がり",
+      "highlight": { "nodeIds": ["n-pc1", "n-pc2", "n-ad"], "edgeIds": ["e-pc1-pc2", "e-pc2-ad"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "PC-1からPC-2へ、さらにPC-2からADへと、侵入が広がっていたと考えられます。",
+          "mechanism": "PC-1 → PC-2 → AD。ふだん使わないPCどうしの通信と、ADへのログインの記録がつながりました。",
+          "caution": "これは記録から組み立てた「推定」です。報告では、確かめたことと分けて伝えます。"
+        },
+        "deep": {
+          "conclusion": "PC-1 → PC-2（SMB）→ AD（Kerberos）という横展開と権限奪取の試みが推定される。",
+          "mechanism": "端末間SMBの通信記録と、ADの認証ログのアカウント・接続元・時刻を照合して経路を組み立てる。",
+          "caution": "推定と事実を区別し、どのログのどの記録が根拠かを報告に明記する。"
+        }
+      }
+    },
+    {
+      "id": "s-ad-log",
+      "kind": "explain",
+      "level": 2,
+      "title": "ADのログで、使われたアカウントを確かめる",
+      "highlight": { "nodeIds": ["n-ad", "n-log"], "edgeIds": ["e-ad-log"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ADの記録に、PC-2から管理者のIDで何度も失敗した後、成功したログインがありました。",
+          "mechanism": "ADには、だれのIDが、どのPCから、いつログインしたかが残ります。",
+          "caution": "管理者のIDが使われていたら、すぐに上に報告し、IDの停止やパスワード変更を相談します。"
+        },
+        "deep": {
+          "conclusion": "ADのイベントログで、PC-2を接続元とする管理者アカウントのログオン失敗の連続と、その後の成功を確認する。",
+          "mechanism": "接続元端末、アカウント、成否、時刻を抽出し、プロキシの通信記録と時系列で突き合わせる。",
+          "caution": "特権アカウントの不正使用の疑いは、影響範囲がドメイン全体に及ぶ。即時にエスカレーションする。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-proxy",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：PC-2を見つけた記録",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-which-log",
+      "explanation": {
+        "beginner": {
+          "conclusion": "PC-2も外部サーバーと通信していたと分かったのは、どの機器の記録ですか。",
+          "mechanism": "「どのPCが、どこへ」が両方そろって残る機器はどれかを考えます。",
+          "caution": "外への出口にある機器でも、社内のどのPCかまで分からないものがあります。"
+        },
+        "deep": {
+          "conclusion": "社内の送信元端末と外部宛先を同時に記録しているノードを選ぶ。",
+          "mechanism": "プロキシ経由の構成では、FWの送信元はプロキシになる点に注意する。",
+          "caution": "どのログが何を記録しているかを事前に把握していないと、調査で迷う。"
+        }
+      }
+    },
+    {
+      "id": "s-time",
+      "kind": "explain",
+      "level": 3,
+      "title": "時刻のずれが、順番を狂わせる",
+      "highlight": { "nodeIds": ["n-fw", "n-log"], "edgeIds": ["e-fw-log"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "FWの時計が9分遅れていて、記録を並べると順番がおかしくなっていました。",
+          "mechanism": "機器ごとの時計がずれていると、「どちらが先に起きたか」をまちがえます。",
+          "caution": "すべての機器の時計を、同じ基準（NTP）にそろえておくことが大切です。"
+        },
+        "deep": {
+          "conclusion": "FWの時刻が9分遅れており、ログの時系列を誤認する原因になっていた。",
+          "mechanism": "ずれを補正しないと、通信と認証の前後関係を取り違える。補正量は既知の同時刻イベントの比較で求める。",
+          "caution": "全機器をNTPで同期し、ログにはタイムゾーンを含めて記録する。補正した場合は補正量と根拠を記録する。"
+        }
+      }
+    },
+    {
+      "id": "s-preserve",
+      "kind": "explain",
+      "level": 3,
+      "title": "記録が消える前に保全する",
+      "highlight": { "nodeIds": ["n-log", "n-proxy"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "調べる前に、関係する記録をコピーして、消えたり書き換わったりしないようにします。",
+          "mechanism": "記録には保存期間があり、古いものから消えていきます。",
+          "caution": "元の記録には手を加えず、コピーで調べます。"
+        },
+        "deep": {
+          "conclusion": "保存期間による消失の前に、該当期間のログをエクスポートして保全する。",
+          "mechanism": "保全したファイルのハッシュ値を記録し、取得者・日時とともに管理して、改ざんがないことを示せるようにする。",
+          "caution": "調査は保全したコピーで行い、原本には触れない。必要に応じて保存期間を一時的に延長する。"
+        }
+      }
+    },
+    {
+      "id": "s-correlate",
+      "kind": "explain",
+      "level": 3,
+      "title": "共通の手がかりで、記録を1本の時系列にする",
+      "highlight": { "nodeIds": ["n-log", "n-proxy", "n-fw", "n-ad"], "edgeIds": ["e-proxy-log", "e-fw-log", "e-ad-log"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCのアドレス、ID、時刻を手がかりに、ばらばらの記録を1本の流れにまとめます。",
+          "mechanism": "プロキシ、FW、ADの記録を時刻順に並べると、攻撃の流れが見えてきます。",
+          "caution": "記録がない時間帯は「分からない」と書き、想像で埋めないようにします。"
+        },
+        "deep": {
+          "conclusion": "送信元IP、アカウント、時刻をキーに各ログを相関させ、1本のタイムラインにする。",
+          "mechanism": "時刻補正後のログを結合し、端末・アカウントごとの行動を時系列で再構成する。",
+          "caution": "ログの欠落区間は空白として明示する。推定で補った箇所は根拠とともに区別する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：タイムラインを組み立てる",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-timeline",
+      "explanation": {
+        "beginner": {
+          "conclusion": "記録から分かった出来事を、起きた順番に並べ替えてください。",
+          "mechanism": "どこから入り、どう広がり、何が起きたかを思い出します。",
+          "caution": "FWの時計のずれは、もう直してあるものとします。"
+        },
+        "deep": {
+          "conclusion": "時刻補正後のログから、侵入の時系列を再構成する。",
+          "mechanism": "初期侵入、横展開、権限奪取、持ち出しの順に整理する。",
+          "caution": "持ち出しの前に権限奪取が起きていた場合、持ち出し以外の被害も疑う必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-time",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：時刻がずれていたら",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-time",
+      "explanation": {
+        "beginner": {
+          "conclusion": "記録の時刻がずれていると分かったときの対応として、適切なものを選んでください。",
+          "mechanism": "正しい順番で並べ直すために、何をすればよいかを考えます。",
+          "caution": "記録そのものを書き換えるのはいけません。"
+        },
+        "deep": {
+          "conclusion": "ログの時刻ずれに対する適切な対処を選ぶ。",
+          "mechanism": "原本性を保ちつつ、分析上の時系列を正しく再構成する方法を考える。",
+          "caution": "補正の根拠と補正量を記録しておくことが、後の説明責任につながる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-prereq",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：ログ調査の前提",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-prereq",
+      "explanation": {
+        "beginner": {
+          "conclusion": "ふだんから準備しておくべきことを、すべて選んでください。",
+          "mechanism": "今回の調査で困ったことや、助かったことを思い出します。",
+          "caution": "事故が起きてからでは準備できないことがあります。"
+        },
+        "deep": {
+          "conclusion": "インシデント発生前に整備すべきログ運用の要件をすべて選ぶ。",
+          "mechanism": "時刻同期、保存期間、取得項目の3点が調査の可否を決める。",
+          "caution": "午後問題では、調査が困難になった原因と平時の改善策を対で問われやすい。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-which-log",
+      "type": "node",
+      "level": 2,
+      "question": "PC-2も外部サーバーと通信していたと分かったのは、どの機器の記録ですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-proxy"],
+      "candidateNodeIds": ["n-fw", "n-proxy", "n-ad", "n-pc1"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはWebプロキシです。",
+          "mechanism": "プロキシには「どのPCが、どこへ」の両方が記録されています。",
+          "caution": "FWの記録では、送り主がプロキシとしか分かりません。"
+        },
+        "deep": {
+          "conclusion": "Webプロキシのアクセスログである。",
+          "mechanism": "プロキシは社内の送信元端末と外部宛先を同時に記録する唯一の機器である。",
+          "caution": "プロキシを経由しない通信（直接の外向き通信）がある構成では、FWログとの併用が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "q-timeline",
+      "type": "order",
+      "level": 3,
+      "question": "ログから分かった出来事を、起きた順番に並べ替えてください。",
+      "items": [
+        { "id": "o-exfil", "text": "PC-1から外部へ3GBが送信される" },
+        { "id": "o-c2", "text": "PC-1が不審な外部サーバーと通信を始める" },
+        { "id": "o-ad", "text": "PC-2から管理者IDでADへのログインに成功する" },
+        { "id": "o-smb", "text": "PC-1からPC-2へファイル共有で接続する" }
+      ],
+      "answerOrder": ["o-c2", "o-smb", "o-ad", "o-exfil"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "外部と通信開始 → PC-2へ接続 → ADにログイン → 大量送信、の順です。",
+          "mechanism": "昨夜気づいた大量送信は、実は攻撃の最後の段階でした。",
+          "caution": "管理者のIDが使われているので、ほかのPCやサーバーにも被害がないか調べる必要があります。"
+        },
+        "deep": {
+          "conclusion": "C2確立 → 横展開 → 権限奪取 → 持ち出し、の順である。",
+          "mechanism": "検知された持ち出しは攻撃の最終段階であり、それ以前に権限奪取まで進んでいた。",
+          "caution": "特権アカウントが使われた以上、ドメイン全体を調査範囲に含め、アカウントの再発行を検討する。"
+        }
+      }
+    },
+    {
+      "id": "q-time",
+      "type": "single",
+      "level": 3,
+      "question": "FWのログの時刻が9分遅れていると分かりました。まず行うべきことはどれですか。",
+      "choices": [
+        { "id": "c-correct", "text": "ずれの量と根拠を記録し、分析のときに補正して並べる" },
+        { "id": "c-ignore", "text": "9分くらいなら影響はないので、そのまま並べる" },
+        { "id": "c-rewrite", "text": "FWのログファイルの時刻を、正しい時刻に書き換える" },
+        { "id": "c-discard", "text": "時刻が信用できないので、FWのログは調査に使わない" }
+      ],
+      "answerId": "c-correct",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ずれの量と根拠を記録し、補正して並べる」です。",
+          "mechanism": "元の記録はそのまま残し、並べるときだけずれを直せば、正しい順番が分かります。",
+          "caution": "記録を書き換えると、証拠として使えなくなります。捨てるのももったいないです。"
+        },
+        "deep": {
+          "conclusion": "正解は、補正量と根拠を記録したうえで分析時に補正することである。",
+          "mechanism": "原本性を保ったまま、分析上の時系列を正しく再構成できる。",
+          "caution": "原本の改変は証拠能力を損なう。数分のずれでも、通信と認証の前後関係は容易に逆転する。"
+        }
+      }
+    },
+    {
+      "id": "q-prereq",
+      "type": "multiple",
+      "level": 3,
+      "question": "ログで調査できるように、ふだんから準備しておくべきことをすべて選んでください。",
+      "choices": [
+        { "id": "r-ntp", "text": "すべての機器の時計を、同じ基準（NTP）にそろえておく" },
+        { "id": "r-retention", "text": "調査に必要な期間、ログを残す設定にしておく" },
+        { "id": "r-share", "text": "ログを社外のだれでも見られる場所に置いておく" },
+        { "id": "r-fields", "text": "送信元のPCやIDなど、たどるのに必要な項目を記録する設定にしておく" }
+      ],
+      "answerIds": ["r-ntp", "r-retention", "r-fields"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「時計をそろえる」「必要な期間残す」「必要な項目を記録する」です。",
+          "mechanism": "どれか1つでも欠けると、事故のあとで記録をたどれなくなります。",
+          "caution": "ログには社内の情報が多く含まれるので、だれでも見られる場所には置きません。"
+        },
+        "deep": {
+          "conclusion": "時刻同期、保存期間、取得項目の3点を平時に整備する。",
+          "mechanism": "時系列の正確さ、遡及できる期間、追跡に必要な属性が、調査の可否を左右する。",
+          "caution": "ログ自体も機密情報であり、アクセス制御と改ざん防止の対象になる。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "1台を止めて終わりにしない。通信相手やIDを手がかりに、ほかに広がっていないかをログで追う。",
+    "ログは時計がそろっていて、必要な期間・項目が残っていて、はじめて調査に使える。",
+    "調べる前に保全し、原本には触れない。確かめた事実と推定を分けて報告する。"
+  ]
+}

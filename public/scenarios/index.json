@@ -2,9 +2,14 @@
   "schemaVersion": 1,
   "scenarios": [
     { "id": "A-01", "file": "A-01-vpn-weak-auth.json", "theme": "A", "title": "VPNのパスワードだけで社内に入られる", "levels": [1, 2, 3], "estimatedMinutes": 15 },
+    { "id": "A-02", "file": "A-02-vpn-unpatched.json", "theme": "A", "title": "未パッチのVPN装置が入口になる", "levels": [2, 3], "estimatedMinutes": 15 },
     { "id": "B-01", "file": "B-01-dmz-web-to-db.json", "theme": "B", "title": "公開Webサーバーから社内DBへ届いてしまう", "levels": [1, 2, 3], "estimatedMinutes": 15 },
+    { "id": "B-02", "file": "B-02-tls-mitm.json", "theme": "B", "title": "証明書検証の不備で通信が盗み見られる", "levels": [2, 3], "estimatedMinutes": 15 },
     { "id": "C-01", "file": "C-01-infected-pc-domain-admin.json", "theme": "C", "title": "1台の感染PCから管理者権限が奪われる", "levels": [1, 2, 3], "estimatedMinutes": 20 },
+    { "id": "C-02", "file": "C-02-idp-misconfig.json", "theme": "C", "title": "IdP連携の設定ミスで他システムに入られる", "levels": [2, 3], "estimatedMinutes": 15 },
     { "id": "D-01", "file": "D-01-phishing-fake-login.json", "theme": "D", "title": "なりすましメールから偽ログイン画面へ誘導される", "levels": [1, 2, 3], "estimatedMinutes": 15 },
-    { "id": "E-01", "file": "E-01-night-bulk-upload.json", "theme": "E", "title": "深夜の不審な大量通信に気づいたら", "levels": [1, 2], "estimatedMinutes": 15 }
+    { "id": "D-02", "file": "D-02-vendor-api-key.json", "theme": "D", "title": "委託先のAPIキー漏えいで顧客データが抜かれる", "levels": [2, 3], "estimatedMinutes": 15 },
+    { "id": "E-01", "file": "E-01-night-bulk-upload.json", "theme": "E", "title": "深夜の不審な大量通信に気づいたら", "levels": [1, 2], "estimatedMinutes": 15 },
+    { "id": "E-02", "file": "E-02-log-investigation.json", "theme": "E", "title": "ログからどこまで侵入されたかを追う", "levels": [2, 3], "estimatedMinutes": 20 }
   ]
 }

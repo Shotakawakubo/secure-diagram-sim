@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/Glossary",
+  "definitions": {
+    "Glossary": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GlossaryEntry"
+          }
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "GlossaryEntry": {
+      "type": "object",
+      "properties": {
+        "term": {
+          "type": "string",
+          "description": "本文中で照合する表記（例：'VPN'）。長いものから優先して照合する"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "同じ用語の別表記（例：'多要素認証'）"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "正式名称（例：'Virtual Private Network'）"
+        },
+        "beginner": {
+          "type": "string",
+          "description": "初学者向けの一言説明（身近な例え）"
+        },
+        "deep": {
+          "type": "string",
+          "description": "深掘り向けの説明"
+        }
+      },
+      "required": [
+        "term",
+        "fullName",
+        "beginner",
+        "deep"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

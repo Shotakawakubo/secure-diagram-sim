@@ -15,6 +15,7 @@ const targets = [
   { type: 'Scenario', out: 'schema/scenario.schema.json' },
   { type: 'ScenarioIndex', out: 'schema/scenario-index.schema.json' },
   { type: 'LearningRecord', out: 'schema/learning-record.schema.json' },
+  { type: 'Glossary', out: 'schema/glossary.schema.json' },
 ];
 
 let stale = false;

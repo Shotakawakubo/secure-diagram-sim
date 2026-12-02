@@ -1,0 +1,448 @@
+{
+  "schemaVersion": 1,
+  "id": "D-02",
+  "theme": "D",
+  "title": "委託先のAPIキー漏えいで顧客データが抜かれる",
+  "summary": "システム連携を委託した会社が、APIキーの入ったプログラムを誤って公開してしまう。拾ったキーで業務APIを呼ばれ、顧客データを引き出される。キーの権限、接続元の制限、ログ監視の役割を考える。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-vendor", "label": "委託先", "kind": "cloud", "x": 20, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 270, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 520, "y": 20, "width": 190, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 740, "y": 20, "width": 200, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-vendor",
+        "label": "委託先の連携サーバー",
+        "kind": "server",
+        "zoneId": "z-vendor",
+        "x": 130,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "毎晩、会社の業務APIから注文データを受け取って処理している、委託先のサーバーです。",
+          "deep": "業務APIを定期的に呼び出す委託先のシステム。APIキーをプログラムの設定ファイルに直接書いている。"
+        },
+        "weaknesses": ["APIキーをプログラムに直接書いている"]
+      },
+      {
+        "id": "n-repo",
+        "label": "公開コード置き場",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 380,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "プログラムを保管・共有するインターネット上のサービスです。設定によってはだれでも見られます。",
+          "deep": "インターネット上のソースコード共有サービス。公開設定のリポジトリは誰でも閲覧・検索でき、秘密情報を自動収集する攻撃者もいる。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 380,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "公開されたプログラムの中から、パスワードやキーを探して回る攻撃者です。",
+          "deep": "公開リポジトリから認証情報やAPIキーを機械的に収集し、悪用する攻撃者。"
+        }
+      },
+      {
+        "id": "n-api",
+        "label": "業務API",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 615,
+        "y": 270,
+        "isAsset": false,
+        "role": {
+          "beginner": "決まった合言葉（APIキー）を見せたシステムに、データを渡す窓口です。",
+          "deep": "APIキーで呼び出し元を認証する業務API。キーには全顧客データの参照権限があり、接続元の制限はない。"
+        },
+        "weaknesses": ["APIキーが全顧客データを読める", "どこからの接続でも受け付ける", "呼び出しの量や時刻を監視していない"]
+      },
+      {
+        "id": "n-db",
+        "label": "顧客DB",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 840,
+        "y": 270,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまの名前や住所、注文履歴が入っている大切なデータの保管庫です。",
+          "deep": "顧客の個人情報と注文履歴を保持するDB。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-vendor-api",
+        "from": "n-vendor",
+        "to": "n-api",
+        "protocol": "HTTPS（APIキー）",
+        "port": "443/TCP",
+        "label": "APIキー 443/TCP",
+        "description": {
+          "beginner": "委託先が、毎晩の連携で業務APIを呼ぶ通り道です。",
+          "deep": "委託先から業務APIへの正規の呼び出し。APIキーをリクエストに添えて認証する。"
+        }
+      },
+      {
+        "id": "e-vendor-repo",
+        "from": "n-vendor",
+        "to": "n-repo",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "コードを公開",
+        "description": {
+          "beginner": "委託先の担当者が、プログラムをコード置き場に保存した通り道です。",
+          "deep": "委託先の開発者がAPIキーを含むコードを公開設定のリポジトリに登録した経路。"
+        }
+      },
+      {
+        "id": "e-attacker-repo",
+        "from": "n-attacker",
+        "to": "n-repo",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "キーを探す",
+        "description": {
+          "beginner": "攻撃者が、公開されたプログラムの中からキーを探す通り道です。",
+          "deep": "攻撃者による公開リポジトリの機械的な探索。公開から数分で秘密情報が収集されることもある。"
+        }
+      },
+      {
+        "id": "e-attacker-api",
+        "from": "n-attacker",
+        "to": "n-api",
+        "protocol": "HTTPS（盗んだキー）",
+        "port": "443/TCP",
+        "label": "盗んだキー 443/TCP",
+        "description": {
+          "beginner": "攻撃者が、拾ったキーで業務APIを呼ぶ通り道です。",
+          "deep": "攻撃者による正規キーを使ったAPI呼び出し。キーが正しいため、APIは正規の委託先と区別できない。"
+        }
+      },
+      {
+        "id": "e-api-db",
+        "from": "n-api",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "5432/TCP",
+        "description": {
+          "beginner": "業務APIが、顧客DBからデータを取り出す通り道です。",
+          "deep": "業務APIからDBへの接続。キーの権限の範囲でデータを返す。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "委託先とのシステム連携",
+      "highlight": { "nodeIds": ["n-vendor", "n-api", "n-db"], "edgeIds": ["e-vendor-api", "e-api-db"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "委託先のサーバーは、APIキーという合言葉を見せて、毎晩業務APIからデータを受け取ります。",
+          "mechanism": "合言葉が合えば、業務APIは相手を委託先だと信じてデータを渡します。",
+          "caution": "合言葉は、知っていればだれでも使えてしまいます。"
+        },
+        "deep": {
+          "conclusion": "委託先は固定のAPIキーで業務APIを呼び出し、注文データを取得している。",
+          "mechanism": "APIキーは持参人認証であり、キーを提示した者を正規の呼び出し元として扱う。",
+          "caution": "キーの保管は委託先に委ねられ、自社から直接管理できない。漏えい前提の設計が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-leak",
+      "kind": "attack",
+      "level": 2,
+      "title": "キー入りのプログラムが公開され、拾われる",
+      "highlight": { "nodeIds": ["n-vendor", "n-repo", "n-attacker"], "edgeIds": ["e-vendor-repo", "e-attacker-repo"] },
+      "residualRisk": {
+        "beginner": "委託先でキーが漏れること自体は、この3つの対策では防げません。委託先との約束（契約）や、公開前の点検の仕組みが必要です。",
+        "deep": "漏えい自体は委託先の環境で起きるため、本シナリオの3対策では防げない。契約での管理要求、秘密情報の自動検出、キーの定期更新で別途対処する。"
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "委託先の担当者が、キーの入ったプログラムを、だれでも見られる場所に保存してしまいます。",
+          "mechanism": "委託先 → 公開コード置き場 ← 攻撃者。攻撃者は、公開されたプログラムからキーを探し回っています。",
+          "caution": "公開に気づいてすぐ消しても、それまでに拾われていることがあります。"
+        },
+        "deep": {
+          "conclusion": "APIキーを含むコードが公開リポジトリに登録され、攻撃者に収集される。",
+          "mechanism": "委託先 → 公開リポジトリ ← 攻撃者。秘密情報を探す自動収集は、公開から短時間で行われる。",
+          "caution": "削除しても履歴や複製に残る。漏えいが判明したらキーの無効化が先決である。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-call",
+      "kind": "attack",
+      "level": 2,
+      "title": "拾ったキーで業務APIを呼ばれる",
+      "highlight": { "nodeIds": ["n-attacker", "n-api"], "edgeIds": ["e-attacker-api"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は拾ったキーを使い、委託先になりすまして業務APIを呼びます。",
+          "mechanism": "攻撃者 → 業務API。合言葉が正しいので、業務APIは相手を委託先だと信じます。",
+          "caution": "どこからの接続でも受け付けるので、攻撃者のサーバーからでも通ります。"
+        },
+        "deep": {
+          "conclusion": "攻撃者が正規のAPIキーで業務APIを呼び出し、認証に成功する。",
+          "mechanism": "攻撃者 → 業務API（443/TCP）。接続元の制限がなく、キーの提示だけで正規の呼び出し元として扱われる。",
+          "caution": "脆弱性の悪用ではなく正規の認証であるため、通信内容からの検知は難しい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-dump",
+      "kind": "attack",
+      "level": 2,
+      "title": "全顧客のデータを引き出される",
+      "highlight": { "nodeIds": ["n-attacker", "n-api", "n-db"], "edgeIds": ["e-attacker-api", "e-api-db"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "キーには全部のお客さまのデータを見る許可があり、すべて引き出されます。",
+          "mechanism": "攻撃者 → 業務API → 顧客DB。深夜に大量の呼び出しがあっても、だれも気づきません。",
+          "caution": "委託先の仕事に必要なのは、注文データの一部だけでした。"
+        },
+        "deep": {
+          "conclusion": "キーの過大な権限により、全顧客データが繰り返し取得される。",
+          "mechanism": "攻撃者 → 業務API → 顧客DB。呼び出しの量・時刻・接続元を監視していないため、異常に気づけない。",
+          "caution": "キーの権限が委託業務に必要な範囲を超えていたことが、被害の規模を決めた。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "キーが漏れてから、データが抜かれるまでを思い出します。",
+          "caution": "最初の段階は、自社ではなく委託先で起きています。"
+        },
+        "deep": {
+          "conclusion": "漏えいから資産への到達までを順に並べる。",
+          "mechanism": "委託先での漏えいと、自社システムでの悪用を区別して整理する。",
+          "caution": "自社で打てる対策は、主に悪用の段階に作用する点を押さえる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "漏れても使えない・使えても少ししか取れない・すぐ気づく",
+      "highlight": { "nodeIds": ["n-api"], "edgeIds": [] },
+      "countermeasureIds": ["cm-ip", "cm-scope", "cm-monitor"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "キーは漏れるものと考えて、漏れても被害が小さくなるようにしておきます。",
+          "mechanism": "使える場所を絞る、取れるデータを絞る、おかしな使われ方にすぐ気づく、の3つです。",
+          "caution": "キーが漏れること自体は、この3つでは止まりません。確かめてください。"
+        },
+        "deep": {
+          "conclusion": "漏えいを前提に、接続元の制限、権限の最小化、利用の監視で悪用の成立と被害の規模を抑える。",
+          "mechanism": "接続元制限は悪用の成立を、権限最小化は取得できる範囲を、監視は悪用の継続時間を制限する。",
+          "caution": "漏えい自体を防ぐには、委託先の管理（契約、点検、キーの定期更新）が別途必要である。"
+        }
+      },
+      "presenterNote": "3つすべて選んでも「キー入りのプログラムが公開される」が残ることを確認し、委託先管理の話につなげてください。"
+    },
+    {
+      "id": "s-quiz-where",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：接続元の制限を設定する場所",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-where",
+      "explanation": {
+        "beginner": {
+          "conclusion": "「委託先のサーバーからだけ受け付ける」設定をする機器を1つ選んでください。",
+          "mechanism": "呼び出しを受け付ける側はどれかを考えます。",
+          "caution": "委託先の側では、攻撃者の接続を止められません。"
+        },
+        "deep": {
+          "conclusion": "接続元IP制限を適用すべきノードを選ぶ。",
+          "mechanism": "制御は、攻撃者が回避できない受信側で行う必要がある。",
+          "caution": "WAFやAPIゲートウェイを前段に置く構成でも、考え方は同じである。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "委託先そのものが乗っ取られた場合も考えます。",
+          "caution": "委託先も、守るべき範囲の一部です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "許可された接続元（委託先）自体の侵害と、漏えいの発生そのものを考える。",
+          "caution": "残存リスクは、委託先の評価と契約、キーの定期更新と短い有効期限で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-ip",
+      "name": "接続元IPアドレスの制限",
+      "summary": {
+        "beginner": "業務APIが、委託先のサーバーのアドレスからの接続だけを受け付けるようにします。",
+        "deep": "業務API（または前段のゲートウェイ）で、委託先の固定IPアドレス以外からの呼び出しを拒否する。"
+      },
+      "targetNodeIds": ["n-api"],
+      "blocksEdgeIds": ["e-attacker-api"],
+      "mitigatesStepIds": ["s-attack-call", "s-attack-dump"],
+      "businessImpact": {
+        "beginner": "委託先がサーバーの場所を変えるたびに、設定を変える手続きが必要です。",
+        "deep": "委託先の環境変更（クラウド移行等）のたびに許可リストの更新が必要。固定IPを持てない委託先には使えない。"
+      },
+      "residualRisk": {
+        "beginner": "委託先のサーバーそのものが乗っ取られると、そこからの呼び出しは止められません。",
+        "deep": "許可した接続元が侵害された場合や、送信元を共有するクラウド環境からの呼び出しは防げない。"
+      }
+    },
+    {
+      "id": "cm-scope",
+      "name": "キーの権限の最小化",
+      "summary": {
+        "beginner": "キーで取れるデータを、委託先の仕事に必要な分（前日の注文だけ等）に絞ります。",
+        "deep": "APIキーごとに呼び出せる操作と取得できるデータの範囲を、委託業務に必要な最小限に限定する。件数の上限も設ける。"
+      },
+      "targetNodeIds": ["n-api", "n-db"],
+      "blocksEdgeIds": ["e-api-db"],
+      "mitigatesStepIds": ["s-attack-dump"],
+      "businessImpact": {
+        "beginner": "委託先に頼む仕事が増えるたびに、キーの許可を見直す手間がかかります。",
+        "deep": "業務変更のたびに権限の見直しが必要。API側で細かな権限制御を実装する改修費用もかかる。"
+      },
+      "residualRisk": {
+        "beginner": "絞った範囲のデータ（前日の注文など）は、引き出されてしまいます。",
+        "deep": "許可した範囲内のデータは取得されうる。被害の規模は抑えられるが、ゼロにはならない。"
+      }
+    },
+    {
+      "id": "cm-monitor",
+      "name": "API利用のログ監視",
+      "summary": {
+        "beginner": "いつもと違う時間や量、場所からの呼び出しに気づいたら、すぐキーを止めます。",
+        "deep": "呼び出しの接続元、時刻、件数を記録し、通常の利用パターンから外れた呼び出しを検知してキーを無効化する。"
+      },
+      "targetNodeIds": ["n-api"],
+      "blocksEdgeIds": ["e-api-db"],
+      "mitigatesStepIds": ["s-attack-dump"],
+      "businessImpact": {
+        "beginner": "アラートを確かめる担当者と、キーを止めたときの委託先への連絡手順が必要です。",
+        "deep": "検知ルールの調整と、アラート対応体制が必要。誤検知でキーを止めると正規の連携も止まる。"
+      },
+      "residualRisk": {
+        "beginner": "気づいてキーを止めるまでの間に引き出されたデータは、取り戻せません。",
+        "deep": "検知から無効化までの間に取得されたデータは防げない。少量ずつ長期間取得する攻撃は検知しにくい。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-call", "text": "攻撃者が拾ったキーで業務APIを呼ぶ" },
+        { "id": "o-dump", "text": "全顧客のデータを引き出す" },
+        { "id": "o-push", "text": "委託先がキー入りのプログラムを公開してしまう" },
+        { "id": "o-find", "text": "攻撃者が公開されたプログラムからキーを見つける" }
+      ],
+      "answerOrder": ["o-push", "o-find", "o-call", "o-dump"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "公開してしまう → 見つけられる → APIを呼ばれる → データを抜かれる、の順です。",
+          "mechanism": "前の2つは委託先とインターネット上で、後の2つは自社のシステムで起きています。",
+          "caution": "自社で止められるのは、主に後の2つの段階です。"
+        },
+        "deep": {
+          "conclusion": "漏えい → 収集 → 不正な呼び出し → 資産への到達、の順である。",
+          "mechanism": "前半は委託先・第三者の環境、後半は自社の業務APIで起きる。",
+          "caution": "自社の技術的対策は後半に作用し、前半には委託先管理で対処する。"
+        }
+      }
+    },
+    {
+      "id": "q-where",
+      "type": "node",
+      "level": 3,
+      "question": "「委託先のサーバーからの接続だけを受け付ける」設定を行うべき機器はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-api"],
+      "candidateNodeIds": ["n-vendor", "n-repo", "n-api", "n-db"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは業務APIです。",
+          "mechanism": "呼び出しを受け付ける側で制限すれば、攻撃者のサーバーからの呼び出しを断れます。",
+          "caution": "委託先の側で何をしても、攻撃者が別の場所からキーを使うのは止められません。"
+        },
+        "deep": {
+          "conclusion": "業務API（受信側）である。",
+          "mechanism": "接続元の制限は、攻撃者が制御できない受信側に置かなければ意味をなさない。",
+          "caution": "DBは業務APIの背後にあり、接続元は常に業務APIになるため、DBでは攻撃者を区別できない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "接続元の制限・権限の最小化・ログ監視をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-vendor", "text": "委託先のサーバーが乗っ取られ、そこからキーを使われる" },
+        { "id": "r-other-ip", "text": "攻撃者が自分のサーバーからキーを使って業務APIを呼ぶ" },
+        { "id": "r-leak", "text": "委託先がキー入りのプログラムを誤って公開する" },
+        { "id": "r-all", "text": "キー1本で、全顧客のデータを引き出される" }
+      ],
+      "answerIds": ["r-vendor", "r-leak"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「委託先のサーバーの乗っ取り」と「キーの公開」です。",
+          "mechanism": "どちらも委託先の側で起きることで、自社のシステムの設定だけでは止められません。",
+          "caution": "攻撃者のサーバーからの呼び出しと、全件の引き出しは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、許可された接続元である委託先の侵害と、漏えいの発生そのものである。",
+          "mechanism": "自社の対策は悪用の段階に作用し、委託先の環境で起きる事象には作用しない。",
+          "caution": "委託先のセキュリティ評価、契約での管理要求、キーの定期更新で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "APIキーは、知っていればだれでも使える合言葉。漏れる前提で設計する。",
+    "使える場所（接続元）と取れる範囲（権限）を絞り、いつもと違う使われ方にすぐ気づけるようにする。",
+    "委託先での漏えいは自社のシステムでは止められない。契約と点検で委託先も含めて管理する。"
+  ]
+}

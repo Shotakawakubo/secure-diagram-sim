@@ -8,7 +8,8 @@ type Action =
   | { type: 'visit'; scenarioId: string; at: string }
   | { type: 'completeStep'; scenarioId: string; stepId: string }
   | { type: 'quizResult'; scenarioId: string; quizId: string; correct: boolean; at: string }
-  | { type: 'resetProgress' };
+  | { type: 'resetProgress' }
+  | { type: 'replace'; record: LearningRecord };
 
 function updateProgress(r: LearningRecord, id: string, fn: (p: ScenarioProgress) => ScenarioProgress): LearningRecord {
   return { ...r, progress: { ...r.progress, [id]: fn(r.progress[id] ?? emptyProgress()) } };
@@ -33,6 +34,8 @@ export function reducer(r: LearningRecord, a: Action): LearningRecord {
       }));
     case 'resetProgress':
       return { ...r, progress: {} };
+    case 'replace':
+      return a.record;
   }
 }
 
@@ -47,6 +50,7 @@ interface AppStateValue {
   completeStep(scenarioId: string, stepId: string): void;
   recordQuiz(scenarioId: string, quizId: string, correct: boolean): void;
   resetAll(): void;
+  replaceRecord(r: LearningRecord): void;
 }
 
 const Ctx = createContext<AppStateValue | null>(null);
@@ -72,6 +76,7 @@ export function AppStateProvider({ children, store: given }: { children: ReactNo
       completeStep: (scenarioId: string, stepId: string) => dispatch({ type: 'completeStep', scenarioId, stepId }),
       recordQuiz: (scenarioId: string, quizId: string, correct: boolean) =>
         dispatch({ type: 'quizResult', scenarioId, quizId, correct, at: now() }),
+      replaceRecord: (record: LearningRecord) => dispatch({ type: 'replace', record }),
       resetAll: () => {
         store.clear();
         dispatch({ type: 'resetProgress' });

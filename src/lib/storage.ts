@@ -53,6 +53,22 @@ export function parseRecord(raw: string | null): LearningRecord {
   }
 }
 
+/** 読み込み用：学習記録として解釈できないファイルは null（壊れた部分のみ捨てる parseRecord より厳しい） */
+export function importRecord(raw: string): LearningRecord | null {
+  try {
+    const v = JSON.parse(raw) as Partial<LearningRecord> | null;
+    if (!v || v.version !== 1 || typeof v.progress !== 'object' || v.progress === null || Array.isArray(v.progress)) return null;
+    return parseRecord(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function exportFileName(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `secure-diagram-sim-record-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`;
+}
+
 export function createRecordStore(storage: Storage | undefined | null = globalThis.localStorage): RecordStore {
   const s = detect(storage);
   let memory = emptyRecord();

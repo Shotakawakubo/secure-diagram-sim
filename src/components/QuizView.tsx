@@ -110,7 +110,7 @@ export function QuizView({ scenario, quiz, picked, setPicked, onAnswered }: Quiz
         <div className={`verdict ${result ? 'ok' : 'ng'}`} role="status">
           <p className="verdict-title">{result ? '○ 正解' : '× 不正解'}</p>
           {!result && <p className="small">正解：{correctAnswerText(quiz, nodeLabel)}</p>}
-          <ExplanationView ex={quiz.explanation[mode]} compact />
+          <ExplanationView key={mode} ex={quiz.explanation[mode]} compact />
           <button type="button" onClick={retry}>もう一度解く</button>
         </div>
       )}

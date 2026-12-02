@@ -4,6 +4,7 @@ import { HomePage } from './pages/HomePage';
 import { ScenarioPage } from './pages/ScenarioPage';
 import { ResultPage } from './pages/ResultPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { GlossaryPage } from './pages/GlossaryPage';
 
 export function App() {
   const route = useRoute();
@@ -18,13 +19,17 @@ export function App() {
       )}
       <header className="site-head">
         <a href={href.home()} className="brand">🛡 セキュア構成図シミュレーター</a>
-        <a href={href.settings()} className="site-link">設定</a>
+        <nav className="site-nav">
+          <a href={href.glossary()} className="site-link">用語集</a>
+          <a href={href.settings()} className="site-link">設定</a>
+        </nav>
       </header>
       <main className="wrap">
         {route.name === 'home' && <HomePage />}
-        {route.name === 'scenario' && <ScenarioPage id={route.id} step={route.step} />}
+        {route.name === 'scenario' && <ScenarioPage id={route.id} step={route.step} presenter={route.presenter} />}
         {route.name === 'result' && <ResultPage id={route.id} />}
         {route.name === 'settings' && <SettingsPage />}
+        {route.name === 'glossary' && <GlossaryPage q={route.q} />}
       </main>
     </>
   );

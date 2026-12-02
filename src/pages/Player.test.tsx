@@ -99,3 +99,14 @@ describe('シナリオ再生画面', () => {
     expect(screen.getByRole('link', { name: '結果を見る →' })).toHaveAttribute('href', '#/scenario/A-01/result');
   });
 });
+
+describe('講師モード（F-11）', () => {
+  it('講師モードにすると発表者メモが表示される', () => {
+    const { container } = setup(0);
+    const note = a01.steps[0]!.presenterNote!;
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '講師モード' }));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(container.querySelector('.player')).toHaveClass('presenter');
+  });
+});

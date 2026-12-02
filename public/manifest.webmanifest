@@ -1,0 +1,14 @@
+{
+  "name": "セキュア構成図シミュレーター",
+  "short_name": "構成図シミュ",
+  "description": "構成図と攻撃シナリオをステップ再生して学ぶセキュリティ学習教材",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#11151b",
+  "theme_color": "#1b5fd0",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

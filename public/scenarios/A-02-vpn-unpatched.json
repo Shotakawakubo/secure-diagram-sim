@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "id": "A-02",
+  "theme": "A",
+  "title": "未パッチのVPN装置が入口になる",
+  "summary": "修正プログラムを当てていないVPN装置の脆弱性を突かれ、認証なしで社内に入り込まれる。脆弱性管理、セグメント分離、ZTNAへの移行をそれぞれどこで効くかで比べる。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 520, "y": 20, "width": 420, "height": 220 },
+      { "id": "z-lan", "label": "社内LAN（社員PC）", "kind": "lan", "x": 520, "y": 280, "width": 420, "height": 220 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネットに公開されている機器の、直っていない弱点を探して回る攻撃者です。",
+          "deep": "公開済みの脆弱性情報をもとに、インターネット上の未修正の機器を自動で探索し、侵入を試みる攻撃者。"
+        }
+      },
+      {
+        "id": "n-user",
+        "label": "在宅勤務の社員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 380,
+        "isAsset": false,
+        "role": {
+          "beginner": "自宅からVPNで社内のファイルを使う社員です。",
+          "deep": "VPN装置経由で社内のファイルサーバーを利用する正規利用者。"
+        }
+      },
+      {
+        "id": "n-vpn",
+        "label": "VPN装置",
+        "kind": "vpn",
+        "zoneId": "z-dmz",
+        "x": 390,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から社内へ入るための入口の装置です。インターネットのどこからでも話しかけられます。",
+          "deep": "インターネットに公開されたSSL-VPN装置。認証前の通信を処理する部分に既知の脆弱性があり、修正版が公開済みだが未適用。"
+        },
+        "weaknesses": ["公開済みの修正プログラムを3か月適用していない", "装置から社内のすべてのセグメントへ通信できる"]
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 760,
+        "y": 130,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の大切なファイルが置いてある金庫です。在宅の社員も使います。",
+          "deep": "部署共有のファイルサーバー。リモート利用者がVPN経由で利用する唯一の業務サーバー。"
+        }
+      },
+      {
+        "id": "n-pcs",
+        "label": "社員PC群",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 760,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内で使っている社員のPCです。在宅の社員がVPNから使う必要はありません。",
+          "deep": "社内LANの社員端末群。リモート利用者の業務には不要だが、VPN装置からのアクセスが許可されている。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-user-vpn",
+        "from": "n-user",
+        "to": "n-vpn",
+        "protocol": "SSL-VPN",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "社員が自宅からVPN装置につなぐ通り道です。",
+          "deep": "正規利用者のVPN接続。ID/パスワードと多要素認証でログインしている。"
+        }
+      },
+      {
+        "id": "e-attacker-vpn",
+        "from": "n-attacker",
+        "to": "n-vpn",
+        "protocol": "HTTPS（細工した通信）",
+        "port": "443/TCP",
+        "label": "細工した通信 443/TCP",
+        "description": {
+          "beginner": "攻撃者が、VPN装置の弱点を突く通信を送る通り道です。ログイン画面より手前で処理されます。",
+          "deep": "認証前に処理される部分の脆弱性を突く通信。認証を経ないため、パスワードや多要素認証の強さは関係しない。"
+        }
+      },
+      {
+        "id": "e-vpn-file",
+        "from": "n-vpn",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "VPNを通って、ファイルサーバーを使う通り道です。",
+          "deep": "VPNトンネル経由のファイル共有通信。リモート業務に必要な経路。"
+        }
+      },
+      {
+        "id": "e-vpn-pcs",
+        "from": "n-vpn",
+        "to": "n-pcs",
+        "protocol": "SMB/RDP",
+        "port": "445, 3389/TCP",
+        "description": {
+          "beginner": "VPN装置から社員のPCへの通り道です。仕事では使いませんが、ふさがれていません。",
+          "deep": "VPNセグメントから社員端末セグメントへの通信。業務上は不要だが、FWで拒否されていない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "インターネットに顔を出している装置",
+      "highlight": { "nodeIds": ["n-vpn", "n-user", "n-file"], "edgeIds": ["e-user-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "VPN装置は、インターネットのだれからでも話しかけられる場所に置かれています。",
+          "mechanism": "社員がつなぐためには、装置を外に公開しておく必要があります。",
+          "caution": "公開している装置に弱点が残っていると、そこが入口になります。"
+        },
+        "deep": {
+          "conclusion": "VPN装置はインターネットに常時公開され、認証前の通信も受け付けている。",
+          "mechanism": "利用者を認証するために、装置は未認証の相手からの通信を処理しなければならない。",
+          "caution": "認証前の処理に脆弱性があると、多要素認証を入れていても認証そのものを迂回される。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-exploit",
+      "kind": "attack",
+      "level": 2,
+      "title": "直っていない弱点を突かれ、装置を乗っ取られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn"], "edgeIds": ["e-attacker-vpn"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、VPN装置の直っていない弱点を突いて、ログインせずに装置を乗っ取ります。",
+          "mechanism": "攻撃者 → VPN装置。弱点はログイン画面より手前にあるので、パスワードは関係ありません。",
+          "caution": "修正プログラムが出ていても、当てていなければ弱点は残ったままです。"
+        },
+        "deep": {
+          "conclusion": "公開済みの脆弱性を突かれ、認証を経ずにVPN装置上で任意の処理を実行される。",
+          "mechanism": "攻撃者 → VPN装置（443/TCP）。修正版の公開後は攻撃手法も広まり、未修正の装置が自動で探索される。",
+          "caution": "修正版の公開から攻撃の本格化までの期間は短い。公開済みの脆弱性の放置は最も悪用されやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 2,
+      "title": "装置を足場に、ファイルサーバーへ",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-file"], "edgeIds": ["e-attacker-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "乗っ取ったVPN装置から、社内のファイルサーバーに手が届きます。",
+          "mechanism": "攻撃者 → VPN装置 → ファイルサーバー。VPN装置は社内の一部として信頼されています。",
+          "caution": "装置の中に残っている社員のIDやパスワードの情報が盗まれることもあります。"
+        },
+        "deep": {
+          "conclusion": "乗っ取ったVPN装置を足場に、社内のファイルサーバーへ到達する。",
+          "mechanism": "攻撃者 → VPN装置 → ファイルサーバー（445/TCP）。装置上の設定や認証情報の窃取も伴いやすい。",
+          "caution": "VPN装置は境界の内側として扱われるため、装置からの通信は社内の監視で不審と判断されにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-pcs",
+      "kind": "attack",
+      "level": 2,
+      "title": "仕事で使わない社員PCまで届く",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-pcs"], "edgeIds": ["e-attacker-vpn", "e-vpn-pcs"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "VPN装置から社員のPCにも道が開いていて、被害が会社全体に広がります。",
+          "mechanism": "攻撃者 → VPN装置 → 社員PC群。在宅の仕事では使わない道がふさがれていません。",
+          "caution": "身代金を要求するウイルスが、ここから一斉にばらまかれることがあります。"
+        },
+        "deep": {
+          "conclusion": "VPNセグメントから社員端末セグメントへの不要な経路を使い、被害が社内全体へ広がる。",
+          "mechanism": "攻撃者 → VPN装置 → 社員PC群（SMB/RDP）。業務上不要な経路がFWで拒否されていない。",
+          "caution": "ランサムウェア被害の多くは、VPN装置の侵害から社内全体への展開という経路をたどる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-entry",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：入口になった機器",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-entry",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が最初に乗っ取った機器を1つ選んでください。",
+          "mechanism": "インターネットから直接話しかけられる機器はどれかを考えます。",
+          "caution": "被害を受けた機器と、入口になった機器を区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "初期侵入の対象となったノードを選ぶ。",
+          "mechanism": "外部から到達可能で、脆弱性を抱えていた機器はどれかを構成図で確認する。",
+          "caution": "午後問題では、初期侵入点の特定と、そこから社内への経路の洗い出しがセットで問われる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "弱点を直す・道を絞る・入口をなくす",
+      "highlight": { "nodeIds": ["n-vpn"], "edgeIds": [] },
+      "countermeasureIds": ["cm-patch", "cm-segment", "cm-ztna"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "弱点をすぐ直す、入られても広がらないように道を絞る、入口そのものをなくす、の3つがあります。",
+          "mechanism": "それぞれ止める場所が違います。付け外しして、どの道が閉じるかを確かめてください。",
+          "caution": "入口をなくす対策は効果が大きい分、仕組みの入れ替えに時間がかかります。"
+        },
+        "deep": {
+          "conclusion": "脆弱性管理で入口の弱点を減らし、セグメント分離で侵害時の範囲を限定し、ZTNAで公開された入口そのものをなくす。",
+          "mechanism": "ZTNAでは利用者と端末を確認したうえでアプリ単位に接続させ、社内側の装置は外向きにだけ接続する。",
+          "caution": "ZTNAへの移行には時間がかかる。移行が終わるまでは、脆弱性管理とセグメント分離で守る必要がある。"
+        }
+      },
+      "presenterNote": "脆弱性管理だけを選んだ状態で「修正版が出る前に攻撃されたら？」と問い、セグメント分離とZTNAの役割につなげてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：多要素認証で防げない理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "A-01で学んだ多要素認証が、この攻撃では役に立たない理由を選んでください。",
+          "mechanism": "攻撃者がどこで、何を突いたかを思い出します。",
+          "caution": "「ログインを強くする」と「装置の弱点を直す」は別の話です。"
+        },
+        "deep": {
+          "conclusion": "多要素認証が本攻撃に効かない理由を選ぶ。",
+          "mechanism": "攻撃が認証処理の前段で成立している点に注目する。",
+          "caution": "午後問題では、対策と攻撃の成立段階の対応関係を説明させる設問が多い。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "脆弱性管理とセグメント分離を入れても残る危険を、すべて選んでください（ZTNAは移行前とします）。",
+          "mechanism": "修正プログラムが「まだ出ていない」場合を考えます。",
+          "caution": "必要な道は残るので、そこは守り続ける必要があります。"
+        },
+        "deep": {
+          "conclusion": "ZTNA移行前、脆弱性管理とセグメント分離を実施した状態で残るリスクを選ぶ。",
+          "mechanism": "修正版公開前の脆弱性（ゼロデイ）と、業務上残す経路を考える。",
+          "caution": "残存リスクは、VPN装置のログ監視、装置上の認証情報の定期変更、ZTNA移行計画で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-patch",
+      "name": "脆弱性管理（修正プログラムの迅速な適用）",
+      "summary": {
+        "beginner": "公開している機器の弱点の情報を毎日確かめ、修正プログラムをすぐに当てます。",
+        "deep": "外部公開機器の資産台帳を整備し、脆弱性情報を日次で確認して、重大な脆弱性は定めた期限内に修正版を適用する。"
+      },
+      "targetNodeIds": ["n-vpn"],
+      "blocksEdgeIds": ["e-attacker-vpn"],
+      "mitigatesStepIds": ["s-attack-exploit"],
+      "businessImpact": {
+        "beginner": "修正のたびにVPNが止まる時間が必要で、夜間や休日の作業が増えます。",
+        "deep": "適用時のVPN停止と、緊急時の夜間・休日対応の体制が必要。修正版による不具合に備えた切り戻し手順も要る。"
+      },
+      "residualRisk": {
+        "beginner": "修正プログラムが出る前の弱点や、当てるまでの数日間は守れません。",
+        "deep": "修正版公開前の脆弱性（ゼロデイ）や、適用までの期間は防げない。修正前に侵害されていた場合、適用しても侵入済みの状態は残る。"
+      }
+    },
+    {
+      "id": "cm-segment",
+      "name": "セグメント分離（VPNから届く範囲の最小化）",
+      "summary": {
+        "beginner": "VPNからは、仕事で使うファイルサーバーにだけ届くように道を絞ります。",
+        "deep": "VPNセグメントから社内への通信をFWで制限し、リモート業務に必要なサーバーとポートだけを許可する。"
+      },
+      "targetNodeIds": ["n-pcs"],
+      "blocksEdgeIds": ["e-vpn-pcs"],
+      "mitigatesStepIds": ["s-attack-pcs"],
+      "businessImpact": {
+        "beginner": "在宅から社内PCを遠隔操作するなど、これまでできたことの一部ができなくなります。",
+        "deep": "VPN経由の社内PCへのリモート操作などが使えなくなる。必要な通信の洗い出しと、例外申請の運用が必要。"
+      },
+      "residualRisk": {
+        "beginner": "仕事で必要なファイルサーバーへの道は残るので、そこは狙われ続けます。",
+        "deep": "業務上必要なVPN→ファイルサーバーの経路は残る。VPN装置そのものの侵害も防げない。"
+      }
+    },
+    {
+      "id": "cm-ztna",
+      "name": "ZTNAへの移行",
+      "summary": {
+        "beginner": "外に公開する入口の装置をなくし、本人と端末を確かめてから、使うアプリだけにつなぐ仕組みに変えます。",
+        "deep": "公開型のVPN装置を廃止し、ZTNAでアプリ単位にアクセスさせる。社内側のコネクタは外向きにだけ接続し、外部から到達できる入口を持たない。"
+      },
+      "targetNodeIds": ["n-vpn", "n-file"],
+      "blocksEdgeIds": ["e-attacker-vpn", "e-vpn-file", "e-vpn-pcs"],
+      "mitigatesStepIds": ["s-attack-exploit", "s-attack-file", "s-attack-pcs"],
+      "businessImpact": {
+        "beginner": "仕組みの入れ替えに数か月かかり、費用と社員への説明が必要です。",
+        "deep": "サービス利用料と移行期間（アプリごとの接続設定、端末へのエージェント配布、利用者への周知）が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "IDとパスワードを盗まれた場合や、社員のPCそのものが乗っ取られた場合の危険は残ります。",
+        "deep": "公開された入口はなくなるが、IdPの認証情報の窃取や、正規端末の侵害には別途の対策が必要。ZTNA事業者の基盤への依存も生じる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-entry",
+      "type": "node",
+      "level": 2,
+      "question": "攻撃者が最初に乗っ取った機器はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-vpn"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはVPN装置です。",
+          "mechanism": "インターネットから直接話しかけられ、直っていない弱点が残っていたからです。",
+          "caution": "ファイルサーバーや社員PCは、VPN装置を乗っ取られた後に被害を受けました。"
+        },
+        "deep": {
+          "conclusion": "初期侵入点はVPN装置である。",
+          "mechanism": "外部から到達可能で、未修正の脆弱性を抱えていた唯一の機器である。",
+          "caution": "外部公開機器の一覧（資産台帳）がなければ、どの機器が初期侵入点になりうるかも把握できない。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "VPNのログインに多要素認証を入れていても、この攻撃を防げなかった理由はどれですか。",
+      "choices": [
+        { "id": "c-before-auth", "text": "弱点がログイン処理より手前にあり、ログインせずに装置を乗っ取れたから" },
+        { "id": "c-phish", "text": "攻撃者が確認コードをだまし取ったから" },
+        { "id": "c-insider", "text": "社員が攻撃者に協力したから" },
+        { "id": "c-encrypt", "text": "VPNの通信が暗号化されていなかったから" }
+      ],
+      "answerId": "c-before-auth",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ログイン処理より手前の弱点を突かれたから」です。",
+          "mechanism": "ログインの確認を通らずに入られたので、確認をどれだけ強くしても関係ありません。",
+          "caution": "装置の弱点は、修正プログラムを当てて直すしかありません。"
+        },
+        "deep": {
+          "conclusion": "正解は、認証前に処理される部分の脆弱性を突かれたためである。",
+          "mechanism": "攻撃が認証処理を経ずに成立するため、認証の強化はこの攻撃経路に作用しない。",
+          "caution": "認証の強化（A-01）と脆弱性管理（A-02）は、異なる攻撃の成立条件に対する対策である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "脆弱性管理とセグメント分離を実施した状態（ZTNA移行前）で、まだ残るリスクをすべて選んでください。",
+      "choices": [
+        { "id": "r-zeroday", "text": "修正プログラムが出る前の新しい弱点を突かれ、VPN装置を乗っ取られる" },
+        { "id": "r-pcs", "text": "VPN装置から社員PC群へ一斉に広がる" },
+        { "id": "r-file", "text": "乗っ取られたVPN装置から、ファイルサーバーに届く" },
+        { "id": "r-old", "text": "3か月前に公開された修正プログラムの弱点を突かれる" }
+      ],
+      "answerIds": ["r-zeroday", "r-file"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「修正プログラムが出る前の弱点」と「ファイルサーバーへの道」です。",
+          "mechanism": "出ていない修正は当てられず、仕事で使うファイルサーバーへの道は閉じられません。",
+          "caution": "社員PCへの道と、古い弱点は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、ゼロデイ脆弱性による侵害と、業務上必要な経路の悪用である。",
+          "mechanism": "脆弱性管理は既知の脆弱性に、セグメント分離は不要な経路に作用する。",
+          "caution": "公開された入口をなくすZTNAへの移行は、これらの残存リスクを構造的に減らす。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "インターネットに公開している機器は、修正プログラムが出たらすぐ当てる。放置した弱点が最も狙われる。",
+    "ログインの前に処理される部分の弱点は、多要素認証では防げない。",
+    "入られても広がらないように道を絞り、将来は公開した入口そのものをなくす（ZTNA）。"
+  ]
+}

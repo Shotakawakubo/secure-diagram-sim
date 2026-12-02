@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkIndexEntry, checkScenario, type Issue } from '../src/lib/scenarioChecks.ts';
-import type { Scenario, ScenarioIndex } from '../src/types/scenario.ts';
+import type { Glossary, Scenario, ScenarioIndex } from '../src/types/scenario.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const scenariosDir = resolve(root, 'public/scenarios');
@@ -20,6 +20,7 @@ const ajv = new Ajv({ allErrors: true });
 const loadJson = (p: string): unknown => JSON.parse(readFileSync(p, 'utf8'));
 const validateScenario = ajv.compile<Scenario>(loadJson(resolve(root, 'schema/scenario.schema.json')) as object);
 const validateIndex = ajv.compile<ScenarioIndex>(loadJson(resolve(root, 'schema/scenario-index.schema.json')) as object);
+const validateGlossary = ajv.compile<Glossary>(loadJson(resolve(root, 'schema/glossary.schema.json')) as object);
 
 let errors = 0;
 let warnings = 0;
@@ -33,6 +34,18 @@ const report = (file: string, issues: Issue[]) => {
   if (issues.length === 0) console.log('  ✓ OK');
   void file;
 };
+
+// 0. 用語集（F-10）
+console.log('glossary.json');
+const glossary = loadJson(resolve(root, 'public/glossary.json'));
+if (!validateGlossary(glossary)) {
+  report('glossary.json', (validateGlossary.errors ?? []).map((e) => ({ severity: 'error', path: `glossary${e.instancePath}`, message: e.message ?? '' })));
+} else {
+  const surfaces = glossary.entries.flatMap((e) => [e.term, ...(e.aliases ?? [])]);
+  const dup = surfaces.filter((s, i) => surfaces.indexOf(s) !== i);
+  report('glossary.json', dup.map((s) => ({ severity: 'error', path: 'glossary', message: `表記 "${s}" が重複しています` })));
+}
+console.log('');
 
 // 1. index.json
 console.log('index.json');

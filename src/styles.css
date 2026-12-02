@@ -191,7 +191,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .zoom-controls { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 6px; }
 .zoom-controls button { min-height: 32px; padding: 2px 10px; background: var(--surface); }
 .diagram-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
-.diagram { width: 100%; min-width: 640px; height: auto; display: block; touch-action: pan-x pan-y; user-select: none; }
+.diagram { width: 100%; min-width: 0; height: auto; display: block; touch-action: pan-x pan-y; user-select: none; }
 .diagram.pannable { cursor: grab; touch-action: none; }
 .diagram-hint { font-size: 0.78rem; color: var(--muted); margin: 6px 2px 0; }
 
@@ -249,3 +249,37 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .edge .stroke.animate { animation: none; }
 }
+
+/* ── Phase 2 ── */
+.site-nav { display: flex; gap: 14px; }
+.head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.presenter-toggle[aria-pressed='true'] { background: var(--quiz); border-color: var(--quiz); color: var(--surface); font-weight: 600; }
+.presenter-note { background: var(--surface-2); border-left: 4px solid var(--quiz); padding: 8px 12px; border-radius: 6px; margin: 10px 0; }
+
+/* F-11 講師モード：画面共有で後ろの席からも読める大きさにする */
+.player.presenter .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .player.presenter .layout { grid-template-columns: minmax(0, 1fr); } }
+.player.presenter .panel { font-size: 1.3rem; line-height: 1.75; }
+.player.presenter .panel h2 { font-size: 1.6rem; }
+.player.presenter .panel h3 { font-size: 1rem; }
+.player.presenter .diagram-hint { display: none; }
+
+/* F-10 用語 */
+.gloss {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 0; display: inline;
+  border-bottom: 1.5px dotted var(--focus); border-radius: 0; cursor: help;
+}
+.gloss[aria-expanded='true'] { background: var(--focus-bg); }
+.gloss-card { position: relative; margin: 10px 0 4px; padding: 10px 40px 10px 12px; border-radius: 8px; background: var(--focus-bg); border: 1px solid var(--focus); font-size: 0.95em; }
+.gloss-card .close { position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 2px 9px; }
+.gloss-term { font-weight: 700; }
+.glossary .search input { width: 100%; max-width: 520px; font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.gloss-list { margin: 0; }
+.gloss-list .panel { margin-bottom: 10px; }
+.gloss-list dd { margin: 6px 0 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.msg.ok { color: var(--block); }
+.msg.error { color: var(--attack); }
+.full-name { margin-left: 0.8em; }
+/* 狭い画面では構成図を読める大きさに保ち、枠の中で横スクロールさせる */
+@media (max-width: 700px) { .diagram { min-width: 640px; } }

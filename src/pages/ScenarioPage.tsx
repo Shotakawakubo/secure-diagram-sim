@@ -10,18 +10,28 @@ import { QuizView } from '../components/QuizView';
 import { DetailBox, ExplanationView, KIND_ICON_TEXT, KIND_LABEL, ModeToggle } from '../components/Parts';
 import { Status } from './Status';
 
-export function ScenarioPage({ id, step = 0 }: { id: string; step?: number }) {
+export function ScenarioPage({ id, step = 0, presenter = false }: { id: string; step?: number; presenter?: boolean }) {
   const s = useLoad(() => loadScenario(id), id);
   if (s.status !== 'ready') return <Status state={s} />;
-  return <Player key={id} scenario={s.data} initialStep={step} />;
+  return <Player key={id} scenario={s.data} initialStep={step} initialPresenter={presenter} />;
 }
 
-export function Player({ scenario, initialStep = 0 }: { scenario: Scenario; initialStep?: number }) {
+export function Player({
+  scenario,
+  initialStep = 0,
+  initialPresenter = false,
+}: {
+  scenario: Scenario;
+  initialStep?: number;
+  initialPresenter?: boolean;
+}) {
   const { mode, reduceMotion, visit, completeStep, recordQuiz } = useAppState();
   const [stepIndex, setStepIndex] = useState(() => Math.min(Math.max(0, initialStep), scenario.steps.length - 1));
   const [selectedCms, setSelectedCms] = useState<string[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  // F-11 講師モード：解説を大きく表示し、発表者メモを出す。URL の ?presenter=1 で共有できる
+  const [presenter, setPresenter] = useState(initialPresenter);
 
   const step = scenario.steps[stepIndex]!;
   const total = scenario.steps.length;
@@ -36,8 +46,8 @@ export function Player({ scenario, initialStep = 0 }: { scenario: Scenario; init
   }, [scenario.id, visit]);
   // 現在のステップを URL に反映（再読み込みや共有で同じステップから開ける）
   useEffect(() => {
-    replaceHash(href.scenario(scenario.id, stepIndex));
-  }, [scenario.id, stepIndex]);
+    replaceHash(href.scenario(scenario.id, stepIndex, presenter));
+  }, [scenario.id, stepIndex, presenter]);
   // 確認（問題）以外のステップは表示した時点で完了扱い。問題は回答時に完了
   useEffect(() => {
     if (step.kind !== 'quiz') completeStep(scenario.id, step.id);
@@ -77,7 +87,7 @@ export function Player({ scenario, initialStep = 0 }: { scenario: Scenario; init
   };
 
   return (
-    <div className="player">
+    <div className={`player${presenter ? ' presenter' : ''}`}>
       <header className="player-head">
         <div>
           <a href={href.home()} className="back-link">← シナリオ一覧</a>
@@ -85,7 +95,12 @@ export function Player({ scenario, initialStep = 0 }: { scenario: Scenario; init
             <span className="muted">{scenario.id}</span> {scenario.title}
           </h1>
         </div>
-        <ModeToggle />
+        <div className="head-tools">
+          <button type="button" aria-pressed={presenter} onClick={() => setPresenter((v) => !v)} className="presenter-toggle">
+            講師モード
+          </button>
+          <ModeToggle />
+        </div>
       </header>
 
       <div className="layout">
@@ -113,7 +128,13 @@ export function Player({ scenario, initialStep = 0 }: { scenario: Scenario; init
             </p>
             <h2>{step.title}</h2>
           </div>
-          <ExplanationView ex={step.explanation[mode]} />
+          {presenter && step.presenterNote && (
+            <p className="presenter-note">
+              <strong>発表者メモ：</strong>
+              {step.presenterNote}
+            </p>
+          )}
+          <ExplanationView key={`${step.id}-${mode}`} ex={step.explanation[mode]} />
 
           {step.kind === 'attack' && step.residualRisk && (
             <p className="note">この攻撃を断ち切る対策はありません：{step.residualRisk[mode]}</p>

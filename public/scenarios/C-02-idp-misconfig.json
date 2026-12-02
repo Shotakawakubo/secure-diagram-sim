@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 1,
+  "id": "C-02",
+  "theme": "C",
+  "title": "IdP連携の設定ミスで他システムに入られる",
+  "summary": "退職者のアカウントが残ったIdPと、認証結果の署名を確かめないSaaSの設定ミスから、顧客管理SaaSに入り込まれる。シングルサインオンの便利さと、設定ミスの影響の広さを考える。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-idp", "label": "IdP（認証基盤・クラウド）", "kind": "cloud", "x": 290, "y": 20, "width": 250, "height": 480 },
+      { "id": "z-saas", "label": "業務SaaS", "kind": "cloud", "x": 570, "y": 20, "width": 370, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "どこかで流出した、元社員のIDとパスワードを持っている攻撃者です。",
+          "deep": "他サービスから流出した認証情報のリストに含まれていた退職者のアカウント情報を入手した攻撃者。"
+        }
+      },
+      {
+        "id": "n-user",
+        "label": "社員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のIDで一度ログインすれば、いろいろな業務サービスを使える社員です。",
+          "deep": "IdPで認証し、シングルサインオンで複数のSaaSを利用する正規利用者。"
+        }
+      },
+      {
+        "id": "n-idp",
+        "label": "IdP",
+        "kind": "idp",
+        "zoneId": "z-idp",
+        "x": 415,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "一度の本人確認で、いろいろなサービスに入れるようにする「本人確認の窓口」です。",
+          "deep": "社員の認証を担い、SAMLで各SaaSに認証結果（アサーション）を渡すIdP。ログイン条件の制御（条件付きアクセス）は未設定。"
+        },
+        "weaknesses": ["退職者のアカウントが無効化されずに残っている", "社外・未登録の端末からもパスワードだけでログインできる"]
+      },
+      {
+        "id": "n-expense",
+        "label": "経費精算SaaS",
+        "kind": "saas",
+        "zoneId": "z-saas",
+        "x": 760,
+        "y": 420,
+        "isAsset": false,
+        "role": {
+          "beginner": "経費の申請に使う業務サービスです。",
+          "deep": "IdPとSAML連携している経費精算SaaS。署名検証を含め、連携設定は正しく行われている。"
+        }
+      },
+      {
+        "id": "n-crm",
+        "label": "顧客管理SaaS",
+        "kind": "saas",
+        "zoneId": "z-saas",
+        "x": 760,
+        "y": 110,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまの連絡先や商談の記録が入っている業務サービスです。",
+          "deep": "顧客情報を保持するSaaS。SAML連携の設定時に、アサーションの署名検証が無効のまま運用されている。本シナリオの資産。"
+        },
+        "weaknesses": ["IdPから届く認証結果の署名を確かめていない"]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-user-idp",
+        "from": "n-user",
+        "to": "n-idp",
+        "protocol": "HTTPS（ログイン）",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "社員がIdPで本人確認をする通り道です。",
+          "deep": "利用者からIdPへの認証。IDとパスワードのみで、条件付きアクセスは未設定。"
+        }
+      },
+      {
+        "id": "e-idp-expense",
+        "from": "n-idp",
+        "to": "n-expense",
+        "protocol": "SAML",
+        "label": "SAML（署名あり）",
+        "description": {
+          "beginner": "IdPが「この人は本人です」という証明を、経費精算サービスに渡す通り道です。",
+          "deep": "署名付きアサーションによるシングルサインオン。SP側で署名を検証している。"
+        }
+      },
+      {
+        "id": "e-idp-crm",
+        "from": "n-idp",
+        "to": "n-crm",
+        "protocol": "SAML",
+        "description": {
+          "beginner": "IdPが「この人は本人です」という証明を、顧客管理サービスに渡す通り道です。",
+          "deep": "顧客管理SaaSへのシングルサインオン。アプリの割り当ては部署単位で、退職者や異動者の割り当てが残っている。"
+        }
+      },
+      {
+        "id": "e-attacker-idp",
+        "from": "n-attacker",
+        "to": "n-idp",
+        "protocol": "HTTPS（ログイン）",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "攻撃者が、元社員のIDでIdPにログインする通り道です。",
+          "deep": "攻撃者による退職者アカウントでのログイン。国外の未登録端末からだが、IdPは条件を確認しない。"
+        }
+      },
+      {
+        "id": "e-attacker-crm",
+        "from": "n-attacker",
+        "to": "n-crm",
+        "protocol": "SAML（偽造）",
+        "label": "偽の認証結果",
+        "description": {
+          "beginner": "攻撃者が、IdPを通らずに、ニセの「本人です」という証明を直接送る通り道です。",
+          "deep": "攻撃者が作成した無署名または不正な署名のアサーションを、SPに直接送る経路。署名を検証しないSPは受け入れてしまう。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-sso",
+      "kind": "explain",
+      "level": 2,
+      "title": "1回のログインで、全部のサービスへ",
+      "highlight": { "nodeIds": ["n-user", "n-idp", "n-expense", "n-crm"], "edgeIds": ["e-user-idp", "e-idp-expense", "e-idp-crm"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員はIdPで一度ログインするだけで、経費精算も顧客管理も使えます。",
+          "mechanism": "IdPが「この人は本人です」という証明を、各サービスに渡してくれます。",
+          "caution": "便利な反面、IdPやサービス側の設定ミスが、すべての入口に影響します。"
+        },
+        "deep": {
+          "conclusion": "IdPが認証を一元化し、SAMLのアサーションで各SaaSにシングルサインオンさせている。",
+          "mechanism": "SP（各SaaS）は、IdPが署名したアサーションを検証し、記載された利用者としてログインさせる。",
+          "caution": "信頼はIdPのアカウント管理と、SP側の検証の両方に依存する。どちらの不備も直接の侵入口になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "残っていた元社員のIDでログインされる",
+      "highlight": { "nodeIds": ["n-attacker", "n-idp"], "edgeIds": ["e-attacker-idp"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "辞めた社員のIDが消されずに残っていて、攻撃者にログインされます。",
+          "mechanism": "攻撃者 → IdP。海外の知らない端末からでも、パスワードが合えば通されます。",
+          "caution": "辞めた人のIDは、だれも使っていないので、悪用されても気づかれにくいです。"
+        },
+        "deep": {
+          "conclusion": "無効化されていない退職者アカウントで、IdPへの認証に成功される。",
+          "mechanism": "攻撃者 → IdP。接続元の国や端末の登録状態を確認しない設定のため、パスワードだけで認証が通る。",
+          "caution": "使われていないアカウントは本人による異常の気づきがなく、侵害の発見が遅れる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-sso",
+      "kind": "attack",
+      "level": 2,
+      "title": "シングルサインオンで顧客管理SaaSへ",
+      "highlight": { "nodeIds": ["n-attacker", "n-idp", "n-crm"], "edgeIds": ["e-attacker-idp", "e-idp-crm"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "IdPに入った攻撃者は、そのIDに許されていた顧客管理サービスにもそのまま入れます。",
+          "mechanism": "攻撃者 → IdP → 顧客管理SaaS。元社員のIDに、顧客管理の利用許可が残っていました。",
+          "caution": "1つのIDで入れるサービスが多いほど、被害も広がります。"
+        },
+        "deep": {
+          "conclusion": "退職者アカウントに残ったアプリ割り当てにより、顧客管理SaaSへシングルサインオンされる。",
+          "mechanism": "攻撃者 → IdP → 顧客管理SaaS（SAML）。IdPは正規のアサーションを発行し、SPも正当に受け入れる。",
+          "caution": "この段階のSaaSのログは正規のシングルサインオンと区別できない。権限の棚卸しの不足が被害範囲を決める。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-forge",
+      "kind": "attack",
+      "level": 2,
+      "title": "署名を確かめないSaaSに、ニセの証明を直接送る",
+      "highlight": { "nodeIds": ["n-attacker", "n-crm"], "edgeIds": ["e-attacker-crm"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "顧客管理サービスは、証明が本当にIdPから来たかを確かめていません。",
+          "mechanism": "攻撃者 → 顧客管理SaaS。IdPを通らずに作ったニセの証明で、だれにでもなりすませます。",
+          "caution": "この攻撃には、IDもパスワードもいりません。IdPをいくら強くしても防げません。"
+        },
+        "deep": {
+          "conclusion": "SP側でアサーションの署名を検証していないため、偽造したアサーションで任意の利用者としてログインされる。",
+          "mechanism": "攻撃者 → 顧客管理SaaS。IdPを経由しないため、IdP側の認証強化やアカウント管理はこの経路に作用しない。",
+          "caution": "連携設定時の検証無効化（テスト用設定の残存等）は、管理者アカウントへのなりすましにもつながる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：退職者IDを使った攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "辞めた社員のIDを使った攻撃を、進んだ順番に並べ替えてください。",
+          "mechanism": "どこで本人確認が行われ、どこでデータに触れたかを思い出します。",
+          "caution": "ニセの証明を直接送る攻撃は、この流れとは別の道です。"
+        },
+        "deep": {
+          "conclusion": "認証情報の入手から資産への到達までを順に並べる。",
+          "mechanism": "IdPでの認証とSPへのシングルサインオンを、構成図のエッジと対応づける。",
+          "caution": "各段階に対応する対策（アカウント管理、条件付きアクセス、割り当ての最小化）を整理する。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "IdPの入口、割り当て、SaaS側の確認を見直す",
+      "highlight": { "nodeIds": ["n-idp", "n-crm"], "edgeIds": [] },
+      "countermeasureIds": ["cm-conditional", "cm-review", "cm-signature"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "IdPの入口を固める、要らないIDや許可を消す、SaaS側で証明を確かめる、の3つで守ります。",
+          "mechanism": "IdP側とSaaS側、両方の設定がそろって、はじめて安全なシングルサインオンになります。",
+          "caution": "どれか1つでも抜けると、そこから入られます。付け外しして確かめてください。"
+        },
+        "deep": {
+          "conclusion": "IdPの条件付きアクセス、アカウントと割り当ての棚卸し、SP側の署名検証を組み合わせる。",
+          "mechanism": "前2つはIdP経由の攻撃を、署名検証はIdPを迂回する偽造を断つ。",
+          "caution": "IdP側をいくら強化しても、SP側の検証不備は別の入口として残る。"
+        }
+      },
+      "presenterNote": "IdP側の2つの対策だけを選ぶと、「偽の認証結果」の道が残ることを見せてください。SaaS側の設定確認も対策の一部だと伝えます。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：署名検証が必要な理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "IdPに条件付きアクセスを入れても、署名の確認が別に必要な理由を選んでください。",
+          "mechanism": "ニセの証明を使った攻撃が、どこを通ったかを思い出します。",
+          "caution": "「IdPを通る攻撃」と「IdPを通らない攻撃」を区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "SP側の署名検証が独立して必要な理由を選ぶ。",
+          "mechanism": "アサーション偽造がIdPを経由しない点に注目する。",
+          "caution": "午後問題では、SAMLの信頼関係（IdPの署名とSPの検証）の理解がよく問われる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "今働いている社員のIDや、IdPそのものが狙われる場合を考えます。",
+          "caution": "1つのIDで入れるサービスが多いことには、いつも注意が必要です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "条件を満たす正規端末の侵害と、信頼の起点であるIdP自体の侵害を考える。",
+          "caution": "残存リスクは、IdPの管理者アカウントの保護、不審なログインの監視、SaaSごとの権限の最小化で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-conditional",
+      "name": "条件付きアクセス",
+      "summary": {
+        "beginner": "会社が登録した端末から、決められた場所からだけ、多要素認証つきでログインできるようにします。",
+        "deep": "IdPで接続元の国、端末の登録・準拠状態、リスク判定を条件にアクセスを制御し、多要素認証を必須にする。"
+      },
+      "targetNodeIds": ["n-idp"],
+      "blocksEdgeIds": ["e-attacker-idp"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "私物のスマホや、海外出張先から使うときに、追加の手続きが必要になります。",
+        "deep": "未登録端末や海外からの利用に例外手続きが必要になる。条件設定の誤りで正規利用者を締め出すおそれもある。"
+      },
+      "residualRisk": {
+        "beginner": "会社の端末そのものが乗っ取られた場合や、正しい社員のIDが悪用された場合は防げません。",
+        "deep": "条件を満たす正規端末の侵害や、セッションの窃取による乗っ取りには作用しない。"
+      }
+    },
+    {
+      "id": "cm-review",
+      "name": "アカウントと権限の棚卸し",
+      "summary": {
+        "beginner": "辞めた人や異動した人のIDと、サービスの利用許可を、定期的に見直して消します。",
+        "deep": "人事情報と連動して退職者アカウントを即時無効化し、アプリ割り当てを定期的に棚卸しして、職務に不要な割り当てを外す。"
+      },
+      "targetNodeIds": ["n-idp", "n-crm"],
+      "blocksEdgeIds": ["e-attacker-idp", "e-idp-crm"],
+      "mitigatesStepIds": ["s-attack-login", "s-attack-sso"],
+      "businessImpact": {
+        "beginner": "各部署が、定期的にIDと許可の一覧を確かめる手間がかかります。",
+        "deep": "人事システムとの連携や、各部門による定期的な承認作業が必要。棚卸し漏れを防ぐ運用設計も要る。"
+      },
+      "residualRisk": {
+        "beginner": "今働いている社員のIDが盗まれた場合は、許可されたサービスに入られてしまいます。",
+        "deep": "在籍者の正当な割り当ての範囲での悪用は防げない。棚卸しの間隔の間に生じた不要な権限も残る。"
+      }
+    },
+    {
+      "id": "cm-signature",
+      "name": "SaaS側の署名検証",
+      "summary": {
+        "beginner": "顧客管理サービスが、届いた証明が本当にIdPから来たものかを必ず確かめるように設定します。",
+        "deep": "SP側でアサーションの署名、発行者、宛先、有効期限を検証する設定を有効にし、連携設定の点検項目に含める。"
+      },
+      "targetNodeIds": ["n-crm"],
+      "blocksEdgeIds": ["e-attacker-crm"],
+      "mitigatesStepIds": ["s-attack-forge"],
+      "businessImpact": {
+        "beginner": "設定を直す作業と、IdPの証明書を更新するときの手順の管理が必要です。",
+        "deep": "IdPの署名用証明書の更新時に、SP側の設定も更新しないとログインできなくなる。証明書の期限管理が必要。"
+      },
+      "residualRisk": {
+        "beginner": "IdPそのものが乗っ取られて、本物の証明を出された場合は防げません。",
+        "deep": "IdPの署名鍵の漏えいやIdP自体の侵害では、正しく署名された不正なアサーションを受け入れてしまう。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "退職者のIDを使った攻撃を、進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-crm", "text": "顧客管理SaaSのデータを閲覧する" },
+        { "id": "o-list", "text": "元社員のIDとパスワードを入手する" },
+        { "id": "o-sso", "text": "シングルサインオンで顧客管理SaaSに入る" },
+        { "id": "o-idp", "text": "IdPにログインする" }
+      ],
+      "answerOrder": ["o-list", "o-idp", "o-sso", "o-crm"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "IDを入手 → IdPにログイン → 顧客管理に入る → データを見る、の順です。",
+          "mechanism": "IdPに一度入ると、そのIDに許されたサービスにはすべて入れます。",
+          "caution": "辞めた人のIDをすぐ消していれば、2つ目の段階で止まりました。"
+        },
+        "deep": {
+          "conclusion": "認証情報の入手 → IdP認証 → SSO → 資産への到達、の順である。",
+          "mechanism": "IdPでの認証成功が、割り当てられた全SPへのアクセスにつながる。",
+          "caution": "退職時の即時無効化と条件付きアクセスが、IdP段階での遮断点になる。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "IdPに条件付きアクセスを入れても、SaaS側の署名検証が別に必要なのはなぜですか。",
+      "choices": [
+        { "id": "c-bypass", "text": "偽の認証結果を使う攻撃は、IdPを通らずにSaaSへ直接届くから" },
+        { "id": "c-speed", "text": "署名を確かめると、ログインが速くなるから" },
+        { "id": "c-mfa", "text": "署名検証は、多要素認証の代わりになるから" },
+        { "id": "c-leaver", "text": "署名検証をすると、退職者のIDが自動で消えるから" }
+      ],
+      "answerId": "c-bypass",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「偽の証明はIdPを通らずに直接届くから」です。",
+          "mechanism": "IdPの入口をどれだけ固めても、IdPを通らない攻撃には関係ありません。",
+          "caution": "SaaS側で証明を確かめることだけが、この道をふさぎます。"
+        },
+        "deep": {
+          "conclusion": "正解は、アサーション偽造がIdPを迂回してSPに直接送られるためである。",
+          "mechanism": "SAMLの信頼はSPによる署名検証で成立する。検証がなければIdPの制御は意味を持たない。",
+          "caution": "IdP側の対策とSP側の対策は、異なる攻撃経路に作用する。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "条件付きアクセス・棚卸し・署名検証をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-idp-admin", "text": "IdPの管理者アカウントが乗っ取られ、設定を書き換えられる" },
+        { "id": "r-leaver", "text": "退職者のIDで、国外の端末からログインされる" },
+        { "id": "r-forge", "text": "IdPを通らない偽の認証結果で、顧客管理SaaSに入られる" },
+        { "id": "r-endpoint", "text": "登録済みの会社の端末が乗っ取られ、正規のログインを悪用される" }
+      ],
+      "answerIds": ["r-idp-admin", "r-endpoint"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「IdPの管理者IDの乗っ取り」と「会社の端末の乗っ取り」です。",
+          "mechanism": "どちらも、対策が「安全」と信じている側が乗っ取られる場合です。",
+          "caution": "退職者IDと偽の証明は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、IdP自体の管理権限の侵害と、条件を満たす正規端末の侵害である。",
+          "mechanism": "条件付きアクセスと署名検証は、IdPと正規端末を信頼の起点としている。",
+          "caution": "IdP管理者アカウントの厳格な保護（専用端末、強固な多要素認証）と、ログインの継続的な監視で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "シングルサインオンは便利な分、IdPの1つのIDやSaaS側の1つの設定ミスが、多くのサービスの入口になる。",
+    "辞めた人のIDと、要らなくなった利用許可は、すぐ消す。定期的に見直す。",
+    "IdP側を強くしても、SaaS側で証明（署名）を確かめなければ、IdPを通らない攻撃は防げない。"
+  ]
+}

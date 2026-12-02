@@ -291,6 +291,28 @@ export interface ScenarioIndex {
 }
 
 // ─────────────────────────────────────────────
+// 用語集（F-10、public/glossary.json）
+// ─────────────────────────────────────────────
+
+export interface GlossaryEntry {
+  /** 本文中で照合する表記（例：'VPN'）。長いものから優先して照合する */
+  term: string;
+  /** 同じ用語の別表記（例：'多要素認証'） */
+  aliases?: string[];
+  /** 正式名称（例：'Virtual Private Network'） */
+  fullName: string;
+  /** 初学者向けの一言説明（身近な例え） */
+  beginner: string;
+  /** 深掘り向けの説明 */
+  deep: string;
+}
+
+export interface Glossary {
+  schemaVersion: 1;
+  entries: GlossaryEntry[];
+}
+
+// ─────────────────────────────────────────────
 // 学習記録（F-09、LocalStorage）
 // ─────────────────────────────────────────────
 

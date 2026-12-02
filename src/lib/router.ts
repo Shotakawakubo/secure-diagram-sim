@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 /** ハッシュルーティング（GitHub Pages でサーバー設定不要） */
 export type Route =
   | { name: 'home' }
-  | { name: 'scenario'; id: string; step: number }
+  | { name: 'scenario'; id: string; step: number; presenter: boolean }
   | { name: 'result'; id: string }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'glossary'; q: string };
 
 export function parseHash(hash: string): Route {
   const [path = '', query = ''] = hash.replace(/^#/, '').split('?');
@@ -13,16 +14,25 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'scenario' && parts[1]) {
     if (parts[2] === 'result') return { name: 'result', id: parts[1] };
     // ?step=N（1始まり）で指定ステップから開く。勉強会でステップを共有する用途
-    const n = Number(new URLSearchParams(query).get('step'));
-    return { name: 'scenario', id: parts[1], step: Number.isInteger(n) && n >= 1 ? n - 1 : 0 };
+    const params = new URLSearchParams(query);
+    const n = Number(params.get('step'));
+    return { name: 'scenario', id: parts[1], step: Number.isInteger(n) && n >= 1 ? n - 1 : 0, presenter: params.get('presenter') === '1' };
   }
   if (parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'glossary') return { name: 'glossary', q: new URLSearchParams(query).get('q') ?? '' };
   return { name: 'home' };
 }
 
 export const href = {
   home: () => '#/',
-  scenario: (id: string, step?: number) => `#/scenario/${encodeURIComponent(id)}${step ? `?step=${step + 1}` : ''}`,
+  scenario: (id: string, step?: number, presenter = false) => {
+    const q = new URLSearchParams();
+    if (step) q.set('step', String(step + 1));
+    if (presenter) q.set('presenter', '1');
+    const qs = q.toString();
+    return `#/scenario/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
+  },
+  glossary: (q?: string) => `#/glossary${q ? `?q=${encodeURIComponent(q)}` : ''}`,
   result: (id: string) => `#/scenario/${encodeURIComponent(id)}/result`,
   settings: () => '#/settings',
 };

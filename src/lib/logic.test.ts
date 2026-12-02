@@ -146,15 +146,17 @@ describe('ルーティング', () => {
   it('ハッシュを解釈する', () => {
     expect(parseHash('')).toEqual({ name: 'home' });
     expect(parseHash('#/')).toEqual({ name: 'home' });
-    expect(parseHash('#/scenario/A-01')).toEqual({ name: 'scenario', id: 'A-01', step: 0 });
-    expect(parseHash('#/scenario/A-01?step=3')).toEqual({ name: 'scenario', id: 'A-01', step: 2 });
-    expect(parseHash('#/scenario/A-01?step=abc')).toEqual({ name: 'scenario', id: 'A-01', step: 0 });
+    expect(parseHash('#/scenario/A-01')).toEqual({ name: 'scenario', id: 'A-01', step: 0, presenter: false });
+    expect(parseHash('#/scenario/A-01?step=3')).toEqual({ name: 'scenario', id: 'A-01', step: 2, presenter: false });
+    expect(parseHash('#/scenario/A-01?step=abc')).toEqual({ name: 'scenario', id: 'A-01', step: 0, presenter: false });
     expect(parseHash('#/scenario/A-01/result')).toEqual({ name: 'result', id: 'A-01' });
     expect(parseHash('#/settings')).toEqual({ name: 'settings' });
     expect(parseHash('#/unknown')).toEqual({ name: 'home' });
   });
   it('href と parseHash が往復する', () => {
-    expect(parseHash(href.scenario('B-01', 4))).toEqual({ name: 'scenario', id: 'B-01', step: 4 });
+    expect(parseHash(href.scenario('B-01', 4))).toEqual({ name: 'scenario', id: 'B-01', step: 4, presenter: false });
+    expect(parseHash(href.scenario('B-01', 0, true))).toEqual({ name: 'scenario', id: 'B-01', step: 0, presenter: true });
+    expect(parseHash(href.glossary('VPN'))).toEqual({ name: 'glossary', q: 'VPN' });
     expect(parseHash(href.result('B-01'))).toEqual({ name: 'result', id: 'B-01' });
   });
 });

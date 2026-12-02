@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Scenario, ScenarioIndex } from '../types/scenario';
+import type { Glossary, GlossaryEntry, Scenario, ScenarioIndex } from '../types/scenario';
 
 const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<unknown>>();
@@ -18,6 +18,14 @@ function getJson<T>(path: string): Promise<T> {
 }
 
 export const loadIndex = () => getJson<ScenarioIndex>('scenarios/index.json');
+export const loadGlossary = () => getJson<Glossary>('glossary.json');
+
+/** 用語集の項目。読み込み前・失敗時は空配列（本文はリンクなしで表示する） */
+export function useGlossaryEntries(): GlossaryEntry[] {
+  const g = useLoad(loadGlossary, 'glossary');
+  return g.status === 'ready' ? g.data.entries : EMPTY;
+}
+const EMPTY: GlossaryEntry[] = [];
 
 export async function loadScenario(id: string): Promise<Scenario> {
   const index = await loadIndex();

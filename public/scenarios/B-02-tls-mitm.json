@@ -1,0 +1,488 @@
+{
+  "schemaVersion": 1,
+  "id": "B-02",
+  "theme": "B",
+  "title": "証明書検証の不備で通信が盗み見られる",
+  "summary": "出張先の偽Wi-Fiで、攻撃者が利用者と業務Webシステムの間に割り込む。HTTPへの格下げ、証明書を確かめないアプリ、古いTLSの3つの弱点と、HSTS・証明書検証・TLS 1.2以上の強制の役割を対応づける。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-wifi", "label": "出張先の公衆Wi-Fi", "kind": "internet", "x": 20, "y": 20, "width": 460, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 510, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 740, "y": 20, "width": 200, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-browser",
+        "label": "社員のブラウザ",
+        "kind": "pc",
+        "zoneId": "z-wifi",
+        "x": 110,
+        "y": 100,
+        "isAsset": false,
+        "role": {
+          "beginner": "出張中の社員のノートPCのブラウザです。アドレスを「http://」から打ち込むことがあります。",
+          "deep": "業務Webシステムに初回アクセスする際、ブックマークや手入力でHTTPから接続することがある。"
+        },
+        "weaknesses": ["初回のアクセスがHTTP（暗号化なし）から始まる"]
+      },
+      {
+        "id": "n-app",
+        "label": "業務スマホアプリ",
+        "kind": "pc",
+        "zoneId": "z-wifi",
+        "x": 110,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員のスマホに入っている業務用アプリです。",
+          "deep": "業務Webシステムの API をHTTPSで呼ぶ社内開発のアプリ。開発時のテスト都合で、証明書の検証を無効にしたまま配布されている。"
+        },
+        "weaknesses": ["サーバー証明書を検証していない"]
+      },
+      {
+        "id": "n-legacy",
+        "label": "古い業務端末",
+        "kind": "pc",
+        "zoneId": "z-wifi",
+        "x": 110,
+        "y": 420,
+        "isAsset": false,
+        "role": {
+          "beginner": "古いOSのまま使っている、営業用のタブレット端末です。",
+          "deep": "サポートの切れた古いOSの端末。TLS 1.0までしか対応しておらず、サーバー側も互換性のため古い版を許可している。"
+        },
+        "weaknesses": ["古いTLS（1.0）でしか通信できない"]
+      },
+      {
+        "id": "n-mitm",
+        "label": "偽のWi-Fi（中間者）",
+        "kind": "attacker",
+        "zoneId": "z-wifi",
+        "x": 360,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "本物そっくりの名前のWi-Fiを出して、通信を自分経由にさせる攻撃者です。",
+          "deep": "正規と同名のアクセスポイントを設置し、利用者の通信を中継する中間者。中継しながら内容の盗聴や改ざんを狙う。"
+        }
+      },
+      {
+        "id": "n-web",
+        "label": "業務Webシステム",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 610,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外からも使える、会社の業務Webシステムです。",
+          "deep": "社外から利用する業務Webシステム。HTTPSで公開しているが、HTTPでのアクセスも受け付けてHTTPSへ転送している。"
+        },
+        "weaknesses": ["HTTPでの初回アクセスを受け付けている", "互換性のためTLS 1.0/1.1を許可している"]
+      },
+      {
+        "id": "n-db",
+        "label": "顧客データ",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 840,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "業務Webシステムで見ている、お客さまの情報です。",
+          "deep": "業務Webシステム経由で参照される顧客情報。盗まれたログイン情報やセッションで閲覧される。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-browser-mitm",
+        "from": "n-browser",
+        "to": "n-mitm",
+        "protocol": "HTTP",
+        "port": "80/TCP",
+        "label": "HTTP 80（格下げ）",
+        "description": {
+          "beginner": "暗号化されていない「http://」の通り道です。中身がそのまま見えます。",
+          "deep": "中間者がHTTPSへの転送を横取りし、利用者とはHTTPのまま通信させる（HTTPSの格下げ）。"
+        }
+      },
+      {
+        "id": "e-app-mitm",
+        "from": "n-app",
+        "to": "n-mitm",
+        "protocol": "HTTPS（偽の証明書）",
+        "port": "443/TCP",
+        "label": "偽の証明書 443",
+        "description": {
+          "beginner": "暗号化はされていますが、相手が本物かを確かめていない通り道です。",
+          "deep": "中間者が自前の証明書でTLSを終端する。アプリが証明書を検証しないため、偽の相手と暗号化通信を確立してしまう。"
+        }
+      },
+      {
+        "id": "e-legacy-mitm",
+        "from": "n-legacy",
+        "to": "n-mitm",
+        "protocol": "TLS 1.0",
+        "port": "443/TCP",
+        "label": "TLS 1.0 443",
+        "description": {
+          "beginner": "古いやり方の暗号で守られた通り道です。今では弱いと分かっています。",
+          "deep": "既知の弱点を持つ古い版のプロトコルと暗号方式で保護された通信。中間者による解読や改ざんのリスクが高い。"
+        }
+      },
+      {
+        "id": "e-mitm-web",
+        "from": "n-mitm",
+        "to": "n-web",
+        "protocol": "HTTPS（中継）",
+        "port": "443/TCP",
+        "label": "中継 443/TCP",
+        "description": {
+          "beginner": "攻撃者が、本物の業務Webシステムに話をつなぐ通り道です。利用者は気づきません。",
+          "deep": "中間者は正規サーバーとは正しいHTTPSで通信し、利用者側との間で内容を読み取り・改ざんしながら中継する。"
+        }
+      },
+      {
+        "id": "e-browser-web",
+        "from": "n-browser",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "本来の経路 HTTPS 443",
+        "description": {
+          "beginner": "本来の、暗号化されて相手も確かめられた通り道です。",
+          "deep": "TLS 1.2以上で、サーバー証明書の検証に成功した正規の通信経路。"
+        }
+      },
+      {
+        "id": "e-web-db",
+        "from": "n-web",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "5432/TCP",
+        "description": {
+          "beginner": "業務Webシステムが顧客データを読み出す通り道です。",
+          "deep": "業務WebシステムからDBへの接続。社内セグメント内に閉じている。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "HTTPSが守っている2つのこと",
+      "highlight": { "nodeIds": ["n-browser", "n-web"], "edgeIds": ["e-browser-web"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "HTTPSは「中身を隠す」と「相手が本物か確かめる」の2つで通信を守っています。",
+          "mechanism": "本物の相手は、身分証明書（サーバー証明書）を見せて本物だと証明します。",
+          "caution": "どちらか1つでも欠けると、間に割り込んだ人に中身を見られます。"
+        },
+        "deep": {
+          "conclusion": "TLSは通信の暗号化と、サーバー証明書によるサーバー認証の両方を提供する。",
+          "mechanism": "クライアントは証明書の発行元、有効期限、ホスト名を検証し、正規のサーバーと鍵を共有する。",
+          "caution": "暗号化だけでサーバー認証が欠けると、中間者と暗号化通信をしてしまう。"
+        }
+      }
+    },
+    {
+      "id": "s-mitm",
+      "kind": "explain",
+      "level": 2,
+      "title": "偽のWi-Fiで、攻撃者が間に入る",
+      "highlight": { "nodeIds": ["n-mitm", "n-browser", "n-app", "n-legacy"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "本物そっくりの名前のWi-Fiにつなぐと、すべての通信が攻撃者を通ります。",
+          "mechanism": "攻撃者は、利用者と業務システムの両方と話しながら、間で中身を受け渡しします。",
+          "caution": "どの端末も、ふだんと同じように使えるので、割り込まれても気づきません。"
+        },
+        "deep": {
+          "conclusion": "偽のアクセスポイントにより、利用者の通信経路上に中間者が入り込む。",
+          "mechanism": "中間者は利用者側と正規サーバー側に別々の接続を張り、両者の間で通信を中継する。",
+          "caution": "以降の3つの攻撃は、端末ごとの弱点（HTTPの使用、証明書の未検証、古いTLS）を突く。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-strip",
+      "kind": "attack",
+      "level": 2,
+      "title": "http:// のまま中身を見られる",
+      "highlight": { "nodeIds": ["n-browser", "n-mitm", "n-web"], "edgeIds": ["e-browser-mitm", "e-mitm-web"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "「http://」で始めたアクセスを、攻撃者がそのまま暗号化なしでやりとりさせます。",
+          "mechanism": "ブラウザ → 偽Wi-Fi → 業務システム。攻撃者は本物とは暗号で話し、社員とは暗号なしで話します。",
+          "caution": "アドレス欄の鍵マークが消えていても、気づかずに入力してしまいがちです。"
+        },
+        "deep": {
+          "conclusion": "HTTPでの初回アクセスを横取りされ、HTTPSへの転送を阻まれて平文で通信させられる。",
+          "mechanism": "ブラウザ → 中間者（HTTP）→ 業務Web（HTTPS）。中間者が転送応答を書き換え、利用者側だけHTTPに格下げする。",
+          "caution": "HTTPからHTTPSへ転送する設計だけでは、最初のHTTPの1回が中間者に狙われる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-fakecert",
+      "kind": "attack",
+      "level": 2,
+      "title": "偽の証明書を見せられても、アプリが気づかない",
+      "highlight": { "nodeIds": ["n-app", "n-mitm", "n-web"], "edgeIds": ["e-app-mitm", "e-mitm-web"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "アプリが身分証明書を確かめないため、攻撃者を本物の業務システムだと思って通信します。",
+          "mechanism": "アプリ → 偽Wi-Fi → 業務システム。暗号化はされていますが、相手が攻撃者です。",
+          "caution": "開発中のテスト設定が、そのまま配布されてしまうことがあります。"
+        },
+        "deep": {
+          "conclusion": "証明書を検証しないアプリが、中間者の自前の証明書を受け入れてしまう。",
+          "mechanism": "アプリ → 中間者（偽の証明書でTLS）→ 業務Web。中間者は復号した内容を読み、再暗号化して中継する。",
+          "caution": "開発時の検証無効化が本番に残る事例は多い。ブラウザと違い、アプリは警告も出さない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-oldtls",
+      "kind": "attack",
+      "level": 2,
+      "title": "古い暗号のやり方で、守りが弱い",
+      "highlight": { "nodeIds": ["n-legacy", "n-mitm", "n-web"], "edgeIds": ["e-legacy-mitm", "e-mitm-web"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "古い端末は弱い暗号のやり方しか使えず、攻撃者に破られるおそれがあります。",
+          "mechanism": "古い端末 → 偽Wi-Fi → 業務システム。業務システムも古いやり方を受け付けています。",
+          "caution": "古いやり方を1台のために残すと、全体の守りが弱くなります。"
+        },
+        "deep": {
+          "conclusion": "サーバーがTLS 1.0/1.1を許可しているため、既知の弱点を持つ古い版で通信が保護される。",
+          "mechanism": "古い端末 → 中間者 → 業務Web。古い版のプロトコルや暗号方式は、解読や格下げ攻撃への耐性が低い。",
+          "caution": "互換性のための古い版の許可は、その版でしか接続できない端末だけでなく、格下げを通じて他の端末も危険にする。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-mitm",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：中身を盗み見る位置",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-position",
+      "explanation": {
+        "beginner": {
+          "conclusion": "通信の中身を盗み見られる位置にいるものを1つ選んでください。",
+          "mechanism": "利用者と業務システムの「間」にいるのはどれかを考えます。",
+          "caution": "通信の両端と、間で受け渡ししているものを区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "中間者攻撃を行っているノードを選ぶ。",
+          "mechanism": "利用者側と正規サーバー側の両方と接続しているノードはどれかを構成図で確認する。",
+          "caution": "中間者は、通信経路上のどこにでも入りうる（Wi-Fi、プロキシ、DNSの書き換えなど）。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "弱点ごとに、合う対策を当てる",
+      "highlight": { "nodeIds": ["n-web", "n-app"], "edgeIds": [] },
+      "countermeasureIds": ["cm-hsts", "cm-verify", "cm-tls12"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの弱点には、それぞれ専用の対策があります。1つで全部は防げません。",
+          "mechanism": "暗号化なしを防ぐ、相手の確認を必ずする、古いやり方を断る、の3つです。",
+          "caution": "1つずつ付けて、どの端末の道が閉じるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "HSTSはHTTPへの格下げ、証明書検証は偽の相手、TLS 1.2以上の強制は弱いプロトコルに対応する。",
+          "mechanism": "各対策は中間者攻撃の異なる成立条件を断つ。どれか1つでは他の2つの弱点が残る。",
+          "caution": "TLS 1.2以上の強制は、古い端末の利用停止という業務影響を伴う。端末の更新計画とセットで行う。"
+        }
+      },
+      "presenterNote": "対策を1つ選ぶたびに、閉じる道が端末ごとに違うことを確認してください。中継の道（偽Wi-Fi→業務システム）は3つすべて選ぶまで残ります。"
+    },
+    {
+      "id": "s-quiz-hsts",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：HSTSの役割",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-hsts",
+      "explanation": {
+        "beginner": {
+          "conclusion": "HSTSが防ぐものを選んでください。",
+          "mechanism": "HSTSが、ブラウザに何を覚えさせる仕組みだったかを思い出します。",
+          "caution": "HSTSはブラウザ向けの仕組みです。アプリの設定ミスは直せません。"
+        },
+        "deep": {
+          "conclusion": "HSTSが対処する攻撃を選ぶ。",
+          "mechanism": "HSTSはブラウザにHTTPS接続を強制させ、HTTPでの通信自体を発生させない。",
+          "caution": "初回アクセスの保護にはプリロードリストへの登録が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "通信の外側で起きることや、確かめ方そのものの限界を考えます。",
+          "caution": "通信を守っても、端末そのものが乗っ取られていれば意味がありません。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "TLSの保護範囲（通信路）の外側と、信頼の起点（認証局、端末）の侵害を考える。",
+          "caution": "残存リスクは、端末管理、証明書の監視、多要素認証で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-hsts",
+      "name": "HSTS（HTTPSの強制）",
+      "summary": {
+        "beginner": "「このサイトには必ず暗号化してつなぐこと」とブラウザに覚えさせます。",
+        "deep": "業務WebシステムでHSTSヘッダを返し、ブラウザにHTTPS接続を強制させる。プリロードリストにも登録する。"
+      },
+      "targetNodeIds": ["n-web", "n-browser"],
+      "blocksEdgeIds": ["e-browser-mitm"],
+      "mitigatesStepIds": ["s-attack-strip"],
+      "businessImpact": {
+        "beginner": "そのサイトの一部でも暗号化していないページがあると、表示できなくなります。",
+        "deep": "サブドメインを含めると、HTTPのみのページや内部向けサイトが表示できなくなる。設定の解除にも時間がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "一度もそのサイトを開いたことがないブラウザの、最初の1回は守れないことがあります。",
+        "deep": "プリロード未登録の場合、初回アクセスは保護されない。ブラウザ以外のクライアント（アプリ等）には作用しない。"
+      }
+    },
+    {
+      "id": "cm-verify",
+      "name": "証明書検証の徹底",
+      "summary": {
+        "beginner": "アプリが、相手の身分証明書（サーバー証明書）を必ず確かめるように直します。",
+        "deep": "アプリのTLS実装で証明書チェーン、有効期限、ホスト名の検証を有効にし、リリース前の検査項目に含める。"
+      },
+      "targetNodeIds": ["n-app"],
+      "blocksEdgeIds": ["e-app-mitm"],
+      "mitigatesStepIds": ["s-attack-fakecert"],
+      "businessImpact": {
+        "beginner": "アプリの修正と、全社員への更新のお願いが必要です。",
+        "deep": "アプリの改修・再配布が必要。検証用環境の証明書を正規に整備しないと、開発やテストが進めにくくなる。"
+      },
+      "residualRisk": {
+        "beginner": "証明書を発行する側がだまされて、本物の証明書が攻撃者に渡った場合は防げません。",
+        "deep": "認証局の誤発行や侵害で正規の証明書が攻撃者に渡った場合は防げない。証明書の透明性ログの監視等で補う。"
+      }
+    },
+    {
+      "id": "cm-tls12",
+      "name": "TLS 1.2以上の強制",
+      "summary": {
+        "beginner": "業務システムが、古い暗号のやり方での接続を断るように設定します。",
+        "deep": "サーバーでTLS 1.0/1.1を無効化し、TLS 1.2以上と安全な暗号方式だけを許可する。"
+      },
+      "targetNodeIds": ["n-web"],
+      "blocksEdgeIds": ["e-legacy-mitm"],
+      "mitigatesStepIds": ["s-attack-oldtls"],
+      "businessImpact": {
+        "beginner": "古い業務端末からは使えなくなります。端末の買い替えが必要です。",
+        "deep": "TLS 1.2に対応しない端末やシステムが接続できなくなる。端末更新の予算と移行期間の調整が必要。"
+      },
+      "residualRisk": {
+        "beginner": "今は安全とされている暗号のやり方も、将来弱点が見つかるかもしれません。",
+        "deep": "現行の版や暗号方式に将来脆弱性が見つかる可能性はある。設定の定期的な見直しが必要。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-position",
+      "type": "node",
+      "level": 2,
+      "question": "通信の中身を盗み見られる位置にいるのはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-mitm"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは偽のWi-Fi（中間者）です。",
+          "mechanism": "利用者と業務システムの間に入り、両方と話しながら中身を受け渡ししています。",
+          "caution": "利用者の端末は、自分が攻撃者とつながっていることに気づいていません。"
+        },
+        "deep": {
+          "conclusion": "中間者は偽のアクセスポイントである。",
+          "mechanism": "利用者側と正規サーバー側にそれぞれ接続を張り、通信を中継している。",
+          "caution": "TLSのサーバー認証が正しく機能していれば、中間者は利用者側の接続を確立できない。"
+        }
+      }
+    },
+    {
+      "id": "q-hsts",
+      "type": "single",
+      "level": 3,
+      "question": "HSTSを設定したときに防げる攻撃はどれですか。",
+      "choices": [
+        { "id": "c-strip", "text": "ブラウザの通信を、暗号化なしのHTTPに格下げして盗み見る" },
+        { "id": "c-app", "text": "証明書を検証しないアプリに、偽の証明書を受け入れさせる" },
+        { "id": "c-old", "text": "古い端末のTLS 1.0の弱点を突く" },
+        { "id": "c-malware", "text": "端末に入り込んだウイルスが、画面の内容を盗む" }
+      ],
+      "answerId": "c-strip",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ブラウザの通信を、暗号化なしに格下げする攻撃」です。",
+          "mechanism": "HSTSを覚えたブラウザは、「http://」と入力しても必ず暗号化してつなぎます。",
+          "caution": "アプリや古い端末の弱点は、それぞれ別の対策が必要です。"
+        },
+        "deep": {
+          "conclusion": "正解はHTTPへの格下げ攻撃である。",
+          "mechanism": "HSTSによりブラウザはHTTPでのリクエストを送らず、中間者が平文通信に誘導する余地がなくなる。",
+          "caution": "HSTSはブラウザの仕組みであり、アプリのTLS実装やサーバーの許可するTLSの版には作用しない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "HSTS・証明書検証・TLS 1.2以上の強制をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-endpoint", "text": "社員の端末がウイルスに感染し、暗号化される前の内容を盗まれる" },
+        { "id": "r-strip", "text": "ブラウザの通信をHTTPに格下げされる" },
+        { "id": "r-ca", "text": "認証局の誤発行で、攻撃者が本物の証明書を手に入れる" },
+        { "id": "r-fake", "text": "アプリが攻撃者の自前の証明書を受け入れる" }
+      ],
+      "answerIds": ["r-endpoint", "r-ca"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「端末の感染」と「証明書の誤発行」です。",
+          "mechanism": "どちらも、通信を守る仕組みの外側や、確かめ方の土台で起きる問題です。",
+          "caution": "HTTPへの格下げと、アプリの偽の証明書は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、端末の侵害と、信頼の起点である認証局の侵害・誤発行である。",
+          "mechanism": "TLSは通信路を保護するが、端点での暗号化前・復号後のデータや、証明書の発行元の正しさは保証しない。",
+          "caution": "端末管理（EDR等）、証明書の透明性ログの監視、重要操作への多要素認証で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "HTTPSは「中身を隠す」と「相手を確かめる」の両方がそろって、はじめて通信を守れる。",
+    "HTTPへの格下げはHSTS、偽の相手は証明書検証、弱い暗号はTLS 1.2以上の強制で防ぐ。1つで全部は防げない。",
+    "公衆Wi-Fiでは、だれが間にいてもおかしくない前提で、端末とアプリの設定を見直す。"
+  ]
+}
