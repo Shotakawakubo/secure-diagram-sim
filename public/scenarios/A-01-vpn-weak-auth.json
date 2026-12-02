@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 1,
+  "id": "A-01",
+  "theme": "A",
+  "title": "VPNのパスワードだけで社内に入られる",
+  "summary": "他サービスから流出したIDとパスワードで、攻撃者がVPNから社内のファイルサーバーまで入り込む。入口の本人確認をどう強めるかを考える。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 520, "y": 20, "width": 420, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から不正に入り込もうとする人です。どこかで流出したIDとパスワードを持っています。",
+          "deep": "他サービスからの流出やフィッシングで得た認証情報のリストを入手し、リモートアクセスの入口に順に試す攻撃者。"
+        }
+      },
+      {
+        "id": "n-remote-user",
+        "label": "在宅勤務の社員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 380,
+        "isAsset": false,
+        "role": {
+          "beginner": "自宅から会社のファイルを使う社員です。",
+          "deep": "テレワーク中の正規利用者。会社支給の端末からVPNで接続する。"
+        },
+        "weaknesses": ["他のWebサービスと同じパスワードを使い回している"]
+      },
+      {
+        "id": "n-vpn",
+        "label": "VPN装置",
+        "kind": "vpn",
+        "zoneId": "z-dmz",
+        "x": 390,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から社内へ入るための入口です。ビルの通用口にあたります。",
+          "deep": "SSL-VPN装置。443/TCPでTLSトンネルを終端し、認証後の通信を社内へ中継する。認証はRADIUSで認証サーバーに問い合わせる。"
+        },
+        "weaknesses": ["IDとパスワードだけでログインを許可している"]
+      },
+      {
+        "id": "n-auth",
+        "label": "認証サーバー",
+        "kind": "directory",
+        "zoneId": "z-server",
+        "x": 640,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "IDとパスワードが正しいかを確かめる係です。",
+          "deep": "社内ディレクトリと連携したRADIUSサーバー。現状はID/パスワードの照合のみで、第二要素や端末の検証は行っていない。"
+        },
+        "weaknesses": ["本人が持っている物や端末の正当性を確認していない"]
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 820,
+        "y": 380,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の大切なファイルが置いてある金庫です。",
+          "deep": "部署共有のファイルサーバー（SMB）。顧客リストや設計書を保管する、このシナリオで守るべき情報資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-user-vpn",
+        "from": "n-remote-user",
+        "to": "n-vpn",
+        "protocol": "SSL-VPN",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "社員が自宅からVPN装置につなぐ通り道です。中身は暗号化されています。",
+          "deep": "TLSで暗号化されたVPNトンネル。暗号化は盗聴を防ぐが、接続してきた相手が本人かどうかは保証しない。"
+        }
+      },
+      {
+        "id": "e-attacker-vpn",
+        "from": "n-attacker",
+        "to": "n-vpn",
+        "protocol": "SSL-VPN",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "攻撃者がVPN装置につなぐ通り道です。社員と同じ入口を使います。",
+          "deep": "正規利用者と同じ443/TCPへの接続。VPN装置は全世界に公開されているため、接続そのものは誰でもできる。"
+        }
+      },
+      {
+        "id": "e-vpn-auth",
+        "from": "n-vpn",
+        "to": "n-auth",
+        "protocol": "RADIUS",
+        "port": "1812/UDP",
+        "description": {
+          "beginner": "VPN装置が「この人を通してよいか」を認証サーバーに確認する通り道です。",
+          "deep": "VPN装置から認証サーバーへの認証要求。応答はAccess-AcceptかAccess-Rejectで、照合項目はID/パスワードのみ。"
+        }
+      },
+      {
+        "id": "e-vpn-file",
+        "from": "n-vpn",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "VPNの中を通って、ファイルサーバーのファイルを開く通り道です。",
+          "deep": "VPN接続後のファイル共有通信。VPN装置は認証済みセッションの通信をサーバーセグメントへそのまま中継する。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal-path",
+      "kind": "explain",
+      "level": 1,
+      "title": "社員がふだん使う通り道",
+      "highlight": { "nodeIds": ["n-remote-user", "n-vpn", "n-file"], "edgeIds": ["e-user-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員は、VPNという通り道を通って社内のファイルサーバーを使います。",
+          "mechanism": "在宅勤務の社員 → VPN装置 → ファイルサーバーの順に通信が流れます。",
+          "caution": "社外から社内へ入れる入口は、VPN装置の1か所だけです。"
+        },
+        "deep": {
+          "conclusion": "正規の経路は 利用者 → VPN装置（SSL-VPN 443/TCP）→ ファイルサーバー（SMB 445/TCP）である。",
+          "mechanism": "VPN装置がTLSトンネルを終端し、認証済みの通信をサーバーセグメントへ中継する。",
+          "caution": "インターネットに公開されているのはVPN装置だけだが、認証を通れば社内と同等に扱われる。"
+        }
+      },
+      "presenterNote": "VPN（Virtual Private Network）は「社外から社内につなぐ専用の通り道」とだけ説明すれば十分です。"
+    },
+    {
+      "id": "s-asset-boundary",
+      "kind": "explain",
+      "level": 1,
+      "title": "守るべき資産と境界",
+      "highlight": { "nodeIds": ["n-vpn", "n-file"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "守るべき資産はファイルサーバー、社内と社外の境目はVPN装置です。",
+          "mechanism": "インターネット側からは、VPN装置を通らないと社内に入れない作りです。",
+          "caution": "境目が1か所なので、そこの本人確認が弱いと社内全体が危なくなります。"
+        },
+        "deep": {
+          "conclusion": "資産はファイルサーバー、境界はDMZに置いたVPN装置である。",
+          "mechanism": "外部から到達できるのはVPN装置の443/TCPのみで、サーバーセグメントへはVPN経由でしか入れない。",
+          "caution": "境界防御はVPN装置の認証強度に全面的に依存する。境界を越えた後の通信は信頼されたものとして扱われる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：守るべき資産はどれ？",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "構成図の中から、守るべき資産を1つ選んでください。",
+          "mechanism": "盗まれたり壊されたりすると困る物はどれかを考えます。",
+          "caution": "入口の装置と、守りたい中身を区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "構成図上で、このシナリオの情報資産を保持するノードを選ぶ。",
+          "mechanism": "情報資産そのものと、それを守るための仕組み（境界・認証）を区別して考える。",
+          "caution": "午後問題では「守るべき資産」と「攻撃の踏み台」を取り違えると、以降の設問がすべてずれる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "流出したパスワードでVPNにログインされる",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-auth"], "edgeIds": ["e-attacker-vpn", "e-vpn-auth"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、流出したIDとパスワードでVPNにログインできてしまいます。",
+          "mechanism": "攻撃者 → VPN装置 → 認証サーバーと確認が進み、IDとパスワードが合えば通されます。",
+          "caution": "認証サーバーには、本物の社員か攻撃者かを見分ける手段がありません。"
+        },
+        "deep": {
+          "conclusion": "攻撃者は漏えいした認証情報でVPN認証を正規に通過する。装置の脆弱性を突く必要はない。",
+          "mechanism": "攻撃者 → VPN装置（443/TCP）→ 認証サーバー（RADIUS）で照合され、ID/パスワードが一致すれば認証成功となる。",
+          "caution": "ログ上は正規ログインと区別しにくい。接続元の国・時間帯・端末の違いからしか異常に気づけない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 2,
+      "title": "ファイルサーバーまで届いてしまう",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-file"], "edgeIds": ["e-attacker-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "VPNに入った攻撃者は、社員と同じようにファイルサーバーを開けます。",
+          "mechanism": "攻撃者 → VPN装置 → ファイルサーバーと、社員と同じ通り道を使います。",
+          "caution": "社内では社員と区別されないため、ファイルを持ち出されても気づきにくいです。"
+        },
+        "deep": {
+          "conclusion": "VPN接続後、攻撃者はなりすました社員の権限でファイルサーバーへアクセスできる。",
+          "mechanism": "攻撃者 → VPN装置 → ファイルサーバー（SMB 445/TCP）。VPN装置は認証済みセッションの通信をそのまま中継する。",
+          "caution": "被害範囲は、なりすまされたアカウントのアクセス権で決まる。VPN接続後に届く範囲が広いほど被害は大きい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "どこから入り、何を通って、どこに着いたかを思い出します。",
+          "caution": "構成図の矢印の向きがヒントになります。"
+        },
+        "deep": {
+          "conclusion": "侵入口 → 経路 → 到達先の順に、攻撃の各段階を並べる。",
+          "mechanism": "認証情報の入手から資産への到達までを、構成図のエッジと対応づけて整理する。",
+          "caution": "どの段階で断ち切るかが、次の対策選択の前提になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "入口の本人確認を強める",
+      "highlight": { "nodeIds": ["n-vpn", "n-auth"], "edgeIds": ["e-attacker-vpn"] },
+      "countermeasureIds": ["cm-mfa", "cm-device-cert"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "パスワードだけに頼らない本人確認を加えるのが、対策のポイントです。",
+          "mechanism": "パスワードが漏れても、別の確認でつまずけば攻撃者は入口を通れません。",
+          "caution": "どの対策にも仕事への影響と、それでも残る危険があります。見比べてください。"
+        },
+        "deep": {
+          "conclusion": "対策の要点は、知識要素（パスワード）以外の要素をVPN認証に加えることである。",
+          "mechanism": "多要素認証は所持要素を、端末証明書は端末の正当性を検証し、漏えいした認証情報だけでは通過できなくする。",
+          "caution": "どちらも正規端末の乗っ取りや内部不正は防げない。業務影響と残存リスクを対で比較する。"
+        }
+      },
+      "presenterNote": "対策を1つずつ付け外しして、攻撃者の矢印が遮断される様子を見せてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：対策の理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "多要素認証を入れる理由として、最も合うものを選んでください。",
+          "mechanism": "この攻撃で、攻撃者が何を使って入口を通ったかを思い出します。",
+          "caution": "「暗号化」と「本人確認」は別の話です。"
+        },
+        "deep": {
+          "conclusion": "多要素認証の導入理由として最も適切なものを選ぶ。",
+          "mechanism": "攻撃の成立条件（漏えいした認証情報だけで認証を通過できる）と、対策が断ち切る点を対応づける。",
+          "caution": "午後問題では、対策の名称ではなく「何を防ぐためか」を攻撃の成立条件と結びつけて書かせる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "2つの対策を両方入れても残る危険を、すべて選んでください。",
+          "mechanism": "それぞれの対策が「何を確かめているか」を考えます。",
+          "caution": "対策を入れても、危険がゼロになるわけではありません。"
+        },
+        "deep": {
+          "conclusion": "多要素認証と端末証明書を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "各対策の検証対象（所持要素、端末の正当性）を外れる攻撃を考える。",
+          "caution": "残存リスクは、監視やアクセス権の最小化など別の層の対策で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-mfa",
+      "name": "多要素認証（MFA）",
+      "summary": {
+        "beginner": "パスワードに加えて、スマホのアプリなどでも本人確認をします。",
+        "deep": "VPN認証に、ワンタイムパスワードやプッシュ通知などの所持要素を追加する。"
+      },
+      "blocksEdgeIds": ["e-attacker-vpn"],
+      "mitigatesStepIds": ["s-attack-login", "s-attack-file"],
+      "businessImpact": {
+        "beginner": "ログインのたびにスマホでの操作が1回増えます。スマホを忘れると入れません。",
+        "deep": "ログイン時の操作が増える。スマホ紛失時の再登録手順と、ヘルプデスクでの本人確認手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "偽サイトで確認コードまでだまし取られたり、通知を誤って承認したりする危険は残ります。",
+        "deep": "ワンタイムコードをリアルタイムに中継するフィッシングや、プッシュ通知の連打による誤承認（MFA疲労攻撃）は残る。"
+      }
+    },
+    {
+      "id": "cm-device-cert",
+      "name": "端末証明書による端末認証",
+      "summary": {
+        "beginner": "会社が配った端末からしか、VPNにつなげないようにします。",
+        "deep": "会社管理端末にクライアント証明書を配布し、VPN接続時に証明書の提示を必須にする。"
+      },
+      "blocksEdgeIds": ["e-attacker-vpn"],
+      "mitigatesStepIds": ["s-attack-login", "s-attack-file"],
+      "businessImpact": {
+        "beginner": "私物のパソコンやスマホからは使えなくなります。端末の入れ替え時に設定が要ります。",
+        "deep": "私物端末（BYOD）からは利用できなくなる。証明書の発行・更新・失効を管理するPKI運用が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "会社の端末そのものが盗まれたり、ウイルスに感染したりすると防げません。",
+        "deep": "正規端末の盗難や、正規端末がマルウェアに感染して遠隔操作される場合は防げない。秘密鍵の取り出し防止も必要である。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 1,
+      "question": "このシナリオで守るべき資産はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-file"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはファイルサーバーです。",
+          "mechanism": "会社の大切なファイルが置いてあり、盗まれると困るからです。",
+          "caution": "VPN装置は入口であって、守りたい中身そのものではありません。"
+        },
+        "deep": {
+          "conclusion": "資産はファイルサーバーである。",
+          "mechanism": "情報資産（顧客リスト・設計書）を保持するのはファイルサーバーで、VPN装置と認証サーバーはそれを守る仕組みにあたる。",
+          "caution": "認証サーバーも侵害時の影響が大きい重要機器だが、本構成で最終的に守る情報資産はファイルサーバーである。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-file", "text": "ファイルサーバーのファイルを開く" },
+        { "id": "o-leak", "text": "社員のIDとパスワードが他サービスから流出する" },
+        { "id": "o-auth", "text": "認証サーバーで照合され、ログインが通る" },
+        { "id": "o-vpn", "text": "攻撃者がVPN装置に接続する" }
+      ],
+      "answerOrder": ["o-leak", "o-vpn", "o-auth", "o-file"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "流出 → VPN装置に接続 → ログイン成功 → ファイルを開く、の順です。",
+          "mechanism": "攻撃者は社員と同じ入口から、社員と同じ手順で入ってきます。",
+          "caution": "どこか1か所で止められれば、ファイルまでは届きません。"
+        },
+        "deep": {
+          "conclusion": "認証情報の漏えい → VPN装置への接続 → RADIUS認証の成功 → SMBでの資産へのアクセス、の順である。",
+          "mechanism": "攻撃は正規の認証フローに沿って進むため、各段階で脆弱性の悪用は発生しない。",
+          "caution": "漏えい自体は社外で起きるため自社では止めにくい。現実的な遮断点は認証の段階になる。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "VPNに多要素認証を導入する最も大きな理由はどれですか。",
+      "choices": [
+        { "id": "c-patch", "text": "VPN装置の脆弱性を修正できるから" },
+        { "id": "c-leak", "text": "パスワードが漏れても、それだけではログインできなくなるから" },
+        { "id": "c-encrypt", "text": "VPNの通信を暗号化できるから" },
+        { "id": "c-acl", "text": "ファイルサーバーのアクセス権を減らせるから" }
+      ],
+      "answerId": "c-leak",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「パスワードが漏れても、それだけではログインできなくなるから」です。",
+          "mechanism": "この攻撃は、流出したパスワードだけで入口を通れたことが原因でした。",
+          "caution": "通信の暗号化はもともとされています。暗号化では本人かどうかは分かりません。"
+        },
+        "deep": {
+          "conclusion": "正解は、漏えいした認証情報だけでは認証を通過できなくなる点である。",
+          "mechanism": "攻撃の成立条件は「知識要素のみで認証が完結すること」であり、所持要素の追加がこれを断ち切る。",
+          "caution": "脆弱性修正・暗号化・アクセス権の最小化はいずれも有効な対策だが、この攻撃の成立条件には直接作用しない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "多要素認証と端末証明書の両方を導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-malware", "text": "会社の端末がウイルスに感染し、遠隔操作される" },
+        { "id": "r-password", "text": "流出したIDとパスワードだけで、VPNにログインされる" },
+        { "id": "r-phish", "text": "攻撃者が自分のパソコンで、だまし取った確認コードを使ってログインする" },
+        { "id": "r-insider", "text": "VPNの利用を許された社員本人が、ファイルを不正に持ち出す" }
+      ],
+      "answerIds": ["r-malware", "r-insider"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社の端末の感染」と「社員本人による持ち出し」です。",
+          "mechanism": "どちらも、正しい人が正しい端末でログインした後に起きるため、入口の確認では見分けられません。",
+          "caution": "確認コードをだまされても、攻撃者のパソコンには証明書がないので入れません。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規端末の乗っ取りと内部不正である。",
+          "mechanism": "両対策は「誰が・どの端末から」を検証するが、正規の利用者・端末による認証後の行為は検証しない。",
+          "caution": "コード中継型フィッシングは端末証明書で緩和される。残存リスクはEDRやアクセスログ監視、権限の最小化で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "パスワードだけの認証では、パスワードが漏れた時点で入口が開いたのと同じになる。",
+    "VPN接続後は正規の社員と区別されないため、入口で本人と端末を確かめることが重要になる。",
+    "多要素認証と端末証明書にも業務影響と残存リスクがあり、監視や権限の最小化と組み合わせて使う。"
+  ]
+}

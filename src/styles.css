@@ -1,0 +1,103 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5b6676;
+  --line: #c9d0da;
+  --zone: #eef2f7;
+  --zone-dmz: #fff6e6;
+  --zone-internet: #f1f1f1;
+  --focus: #1f5fd1;
+  --attack: #c62828;
+  --block: #2e7d32;
+  --accent-bg: #e8effc;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161c;
+    --surface: #1b2129;
+    --text: #e6eaf0;
+    --muted: #9aa5b4;
+    --line: #3a4452;
+    --zone: #1f2731;
+    --zone-dmz: #2b2618;
+    --zone-internet: #22252a;
+    --focus: #7aa7ff;
+    --attack: #ff7a7a;
+    --block: #7fd18a;
+    --accent-bg: #1d2a42;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  line-height: 1.7;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 16px 16px 88px; }
+h1 { font-size: 1.35rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 4px 0 12px; }
+h3 { font-size: 0.85rem; color: var(--muted); margin: 14px 0 2px; }
+p { margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 0.8rem; color: var(--muted); margin: 0; }
+
+.top { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
+.mode { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+button {
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.mode button { border: 0; border-radius: 0; }
+.mode button[aria-pressed='true'] { background: var(--focus); color: var(--surface); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+.canvas, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.panel { padding: 16px 18px; }
+
+.badge { display: inline-block; font-size: 0.8rem; padding: 1px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.kind-explain { color: var(--focus); }
+.kind-attack { color: var(--attack); }
+.kind-countermeasure { color: var(--block); }
+.kind-quiz { color: var(--muted); }
+
+.box { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--accent-bg); }
+.box-title { font-weight: 600; }
+.box ul { margin: 4px 0; padding-left: 1.2em; }
+
+.stepbar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex; gap: 16px; justify-content: center; align-items: center;
+  padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line);
+}
+
+/* ── 構成図 ── */
+.diagram { width: 100%; height: auto; display: block; }
+.zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 6 4; }
+.zone-dmz rect { fill: var(--zone-dmz); }
+.zone-internet rect { fill: var(--zone-internet); }
+.zone-label { fill: var(--muted); font-size: 14px; font-weight: 600; }
+
+.edge line { stroke: var(--muted); stroke-width: 1.5; }
+.arrow-head { fill: var(--muted); }
+.arrow-head.attack { fill: var(--attack); }
+.edge-label { fill: var(--muted); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.edge.on.focus line { stroke: var(--focus); stroke-width: 4; }
+.edge.on.attack line { stroke: var(--attack); stroke-width: 4; }
+.edge.on .edge-label { fill: var(--text); font-weight: 700; }
+
+.node rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.node.on.focus rect { stroke: var(--focus); stroke-width: 4; }
+.node.on.attack rect { stroke: var(--attack); stroke-width: 4; }
+.node-icon { font-size: 15px; fill: var(--text); }
+.node-label { font-size: 13px; fill: var(--text); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

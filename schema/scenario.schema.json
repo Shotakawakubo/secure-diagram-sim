@@ -1,0 +1,820 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/Scenario",
+  "definitions": {
+    "Scenario": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1,
+          "description": "データ形式のバージョン。破壊的変更時に上げる"
+        },
+        "id": {
+          "type": "string",
+          "description": "例：'A-01'。ファイル名の先頭と一致させる"
+        },
+        "theme": {
+          "$ref": "#/definitions/ThemeId"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string",
+          "description": "シナリオカードに出す1〜2文の概要"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Level"
+          },
+          "description": "含まれるレベル。steps[].level の集合と一致すること"
+        },
+        "estimatedMinutes": {
+          "type": "number",
+          "description": "所要時間（分）"
+        },
+        "diagram": {
+          "$ref": "#/definitions/Diagram"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Step"
+          },
+          "description": "Level の昇順に並べる"
+        },
+        "countermeasures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Countermeasure"
+          }
+        },
+        "quizzes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Quiz"
+          }
+        },
+        "keyPoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "結果画面「要点のまとめ」"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "theme",
+        "title",
+        "summary",
+        "levels",
+        "estimatedMinutes",
+        "diagram",
+        "steps",
+        "countermeasures",
+        "quizzes",
+        "keyPoints"
+      ],
+      "additionalProperties": false
+    },
+    "ThemeId": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "description": "テーマ A〜E（7章）"
+    },
+    "Level": {
+      "type": "number",
+      "enum": [
+        1,
+        2,
+        3
+      ],
+      "description": "学習レベル（2章）。1=通り道と役割 / 2=弱点から被害まで / 3=対策の理由と残存リスク"
+    },
+    "Diagram": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Zone"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagramNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagramEdge"
+          }
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "zones",
+        "nodes",
+        "edges"
+      ],
+      "additionalProperties": false
+    },
+    "Zone": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/ZoneKind"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false,
+      "description": "座標系はキャンバス左上を原点とするSVGユーザー単位"
+    },
+    "ZoneKind": {
+      "type": "string",
+      "enum": [
+        "internet",
+        "dmz",
+        "lan",
+        "server",
+        "cloud"
+      ],
+      "description": "ゾーン種別（4章のレイアウト：インターネット/DMZ/社内LAN/サーバーセグメント/クラウド）"
+    },
+    "DiagramNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/NodeKind"
+        },
+        "zoneId": {
+          "type": "string",
+          "description": "所属ゾーン。zones[].id に実在すること"
+        },
+        "x": {
+          "type": "number",
+          "description": "ノード中心の座標。所属ゾーンの矩形内にあること"
+        },
+        "y": {
+          "type": "number"
+        },
+        "isAsset": {
+          "type": "boolean",
+          "description": "守るべき資産なら true（盾アイコン表示）"
+        },
+        "role": {
+          "$ref": "#/definitions/ModalText",
+          "description": "F-03：クリック時に表示する役割の説明"
+        },
+        "weaknesses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "F-03：関連する脆弱性・弱点（概念レベルの記述。CVE番号は深掘りで必要な場合のみ）"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "zoneId",
+        "x",
+        "y",
+        "isAsset",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "NodeKind": {
+      "type": "string",
+      "enum": [
+        "attacker",
+        "user",
+        "pc",
+        "server",
+        "database",
+        "firewall",
+        "router",
+        "vpn",
+        "proxy",
+        "idp",
+        "directory",
+        "mail",
+        "dns",
+        "saas",
+        "other"
+      ],
+      "description": "ノード種別。アイコンの出し分けに使う"
+    },
+    "ModalText": {
+      "type": "object",
+      "properties": {
+        "beginner": {
+          "type": "string"
+        },
+        "deep": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "beginner",
+        "deep"
+      ],
+      "additionalProperties": false,
+      "description": "モード別の短いテキスト（ノードの役割、業務影響など）"
+    },
+    "DiagramEdge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "description": "通信の開始側ノード。攻撃アニメーションの矢印は from → to の向きに描く"
+        },
+        "to": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string",
+          "description": "例：'HTTPS'、'SSL-VPN'、'SMB'"
+        },
+        "port": {
+          "type": "string",
+          "description": "例：'443/TCP'。ポートを持たない経路（メール受信など）は省略可"
+        },
+        "label": {
+          "type": "string",
+          "description": "ラベルを個別に指定したい場合のみ（省略時は protocol + port）"
+        },
+        "description": {
+          "$ref": "#/definitions/ModalText",
+          "description": "F-03：クリック時に表示する説明"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "protocol"
+      ],
+      "additionalProperties": false
+    },
+    "Step": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ExplainStep"
+        },
+        {
+          "$ref": "#/definitions/AttackStep"
+        },
+        {
+          "$ref": "#/definitions/CountermeasureStep"
+        },
+        {
+          "$ref": "#/definitions/QuizStep"
+        }
+      ]
+    },
+    "ExplainStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "title": {
+          "type": "string"
+        },
+        "highlight": {
+          "$ref": "#/definitions/Highlight"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation"
+        },
+        "presenterNote": {
+          "type": "string",
+          "description": "F-11 講師モード用の発表者メモ"
+        },
+        "kind": {
+          "type": "string",
+          "const": "explain"
+        }
+      },
+      "required": [
+        "explanation",
+        "highlight",
+        "id",
+        "kind",
+        "level",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "説明ステップ：構成図の資産・境界・役割を確認する（Level 1 中心）。テーマEでは対応手順もこれで並べる"
+    },
+    "Highlight": {
+      "type": "object",
+      "properties": {
+        "nodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edgeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "nodeIds",
+        "edgeIds"
+      ],
+      "additionalProperties": false,
+      "description": "各ステップで強調するノード・エッジ。attack ステップでは edgeIds の並び順にアニメーションする"
+    },
+    "ModalExplanation": {
+      "type": "object",
+      "properties": {
+        "beginner": {
+          "$ref": "#/definitions/Explanation"
+        },
+        "deep": {
+          "$ref": "#/definitions/Explanation"
+        }
+      },
+      "required": [
+        "beginner",
+        "deep"
+      ],
+      "additionalProperties": false,
+      "description": "同じステップに両モードの文面を持たせ、切替時に画面遷移なしで差し替える（2章）"
+    },
+    "Explanation": {
+      "type": "object",
+      "properties": {
+        "conclusion": {
+          "type": "string"
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "caution": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "conclusion",
+        "mechanism",
+        "caution"
+      ],
+      "additionalProperties": false,
+      "description": "3段構成の解説（8章）。 結論・対策のポイント → なぜそうなるか（仕組み/攻撃経路） → 現場での注意点・残存リスク"
+    },
+    "AttackStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "title": {
+          "type": "string"
+        },
+        "highlight": {
+          "$ref": "#/definitions/Highlight"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation"
+        },
+        "presenterNote": {
+          "type": "string",
+          "description": "F-11 講師モード用の発表者メモ"
+        },
+        "kind": {
+          "type": "string",
+          "const": "attack"
+        },
+        "residualRisk": {
+          "$ref": "#/definitions/ModalText",
+          "description": "どの対策でも防げない攻撃に付ける残存リスクの説明。 いずれかの対策の mitigatesStepIds に含まれない attack ステップでは必須（テーマEを除く）"
+        }
+      },
+      "required": [
+        "explanation",
+        "highlight",
+        "id",
+        "kind",
+        "level",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "攻撃ステップ：侵入経路をエッジ単位で追う（Level 2 中心）"
+    },
+    "CountermeasureStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "title": {
+          "type": "string"
+        },
+        "highlight": {
+          "$ref": "#/definitions/Highlight"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation"
+        },
+        "presenterNote": {
+          "type": "string",
+          "description": "F-11 講師モード用の発表者メモ"
+        },
+        "kind": {
+          "type": "string",
+          "const": "countermeasure"
+        },
+        "countermeasureIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "このステップで対策パネルに並べる対策。countermeasures[].id に実在すること"
+        }
+      },
+      "required": [
+        "countermeasureIds",
+        "explanation",
+        "highlight",
+        "id",
+        "kind",
+        "level",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "対策ステップ：対策パネルを開き、選べる対策を提示する（Level 3 中心）"
+    },
+    "QuizStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "title": {
+          "type": "string"
+        },
+        "highlight": {
+          "$ref": "#/definitions/Highlight"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation"
+        },
+        "presenterNote": {
+          "type": "string",
+          "description": "F-11 講師モード用の発表者メモ"
+        },
+        "kind": {
+          "type": "string",
+          "const": "quiz"
+        },
+        "quizId": {
+          "type": "string",
+          "description": "quizzes[].id に実在すること"
+        }
+      },
+      "required": [
+        "explanation",
+        "highlight",
+        "id",
+        "kind",
+        "level",
+        "quizId",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "確認ステップ：ミニ問題を出す"
+    },
+    "Countermeasure": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/definitions/ModalText",
+          "description": "対策の要点（チェックボックス横の短い説明）"
+        },
+        "blocksEdgeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "適用時に遮断表示（灰色の破線と×印）にするエッジ"
+        },
+        "mitigatesStepIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "この対策で断ち切れる attack ステップ"
+        },
+        "businessImpact": {
+          "$ref": "#/definitions/ModalText",
+          "description": "業務影響（8章：残存リスクと必ず対で書く）"
+        },
+        "residualRisk": {
+          "$ref": "#/definitions/ModalText",
+          "description": "残存リスク（「完全に防げる」とは書かない）"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "summary",
+        "blocksEdgeIds",
+        "mitigatesStepIds",
+        "businessImpact",
+        "residualRisk"
+      ],
+      "additionalProperties": false
+    },
+    "Quiz": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SingleChoiceQuiz"
+        },
+        {
+          "$ref": "#/definitions/MultipleChoiceQuiz"
+        },
+        {
+          "$ref": "#/definitions/OrderQuiz"
+        },
+        {
+          "$ref": "#/definitions/NodeSelectQuiz"
+        }
+      ]
+    },
+    "SingleChoiceQuiz": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "question": {
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation",
+          "description": "回答後に表示する解説"
+        },
+        "type": {
+          "type": "string",
+          "const": "single"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Choice"
+          }
+        },
+        "answerId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "answerId",
+        "choices",
+        "explanation",
+        "id",
+        "level",
+        "question",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "単一選択"
+    },
+    "Choice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "MultipleChoiceQuiz": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "question": {
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation",
+          "description": "回答後に表示する解説"
+        },
+        "type": {
+          "type": "string",
+          "const": "multiple"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Choice"
+          }
+        },
+        "answerIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "answerIds",
+        "choices",
+        "explanation",
+        "id",
+        "level",
+        "question",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "複数選択（すべて一致で正解）"
+    },
+    "OrderQuiz": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "question": {
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation",
+          "description": "回答後に表示する解説"
+        },
+        "type": {
+          "type": "string",
+          "const": "order"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Choice"
+          }
+        },
+        "answerOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "answerOrder",
+        "explanation",
+        "id",
+        "items",
+        "level",
+        "question",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "順序並べ替え。items は表示順（シャッフル済みの想定）、answerOrder が正解の並び"
+    },
+    "NodeSelectQuiz": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "question": {
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/definitions/ModalExplanation",
+          "description": "回答後に表示する解説"
+        },
+        "type": {
+          "type": "string",
+          "const": "node"
+        },
+        "answerNodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "正解のノード。複数ある場合はすべて選んで正解"
+        },
+        "candidateNodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "クリック可能なノードを絞る場合に指定（省略時は全ノード）"
+        }
+      },
+      "required": [
+        "answerNodeIds",
+        "explanation",
+        "id",
+        "level",
+        "question",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "ノード選択：構成図上のノードをクリックして回答する"
+    }
+  }
+}

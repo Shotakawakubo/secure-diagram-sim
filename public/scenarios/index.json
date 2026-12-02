@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "A-01",
+      "file": "A-01-vpn-weak-auth.json",
+      "theme": "A",
+      "title": "VPNのパスワードだけで社内に入られる",
+      "levels": [1, 2, 3],
+      "estimatedMinutes": 15
+    }
+  ]
+}

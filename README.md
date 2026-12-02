@@ -1,0 +1,44 @@
+# セキュア構成図シミュレーター
+
+JSONで定義した構成図と攻撃シナリオをステップ再生し、「どこから侵入し、どの経路で、何に到達し、どの対策で断ち切るか」を視覚的に学ぶ静的Webアプリです。
+
+現在は **Phase 0（土台）**：型定義、スキーマ生成、検証スクリプト、A-01 サンプル、CI/デプロイ。画面は内容確認用の簡易プレビューです。
+
+## 開発
+
+```sh
+npm install
+npm run dev        # 開発サーバー
+npm run ci         # CIと同じ検証一式（型・リント・スキーマ・シナリオ検証・テスト・ビルド）
+```
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm run schema` | `src/types/scenario.ts` から `schema/*.schema.json` を生成する（型を変えたら実行してコミット） |
+| `npm run validate` | `public/scenarios/` の全シナリオをスキーマと整合性ルールで検証する |
+| `npm run test` | Vitest |
+
+## シナリオの追加
+
+1. `public/scenarios/<ID>-<名前>.json` を作る（型は [src/types/scenario.ts](src/types/scenario.ts)）。
+2. `public/scenarios/index.json` に1件追加する。
+3. `npm run validate` が error 0 になることを確認する。
+
+アプリ本体の改修は不要です。
+
+### 検証されるルール
+
+- スキーマ：必須項目、未定義プロパティの禁止、ステップ種別ごとの項目
+- ID：一意であること、`edges[].from/to`・`highlight`・`blocksEdgeIds`・`mitigatesStepIds`・`quizId`・`countermeasureIds` の参照先が実在すること
+- 構成図：ノードの `zoneId` が実在し、座標がそのゾーン内にあること
+- ステップ：Level の昇順、`levels` と一致、攻撃ステップは経路エッジを持つ
+- 対策：テーマE以外は全 attack ステップがいずれかの対策で断ち切られるか、`residualRisk` で防げないことを明示する
+- ミニ問題：正解が選択肢・ノードに実在する、並べ替えの正解が items と過不足なく対応する
+- 文面：「完全に防げる」等の表現を禁止。初学者60字・深掘り120字の目安超過は warning
+- 1ファイル 100KB 以下、index.json と本体の id/タイトル等が一致、未登録ファイルがない
+
+## 方針
+
+- 架空の構成のみ。実在の社内構成・IPアドレス・ホスト名は含めない。
+- 攻撃手順は概念レベルにとどめ、悪用できるコマンド・ツール操作・エクスプロイトコードは載せない。
+- 外部へのデータ送信なし。本番ビルドは CSP で自ホスト以外の読込を禁止する。
