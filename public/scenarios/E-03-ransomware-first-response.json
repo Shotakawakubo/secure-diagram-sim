@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "id": "E-03",
+  "theme": "E",
+  "title": "画面に脅迫文が出たら（ランサムウェアの初動）",
+  "summary": "朝、社員から「画面に英語の脅迫文が出て、ファイルが開けない」と連絡が来た。暗号化を広げないための切り離し、バックアップを守る判断、だれにどうつなぐかを順にたどる。",
+  "levels": [1, 2],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 20, "y": 20, "width": 440, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 490, "y": 20, "width": 450, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-pc",
+        "label": "脅迫文が出たPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "画面に脅迫文が表示され、ファイルが開けなくなったPCです。",
+          "deep": "ランサムウェアに感染した端末。ローカルのファイルに加え、接続中の共有フォルダも暗号化の対象になる。"
+        }
+      },
+      {
+        "id": "n-pc-other",
+        "label": "同じ部署のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "同じ部署のほかの社員のPCです。まだ異常は出ていません。",
+          "deep": "同一セグメントの端末。感染端末からの横展開の対象になりうる。"
+        }
+      },
+      {
+        "id": "n-admin",
+        "label": "情シス担当（あなた）",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 360,
+        "y": 270,
+        "isAsset": false,
+        "role": {
+          "beginner": "連絡を受けた、情報システム担当のあなたです。",
+          "deep": "一次対応を担う情報システム担当。封じ込めとエスカレーションの判断を行う。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 620,
+        "y": 140,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の共有フォルダが置いてあるサーバーです。",
+          "deep": "部署共有のファイルサーバー。感染端末がネットワークドライブとして接続しており、暗号化が及びうる。"
+        }
+      },
+      {
+        "id": "n-backup",
+        "label": "バックアップサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 820,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "ファイルサーバーの中身を毎晩コピーして保管している、最後の砦です。",
+          "deep": "ファイルサーバーのバックアップを保管するサーバー。ネットワークにつながったまま書き込み可能で、暗号化の対象になりうる。"
+        },
+        "weaknesses": ["ふだんからネットワークにつながっていて、書き換えられる状態"]
+      },
+      {
+        "id": "n-csirt",
+        "label": "CSIRT・上長",
+        "kind": "user",
+        "zoneId": "z-server",
+        "x": 820,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "事故のときに連絡する、セキュリティの専門チームと上司です。",
+          "deep": "エスカレーション先。経営判断、外部専門家・警察・関係機関への連絡、対外的な説明を担う。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pc-file",
+        "from": "n-pc",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダ 445",
+        "description": {
+          "beginner": "PCから共有フォルダを使う通り道です。ここを通って暗号化が広がります。",
+          "deep": "ネットワークドライブの接続。感染端末から見える共有フォルダは、ランサムウェアの暗号化対象になる。"
+        }
+      },
+      {
+        "id": "e-pc-other",
+        "from": "n-pc",
+        "to": "n-pc-other",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "PCどうしがつながる通り道です。ウイルスが広がることがあります。",
+          "deep": "端末間の通信。ランサムウェアの横展開に使われうる。"
+        }
+      },
+      {
+        "id": "e-file-backup",
+        "from": "n-file",
+        "to": "n-backup",
+        "protocol": "バックアップ",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "毎晩、ファイルサーバーの中身をバックアップにコピーする通り道です。",
+          "deep": "定期バックアップの経路。暗号化されたファイルが次のバックアップで正常なファイルを上書きするおそれがある。"
+        }
+      },
+      {
+        "id": "e-admin-csirt",
+        "from": "n-admin",
+        "to": "n-csirt",
+        "protocol": "電話・チャット（報告）",
+        "label": "報告",
+        "description": {
+          "beginner": "あなたが、決められた連絡先に報告する道です。",
+          "deep": "エスカレーション経路。社内ネットワークやメールが使えない場合に備え、代替の連絡手段を決めておく。"
+        }
+      },
+      {
+        "id": "e-admin-pc",
+        "from": "n-admin",
+        "to": "n-pc",
+        "protocol": "現場で確認",
+        "label": "現場確認",
+        "description": {
+          "beginner": "あなたが、連絡のあったPCのところへ行って確かめる道です。",
+          "deep": "現地での状況確認。画面の撮影、表示内容の記録、利用者への聞き取りを行う。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice",
+      "kind": "explain",
+      "level": 1,
+      "title": "気づく：「ファイルが開けない」という連絡",
+      "highlight": { "nodeIds": ["n-pc", "n-admin"], "edgeIds": ["e-admin-pc"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員から「画面に脅迫文が出て、ファイルが開けない」と連絡がありました。",
+          "mechanism": "ファイルを暗号にして開けなくし、元に戻す代わりにお金を求めるウイルスの典型的な症状です。",
+          "caution": "脅迫文の画面は、スマホで撮影して記録しておきます。"
+        },
+        "deep": {
+          "conclusion": "脅迫文の表示とファイルの拡張子の変化から、ランサムウェア感染が強く疑われる。",
+          "mechanism": "ランサムウェアは端末と接続中の共有フォルダを暗号化し、復号と引き換えに金銭を要求する。",
+          "caution": "表示内容（連絡先、要求、ファイル名の変化）を撮影して記録する。後の調査と報告に使う。"
+        }
+      }
+    },
+    {
+      "id": "s-spreading",
+      "kind": "attack",
+      "level": 1,
+      "title": "何が起きているか：暗号化が広がっている",
+      "highlight": { "nodeIds": ["n-pc", "n-file", "n-pc-other"], "edgeIds": ["e-pc-file", "e-pc-other"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "このPCから、共有フォルダやほかのPCへと、暗号化が広がっているおそれがあります。",
+          "mechanism": "脅迫文が出たPC → ファイルサーバー、同じ部署のPC。つながっている先が次々に狙われます。",
+          "caution": "時間がたつほど、暗号にされるファイルが増えていきます。"
+        },
+        "deep": {
+          "conclusion": "感染端末から、接続中の共有フォルダと同一セグメントの端末へ被害が拡大しうる。",
+          "mechanism": "感染PC → ファイルサーバー（SMB）、他のPC。暗号化は端末から到達できる範囲に及ぶ。",
+          "caution": "暗号化が進行中の場合、封じ込めの数分の遅れが被害の規模を大きく変える。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：最初にすること",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "このPCに対して、最初にすることを選んでください。",
+          "mechanism": "「広げない」と「手がかりを残す」の両方を考えます。",
+          "caution": "E-01で学んだ初動と同じ考え方です。"
+        },
+        "deep": {
+          "conclusion": "感染端末に対する最初の封じ込め措置を選ぶ。",
+          "mechanism": "被害の拡大防止と、揮発性の証拠の保全の両立を考える。",
+          "caution": "組織の手順で別の指示（例：休止状態にする）がある場合は、それに従う。"
+        }
+      }
+    },
+    {
+      "id": "s-isolate",
+      "kind": "explain",
+      "level": 1,
+      "title": "切り離す：ネットワークから外す",
+      "highlight": { "nodeIds": ["n-pc"], "edgeIds": ["e-pc-file", "e-pc-other"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "LANケーブルを抜き、Wi-Fiを切って、PCをネットワークから外します。",
+          "mechanism": "外せば、共有フォルダやほかのPCへの暗号化が止まります。",
+          "caution": "電源を切ったり再起動したりすると、原因を調べる手がかりが消えることがあります。"
+        },
+        "deep": {
+          "conclusion": "感染端末をネットワークから物理的・論理的に切り離す。",
+          "mechanism": "共有フォルダと他端末への到達を断ち、暗号化と横展開を止める。電源は維持してメモリ上の証拠を保全する。",
+          "caution": "利用者による再起動や、独自の復旧作業をさせない。操作した時刻を記録する。"
+        }
+      }
+    },
+    {
+      "id": "s-scope",
+      "kind": "explain",
+      "level": 2,
+      "title": "影響範囲を確かめる",
+      "highlight": { "nodeIds": ["n-file", "n-pc-other"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ファイルサーバーやほかのPCで、開けないファイルが増えていないかを確かめます。",
+          "mechanism": "共有フォルダのファイル名が変わっていたり、同じ脅迫文があったりすれば、被害が広がっています。",
+          "caution": "ファイルサーバーにも被害があれば、そちらもネットワークから外すかを判断します。"
+        },
+        "deep": {
+          "conclusion": "共有フォルダと他端末について、暗号化の痕跡（拡張子の変化、脅迫文ファイル）の有無を確認する。",
+          "mechanism": "ファイルの更新時刻の分布から、暗号化の開始時刻と進行範囲の見当をつける。",
+          "caution": "被害がサーバーに及んでいれば、業務影響を踏まえてサーバーの切り離しを判断する。判断は報告と並行して行う。"
+        }
+      }
+    },
+    {
+      "id": "s-backup",
+      "kind": "explain",
+      "level": 2,
+      "title": "最後の砦：バックアップを守る",
+      "highlight": { "nodeIds": ["n-backup", "n-file"], "edgeIds": ["e-file-backup"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "バックアップサーバーをネットワークから外し、今夜の自動バックアップを止めます。",
+          "mechanism": "暗号にされたファイルがバックアップされると、元の正しいファイルが上書きされてしまいます。",
+          "caution": "バックアップが無事なら、お金を払わずに元に戻せる可能性が高くなります。"
+        },
+        "deep": {
+          "conclusion": "バックアップを隔離し、次回の自動取得を停止する。",
+          "mechanism": "暗号化されたデータの取得による正常な世代の上書きと、バックアップ自体の暗号化を防ぐ。",
+          "caution": "オフラインや書き換え不能な世代を平時から用意しておくことが、ランサムウェア対策の要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-escalate",
+      "kind": "explain",
+      "level": 2,
+      "title": "つなぐ：報告し、自分では交渉しない",
+      "highlight": { "nodeIds": ["n-admin", "n-csirt"], "edgeIds": ["e-admin-csirt"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "決められた連絡先に、すぐ報告します。脅迫文に書かれた連絡先には、絶対に連絡しません。",
+          "mechanism": "お金を払うか、警察やほかの機関に届けるかは、会社として判断することです。",
+          "caution": "社内のメールが使えないこともあるので、電話など別の連絡手段を使います。"
+        },
+        "deep": {
+          "conclusion": "CSIRT・上長へ即時に報告する。攻撃者への接触や支払いの判断は、担当者レベルでは行わない。",
+          "mechanism": "身代金の支払い可否、外部専門家・警察・関係機関への届出、対外説明は組織としての判断事項である。",
+          "caution": "社内のメールやチャットが侵害されている可能性を考え、平時に定めた代替の連絡手段を使う。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-target",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：急いで守るべきもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-target",
+      "explanation": {
+        "beginner": {
+          "conclusion": "元に戻すために、急いで守るべきものを1つ選んでください。",
+          "mechanism": "ファイルを、お金を払わずに元に戻す方法を考えます。",
+          "caution": "すでに暗号にされたものを守っても、元には戻りません。"
+        },
+        "deep": {
+          "conclusion": "復旧の可否を左右し、優先して隔離すべきノードを選ぶ。",
+          "mechanism": "復旧手段の保全が、身代金の支払いに頼らない復旧の前提になる。",
+          "caution": "バックアップが攻撃の標的になる点は、近年のランサムウェアの特徴である。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：初動の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "初動を、行う順番に並べ替えてください。",
+          "mechanism": "「広げない」ことを最初に考えます。",
+          "caution": "報告は、確かめるのと並行して早めに行います。"
+        },
+        "deep": {
+          "conclusion": "封じ込めから報告までの初動を順に並べる。",
+          "mechanism": "被害の拡大防止を最優先に、記録、範囲確認、復旧手段の保全へ進む。",
+          "caution": "第一報は切り離し直後に入れる手順の組織も多い。自組織の手順を優先する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-avoid",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：してはいけないこと",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-avoid",
+      "explanation": {
+        "beginner": {
+          "conclusion": "初動でしてはいけないことを、すべて選んでください。",
+          "mechanism": "被害を広げたり、手がかりを消したり、会社が判断すべきことを1人で決めたりしないかを考えます。",
+          "caution": "よかれと思った行動が、復旧を難しくすることがあります。"
+        },
+        "deep": {
+          "conclusion": "初動で避けるべき行動をすべて選ぶ。",
+          "mechanism": "証拠の消失、被害の拡大、組織判断の先取りにつながる行動を見分ける。",
+          "caution": "出所不明の復号ツールは、別のマルウェアである場合もある。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "脅迫文が出たPCに対して、最初にすることとして最も適切なものはどれですか。",
+      "choices": [
+        { "id": "c-reboot", "text": "再起動して、元に戻るか試す" },
+        { "id": "c-isolate", "text": "LANケーブルを抜き、Wi-Fiを切る（電源は入れたまま）" },
+        { "id": "c-contact", "text": "脅迫文に書かれた連絡先に、状況を問い合わせる" },
+        { "id": "c-copy", "text": "まだ開けるファイルを、急いで共有フォルダにコピーする" }
+      ],
+      "answerId": "c-isolate",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ネットワークから外す（電源は入れたまま）」です。",
+          "mechanism": "暗号化が共有フォルダやほかのPCに広がるのを止め、手がかりもPCに残せます。",
+          "caution": "共有フォルダにコピーすると、そこにも暗号化が広がるおそれがあります。"
+        },
+        "deep": {
+          "conclusion": "正解はネットワークからの切り離しと電源の維持である。",
+          "mechanism": "拡大を止めつつ、メモリ上のプロセスや鍵に関する情報など揮発性の証拠を保全できる。",
+          "caution": "再起動は証拠を失い、攻撃者への接触は組織判断の先取りになる。共有フォルダへのコピーは被害を広げる。"
+        }
+      }
+    },
+    {
+      "id": "q-target",
+      "type": "node",
+      "level": 2,
+      "question": "お金を払わずに元に戻すために、急いで守るべきものはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-backup"],
+      "candidateNodeIds": ["n-pc", "n-pc-other", "n-file", "n-backup"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはバックアップサーバーです。",
+          "mechanism": "バックアップが無事なら、暗号にされたファイルを元に戻せます。",
+          "caution": "バックアップまで暗号にされると、元に戻す方法がなくなります。"
+        },
+        "deep": {
+          "conclusion": "バックアップサーバーである。",
+          "mechanism": "正常な世代のバックアップが、身代金に頼らない復旧の唯一の手段になる。",
+          "caution": "オンラインで書き込み可能なバックアップは、ランサムウェアの標的になる。平時の隔離設計が重要。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "初動を、行う順番に並べ替えてください。",
+      "items": [
+        { "id": "o-backup", "text": "バックアップサーバーを切り離し、自動バックアップを止める" },
+        { "id": "o-report", "text": "決められた連絡先に、時刻つきで報告する" },
+        { "id": "o-isolate", "text": "脅迫文が出たPCをネットワークから外す" },
+        { "id": "o-record", "text": "脅迫文の画面を撮影し、気づいた時刻を記録する" }
+      ],
+      "answerOrder": ["o-isolate", "o-record", "o-backup", "o-report"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCを外す → 記録する → バックアップを守る → 報告する、の順です。",
+          "mechanism": "まず広がりを止め、次に記録と復旧手段を守り、会社の判断につなげます。",
+          "caution": "報告はできるだけ早く。手順によっては、PCを外した直後に第一報を入れます。"
+        },
+        "deep": {
+          "conclusion": "封じ込め → 記録 → 復旧手段の保全 → 報告、の順である。",
+          "mechanism": "拡大防止を最優先とし、証拠と復旧手段を守ったうえで組織判断に引き継ぐ。",
+          "caution": "報告を遅らせてよいという意味ではない。第一報と詳細報告を分ける運用が一般的である。"
+        }
+      }
+    },
+    {
+      "id": "q-avoid",
+      "type": "multiple",
+      "level": 2,
+      "question": "初動として、してはいけないことをすべて選んでください。",
+      "choices": [
+        { "id": "r-contact", "text": "脅迫文に書かれた連絡先に、値下げの交渉をする" },
+        { "id": "r-isolate", "text": "PCのLANケーブルを抜く" },
+        { "id": "r-tool", "text": "インターネットで見つけた復号ツールを、そのPCで試す" },
+        { "id": "r-report", "text": "上長とCSIRTに報告する" }
+      ],
+      "answerIds": ["r-contact", "r-tool"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「攻撃者に連絡する」と「見つけた復号ツールを試す」です。",
+          "mechanism": "攻撃者との交渉は会社が判断することで、出どころの分からないツールは別のウイルスかもしれません。",
+          "caution": "LANケーブルを抜くことと、報告することは、正しい初動です。"
+        },
+        "deep": {
+          "conclusion": "攻撃者への接触と、出所不明の復号ツールの実行は避ける。",
+          "mechanism": "前者は組織判断の先取りで追加の要求を招きうる。後者は証拠を改変し、別のマルウェアの可能性もある。",
+          "caution": "復号の可能性は、CSIRTや外部専門家が信頼できる情報源をもとに判断する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "脅迫文が出たら、まずネットワークから外す。電源は切らず、画面を撮影して記録する。",
+    "バックアップは最後の砦。暗号化されたデータで上書きされる前に切り離す。",
+    "攻撃者には連絡しない。支払いや届出は会社として判断するので、すぐ報告してつなぐ。"
+  ]
+}

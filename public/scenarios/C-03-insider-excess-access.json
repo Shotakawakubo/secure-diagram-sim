@@ -1,0 +1,471 @@
+{
+  "schemaVersion": 1,
+  "id": "C-03",
+  "theme": "C",
+  "title": "退職予定の社員が、広すぎる権限で情報を持ち出す",
+  "summary": "転職先が決まった社員が、自分の仕事と関係のない部署の資料まで集め、個人のクラウドやUSBメモリに持ち出す。正規の権限を持つ人による内部不正を、権限の最小化と持ち出し経路の制御、操作ログの監視で抑える。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 20, "y": 20, "width": 270, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 320, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 650, "y": 20, "width": 290, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-pc",
+        "label": "退職予定者のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 155,
+        "y": 200,
+        "isAsset": false,
+        "role": {
+          "beginner": "来月退職する営業部の社員のPCです。仕事のための正しいIDでログインしています。",
+          "deep": "退職予定の営業担当者の端末。正規の認証を経ており、アクセスはすべて付与された権限の範囲内で行われる。"
+        }
+      },
+      {
+        "id": "n-usb",
+        "label": "USBメモリ",
+        "kind": "other",
+        "zoneId": "z-lan",
+        "x": 155,
+        "y": 420,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が自分で持ち込んだUSBメモリです。",
+          "deep": "私物の外部記憶媒体。端末で書き込みが制限されておらず、持ち出しの経路になる。"
+        }
+      },
+      {
+        "id": "n-sales",
+        "label": "営業部フォルダ",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 470,
+        "y": 120,
+        "isAsset": true,
+        "role": {
+          "beginner": "営業部の顧客リストや見積もりが入っている共有フォルダです。本人の仕事に必要です。",
+          "deep": "営業部の共有フォルダ。顧客リストを含む。本人の職務上、アクセスは正当である。"
+        }
+      },
+      {
+        "id": "n-dev",
+        "label": "開発部フォルダ",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 470,
+        "y": 380,
+        "isAsset": true,
+        "role": {
+          "beginner": "新製品の設計書が入っている共有フォルダです。営業部の人には本来必要ありません。",
+          "deep": "開発部の設計資料。全社員グループにアクセス権が付与されたまま見直されておらず、営業部の社員も閲覧できる。"
+        },
+        "weaknesses": ["全社員がアクセスできる設定のまま見直されていない"]
+      },
+      {
+        "id": "n-cloud",
+        "label": "個人用クラウドストレージ",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 795,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が個人で契約している、インターネット上のファイル置き場です。",
+          "deep": "個人契約のオンラインストレージ。会社の管理が及ばず、アップロードされた情報は回収できない。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pc-sales",
+        "from": "n-pc",
+        "to": "n-sales",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "自分の部署のフォルダを開く、ふだんの仕事の通り道です。",
+          "deep": "職務上正当なファイル共有へのアクセス。"
+        }
+      },
+      {
+        "id": "e-pc-dev",
+        "from": "n-pc",
+        "to": "n-dev",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "仕事では使わない、ほかの部署のフォルダへの通り道です。権限が付いたままになっています。",
+          "deep": "職務に不要だが、権限上は許可されているアクセス。過剰な権限は内部不正の被害範囲を広げる。"
+        }
+      },
+      {
+        "id": "e-pc-cloud",
+        "from": "n-pc",
+        "to": "n-cloud",
+        "protocol": "HTTPS（アップロード）",
+        "port": "443/TCP",
+        "label": "アップロード 443",
+        "description": {
+          "beginner": "PCから、個人のクラウドにファイルを送る通り道です。",
+          "deep": "個人向けオンラインストレージへのアップロード。業務用のWeb閲覧と同じ443/TCPを使う。"
+        }
+      },
+      {
+        "id": "e-pc-usb",
+        "from": "n-pc",
+        "to": "n-usb",
+        "protocol": "USB",
+        "label": "コピー",
+        "description": {
+          "beginner": "PCから、USBメモリにファイルをコピーする道です。ネットワークを通りません。",
+          "deep": "外部媒体への書き込み。ネットワークを経由しないため、通信の監視では捉えられない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "正しいIDを持つ人による持ち出し",
+      "highlight": { "nodeIds": ["n-pc", "n-sales"], "edgeIds": ["e-pc-sales"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "今回の相手は外の攻撃者ではなく、正しいIDを持っている社員本人です。",
+          "mechanism": "本人は、仕事のために営業部のフォルダを開く権限を持っています。",
+          "caution": "入口の見張りやパスワードの強さでは、この人を止められません。"
+        },
+        "deep": {
+          "conclusion": "内部不正では、攻撃者が正規の認証と権限を持っている。",
+          "mechanism": "アクセスはすべて付与された権限内で行われるため、認証や境界の対策は作用しない。",
+          "caution": "対策の焦点は、権限の範囲、持ち出し経路の制御、操作の記録と監視になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-own",
+      "kind": "attack",
+      "level": 2,
+      "title": "自分の部署の顧客リストをまとめてコピーする",
+      "highlight": { "nodeIds": ["n-pc", "n-sales"], "edgeIds": ["e-pc-sales"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "退職前に、営業部の顧客リストを全部まとめてPCにコピーします。",
+          "mechanism": "退職予定者のPC → 営業部フォルダ。ふだんの仕事と同じ道なので、権限では止められません。",
+          "caution": "ふだんは数件ずつ見るのに、一度に数千件を取り出す点がいつもと違います。"
+        },
+        "deep": {
+          "conclusion": "職務上正当な権限で、顧客リストを一括して取得する。",
+          "mechanism": "退職予定者PC → 営業部フォルダ（SMB）。アクセス自体は権限内であり、アクセス制御では区別できない。",
+          "caution": "正当な権限の範囲内の不正は、量・時間帯・時期といった振る舞いの異常でしか捉えられない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-other",
+      "kind": "attack",
+      "level": 2,
+      "title": "仕事と関係のない部署の設計書も集める",
+      "highlight": { "nodeIds": ["n-pc", "n-dev"], "edgeIds": ["e-pc-dev"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "見られる設定のまま残っていた、開発部の設計書まで集めます。",
+          "mechanism": "退職予定者のPC → 開発部フォルダ。営業部の人には不要な権限が付いていました。",
+          "caution": "「全員が見られる」設定は便利ですが、だれか1人の不正で全部が持ち出されます。"
+        },
+        "deep": {
+          "conclusion": "見直されていない過剰なアクセス権により、職務外の機密資料まで取得される。",
+          "mechanism": "退職予定者PC → 開発部フォルダ（SMB）。全社員グループへの権限付与が放置されていた。",
+          "caution": "過剰な権限は、外部からの侵入時（C-01）と内部不正の両方で被害範囲を広げる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-cloud",
+      "kind": "attack",
+      "level": 2,
+      "title": "個人のクラウドにアップロードする",
+      "highlight": { "nodeIds": ["n-pc", "n-cloud"], "edgeIds": ["e-pc-cloud"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "集めた資料を、個人で使っているクラウドに送ります。",
+          "mechanism": "退職予定者のPC → 個人用クラウド。ふつうのWeb閲覧と同じ道を使います。",
+          "caution": "一度送られたデータは、会社が消すことも取り戻すこともできません。"
+        },
+        "deep": {
+          "conclusion": "個人向けオンラインストレージへのアップロードで、社外へ持ち出される。",
+          "mechanism": "退職予定者PC → 個人用クラウド（443/TCP）。業務のWeb通信と同じ経路を使う。",
+          "caution": "社外に出た情報は回収できない。持ち出し経路は事前に制御しておく必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-usb",
+      "kind": "attack",
+      "level": 2,
+      "title": "USBメモリにもコピーする",
+      "highlight": { "nodeIds": ["n-pc", "n-usb"], "edgeIds": ["e-pc-usb"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "念のため、USBメモリにもコピーして持ち帰ります。",
+          "mechanism": "退職予定者のPC → USBメモリ。ネットワークを通らないので、通信の見張りでは気づけません。",
+          "caution": "持ち出しの道は1本ではありません。1つ閉じても別の道が使われます。"
+        },
+        "deep": {
+          "conclusion": "外部媒体へのコピーで、ネットワークを経由せずに持ち出される。",
+          "mechanism": "退職予定者PC → USBメモリ。通信経路の制御や監視は、この経路には作用しない。",
+          "caution": "持ち出し経路は複数あり、1経路の制御では代替経路に移るだけになる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：持ち出しの流れ",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "持ち出しが進んだ順番に並べ替えてください。",
+          "mechanism": "集める段階と、外に出す段階を分けて考えます。",
+          "caution": "集める段階で気づければ、外に出る前に止められます。"
+        },
+        "deep": {
+          "conclusion": "収集から持ち出しまでを順に並べる。",
+          "mechanism": "収集（権限と監視）と流出（経路の制御）で、対策の種類が異なる。",
+          "caution": "退職の意思表示から退職日までの期間は、内部不正のリスクが高い期間として扱われる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "見られる範囲を絞り、出口を閉じ、振る舞いを見る",
+      "highlight": { "nodeIds": ["n-pc"], "edgeIds": [] },
+      "countermeasureIds": ["cm-least", "cm-cloud", "cm-device", "cm-monitor"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "見られる範囲を仕事に必要な分に絞り、持ち出しの出口を閉じ、いつもと違う動きに気づけるようにします。",
+          "mechanism": "4つの対策は、それぞれ別の道を閉じます。自分の部署の資料は、見張ることでしか守れません。",
+          "caution": "「見られている」と知らせておくこと自体も、不正を思いとどまらせる効果があります。"
+        },
+        "deep": {
+          "conclusion": "最小権限で収集範囲を、Web・デバイス制御で流出経路を絞り、操作ログの監視で正当な権限内の異常を捉える。",
+          "mechanism": "正当な職務上のアクセスは遮断できないため、振る舞いの監視が唯一の手段になる。",
+          "caution": "監視は従業員への事前の周知と規程の整備を伴う。抑止効果も対策の一部である。"
+        }
+      },
+      "presenterNote": "最小権限・クラウド遮断・USB制御の3つを選んでも、自分の部署の顧客リストの一括コピーだけ残ることを見せてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：監視が必要な理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "自分の部署の顧客リストの一括コピーに、操作ログの監視が必要な理由を選んでください。",
+          "mechanism": "その人が、そのフォルダを見る権限を持っているかどうかを考えます。",
+          "caution": "権限を取り上げると、ふだんの仕事ができなくなります。"
+        },
+        "deep": {
+          "conclusion": "職務上正当な権限の範囲内の不正に、監視が必要な理由を選ぶ。",
+          "mechanism": "アクセス制御は「権限の有無」で判断し、「権限内の使い方の妥当性」は判断しない。",
+          "caution": "午後問題では、内部不正対策としてアクセス制御と監視の役割の違いが問われやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "4つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "PCやネットワークを通らない持ち出し方を考えます。",
+          "caution": "技術の対策と、ルールや人の対策を組み合わせます。"
+        },
+        "deep": {
+          "conclusion": "4つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "端末とネットワークの制御が及ばない経路と、監視の検知遅れを考える。",
+          "caution": "秘密保持の誓約、退職時の手続き、印刷や撮影の制限などの管理策で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-least",
+      "name": "アクセス権の最小化と定期見直し",
+      "summary": {
+        "beginner": "フォルダを見られる人を、その仕事に必要な部署の人だけに絞り、定期的に見直します。",
+        "deep": "共有フォルダの権限を部署・職務単位で必要最小限に設定し、「全社員」への付与を廃止して定期的に棚卸しする。"
+      },
+      "targetNodeIds": ["n-dev"],
+      "blocksEdgeIds": ["e-pc-dev"],
+      "mitigatesStepIds": ["s-attack-other"],
+      "businessImpact": {
+        "beginner": "ほかの部署の資料が必要なときは、申請して許可をもらう手間が増えます。",
+        "deep": "部署間での資料共有に申請手続きが必要になる。権限の棚卸しの工数もかかる。"
+      },
+      "residualRisk": {
+        "beginner": "自分の仕事に必要な資料は、見られるままです。",
+        "deep": "職務上正当な範囲の資料には作用しない。"
+      }
+    },
+    {
+      "id": "cm-cloud",
+      "name": "個人向けクラウドの利用制限",
+      "summary": {
+        "beginner": "会社のPCからは、個人で契約したクラウドにファイルを送れないようにします。",
+        "deep": "プロキシやCASBで、会社が許可していないオンラインストレージへのアップロードを遮断する。"
+      },
+      "targetNodeIds": ["n-pc"],
+      "blocksEdgeIds": ["e-pc-cloud"],
+      "mitigatesStepIds": ["s-attack-cloud"],
+      "businessImpact": {
+        "beginner": "取引先とのファイルのやりとりに、会社が決めたサービスしか使えなくなります。",
+        "deep": "取引先指定のストレージを使う業務に例外申請が必要になる。許可サービスの選定と運用も必要。"
+      },
+      "residualRisk": {
+        "beginner": "会社が許可したサービスや、個人のメールなど、ほかの出口が使われるおそれがあります。",
+        "deep": "許可したサービスの個人アカウント、Webメール、未分類の新しいサービスなど、代替経路は残りうる。"
+      }
+    },
+    {
+      "id": "cm-device",
+      "name": "USBメモリなどへの書き込み禁止",
+      "summary": {
+        "beginner": "会社のPCでは、USBメモリへのコピーができないように設定します。",
+        "deep": "デバイス制御で外部記憶媒体への書き込みを禁止し、例外は会社管理の暗号化媒体に限定する。"
+      },
+      "targetNodeIds": ["n-pc"],
+      "blocksEdgeIds": ["e-pc-usb"],
+      "mitigatesStepIds": ["s-attack-usb"],
+      "businessImpact": {
+        "beginner": "展示会などでUSBメモリを使う場合は、会社の専用メモリを借りる手続きが必要です。",
+        "deep": "媒体の利用に申請と貸出の手続きが必要になる。管理用ソフトの導入と運用も必要。"
+      },
+      "residualRisk": {
+        "beginner": "画面をスマホで撮影したり、印刷して持ち出したりすることは防げません。",
+        "deep": "画面の撮影や印刷など、端末の制御が及ばない持ち出しには作用しない。"
+      }
+    },
+    {
+      "id": "cm-monitor",
+      "name": "操作ログの監視（退職予定者の重点確認）",
+      "summary": {
+        "beginner": "ファイルのコピーや持ち出しの記録を取り、いつもと違う大量のコピーに気づけるようにします。",
+        "deep": "ファイル操作とアップロードのログを取得し、大量取得や時間外のアクセスを検知する。退職予定者は重点的に確認する。"
+      },
+      "targetNodeIds": ["n-sales"],
+      "blocksEdgeIds": ["e-pc-sales"],
+      "mitigatesStepIds": ["s-attack-own"],
+      "businessImpact": {
+        "beginner": "記録を確かめる担当者の手間がかかり、社員への説明も必要です。",
+        "deep": "ログの保管と分析の工数がかかる。監視の範囲と目的を規程で定め、従業員に周知する必要がある。"
+      },
+      "residualRisk": {
+        "beginner": "少しずつ長い期間をかけて持ち出されると、気づきにくくなります。",
+        "deep": "閾値を下回る少量・長期の取得は検知しにくい。検知時点で既に持ち出されている場合もある。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "持ち出しが進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-upload", "text": "集めた資料を個人のクラウドに送る" },
+        { "id": "o-decide", "text": "転職先が決まり、退職を申し出る" },
+        { "id": "o-dev", "text": "仕事に関係のない部署の設計書も集める" },
+        { "id": "o-own", "text": "自分の部署の顧客リストをまとめてコピーする" }
+      ],
+      "answerOrder": ["o-decide", "o-own", "o-dev", "o-upload"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "退職を申し出る → 顧客リストを集める → 設計書も集める → クラウドに送る、の順です。",
+          "mechanism": "集める段階は社内で、送る段階で社外に出ていきます。",
+          "caution": "退職を申し出た後は、特に注意して見守る時期です。"
+        },
+        "deep": {
+          "conclusion": "動機の発生 → 職務内の収集 → 職務外の収集 → 社外への流出、の順である。",
+          "mechanism": "収集段階は監視と最小権限、流出段階は経路の制御が主な対策になる。",
+          "caution": "退職申し出から退職日までは、権限の見直しと監視の強化を手順に組み込む。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "自分の部署の顧客リストを一括コピーする行為に、アクセス権の設定ではなく操作ログの監視が必要なのはなぜですか。",
+      "choices": [
+        { "id": "c-legit", "text": "本人は仕事のためにそのフォルダを見る権限を正しく持っているから" },
+        { "id": "c-outside", "text": "外部の攻撃者による不正アクセスだから" },
+        { "id": "c-network", "text": "ネットワークを通らないコピーだから" },
+        { "id": "c-cheap", "text": "アクセス権の設定よりも費用が安いから" }
+      ],
+      "answerId": "c-legit",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「本人は、そのフォルダを見る権限を正しく持っているから」です。",
+          "mechanism": "権限を取り上げると仕事ができません。できるのは「いつもと違う使い方」に気づくことです。",
+          "caution": "相手は外の攻撃者ではなく、社内の正しいIDを持つ人です。"
+        },
+        "deep": {
+          "conclusion": "正解は、職務上正当な権限の範囲内の行為だからである。",
+          "mechanism": "アクセス制御は権限の有無を判断する仕組みであり、権限内の利用の妥当性は振る舞いの監視でしか判断できない。",
+          "caution": "外部攻撃でもなく、コピー自体はファイル共有というネットワーク経由の操作である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "4つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-photo", "text": "画面に表示した顧客リストを、スマホで撮影して持ち出す" },
+        { "id": "r-dev", "text": "仕事に関係のない部署の設計書を集める" },
+        { "id": "r-slow", "text": "毎日少しずつ、目立たない量で長い期間かけて持ち出す" },
+        { "id": "r-usb", "text": "USBメモリに顧客リストをコピーする" }
+      ],
+      "answerIds": ["r-photo", "r-slow"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「スマホで撮影」と「少しずつ長い期間かけて持ち出す」です。",
+          "mechanism": "撮影はPCを通らず、少しずつなら「いつもと違う量」になりにくいからです。",
+          "caution": "設計書の収集と、USBメモリへのコピーは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、端末の制御が及ばない経路と、監視の閾値を下回る長期の持ち出しである。",
+          "mechanism": "技術的対策は端末とネットワーク上の操作にしか作用せず、監視は異常の大きさに依存する。",
+          "caution": "秘密保持契約、退職時の誓約と手続き、職場のルールといった管理策を組み合わせて受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "内部不正の相手は、正しいIDと権限を持っている。入口の対策では止められない。",
+    "見られる範囲は仕事に必要な分だけに絞る。「全員が見られる」設定は定期的に見直す。",
+    "持ち出しの出口を閉じ、正しい権限の中での「いつもと違う使い方」は記録と監視で気づく。"
+  ]
+}

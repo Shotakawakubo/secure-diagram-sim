@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "id": "A-03",
+  "theme": "A",
+  "title": "持ち出したノートPCを電車に置き忘れる",
+  "summary": "社外に持ち出したノートPCを置き忘れ、悪意のある人に拾われる。PCの中のデータと、PCに保存されたVPNの設定から社内へ入られる危険を考える。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-outside", "label": "社外（電車・カフェ）", "kind": "internet", "x": 20, "y": 20, "width": 260, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 310, "y": 20, "width": 180, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 520, "y": 20, "width": 420, "height": 220 },
+      { "id": "z-cloud", "label": "クラウド", "kind": "cloud", "x": 520, "y": 280, "width": 420, "height": 220 }
+    ],
+    "nodes": [
+      {
+        "id": "n-finder",
+        "label": "拾った人",
+        "kind": "attacker",
+        "zoneId": "z-outside",
+        "x": 150,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "置き忘れたPCを拾い、中身を見ようとする悪意のある人です。",
+          "deep": "紛失端末を入手した第三者。端末内のデータの読み出しや、端末に保存された接続設定の悪用を試みる。"
+        }
+      },
+      {
+        "id": "n-laptop",
+        "label": "持ち出しノートPC",
+        "kind": "pc",
+        "zoneId": "z-outside",
+        "x": 150,
+        "y": 330,
+        "isAsset": true,
+        "role": {
+          "beginner": "社員が外出先で使う会社のノートPCです。顧客の資料が保存されています。",
+          "deep": "社外持ち出し用の端末。ローカルに顧客資料を保存しており、VPNの接続設定とパスワードを保存している。"
+        },
+        "weaknesses": ["ディスクが暗号化されていない", "VPNのパスワードを保存して自動で接続できる"]
+      },
+      {
+        "id": "n-vpn",
+        "label": "VPN装置",
+        "kind": "vpn",
+        "zoneId": "z-dmz",
+        "x": 400,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から社内へ入るための入口です。",
+          "deep": "SSL-VPN装置。ID/パスワードのみで接続を受け付けている。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 760,
+        "y": 130,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の大切なファイルが置いてある金庫です。",
+          "deep": "部署共有のファイルサーバー。VPN接続後はノートPCから利用できる。"
+        }
+      },
+      {
+        "id": "n-mdm",
+        "label": "端末管理サービス",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 760,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のPCやスマホを、離れた場所から管理できるサービスです。",
+          "deep": "MDM（モバイルデバイス管理）サービス。端末がネットにつながった時点で、遠隔ロックやデータ消去の命令を届けられる。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-finder-laptop",
+        "from": "n-finder",
+        "to": "n-laptop",
+        "protocol": "直接操作",
+        "label": "手に取って操作",
+        "description": {
+          "beginner": "拾った人が、PCを手に取って操作したり、中のディスクを取り出したりする道です。",
+          "deep": "物理的なアクセス。ディスクを取り外して別のPCにつなげば、OSのログイン画面を経ずにデータを読み出せる。"
+        }
+      },
+      {
+        "id": "e-laptop-vpn",
+        "from": "n-laptop",
+        "to": "n-vpn",
+        "protocol": "SSL-VPN",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "ノートPCからVPN装置につなぐ通り道です。",
+          "deep": "保存された接続設定と資格情報によるVPN接続。端末を持っていれば本人でなくても接続できてしまう。"
+        }
+      },
+      {
+        "id": "e-vpn-file",
+        "from": "n-vpn",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "description": {
+          "beginner": "VPNを通って、ファイルサーバーを使う通り道です。",
+          "deep": "VPN接続後のファイル共有通信。"
+        }
+      },
+      {
+        "id": "e-mdm-laptop",
+        "from": "n-mdm",
+        "to": "n-laptop",
+        "protocol": "HTTPS（管理命令）",
+        "port": "443/TCP",
+        "label": "遠隔ロック・消去",
+        "description": {
+          "beginner": "端末管理サービスから、ノートPCに「ロックして」「消して」と命令を送る通り道です。",
+          "deep": "MDMからの管理命令。端末がオンラインになったときに届くため、オフラインのままでは実行されない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal",
+      "kind": "explain",
+      "level": 1,
+      "title": "社外で使うノートPC",
+      "highlight": { "nodeIds": ["n-laptop", "n-vpn", "n-file"], "edgeIds": ["e-laptop-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "持ち出したノートPCは、VPNで社内のファイルサーバーにつながります。",
+          "mechanism": "ノートPC → VPN装置 → ファイルサーバーの順に通信が流れます。",
+          "caution": "PCの中にも、顧客の資料が保存されています。"
+        },
+        "deep": {
+          "conclusion": "持ち出し端末は、ローカルのデータとVPN経由の社内資源の両方へのアクセス手段を持つ。",
+          "mechanism": "ノートPC → VPN装置（443/TCP）→ ファイルサーバー（445/TCP）。接続設定と資格情報は端末に保存されている。",
+          "caution": "端末の紛失は、端末内のデータと社内への入口の両方を失うことを意味する。"
+        }
+      }
+    },
+    {
+      "id": "s-two-risks",
+      "kind": "explain",
+      "level": 1,
+      "title": "なくしたときに失うもの",
+      "highlight": { "nodeIds": ["n-laptop", "n-file"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "失うのは、PCの中の資料と、社内に入るための「合鍵」の2つです。",
+          "mechanism": "PCには資料が保存され、VPNに自動でつながる設定も残っています。",
+          "caution": "PCの値段より、中の情報と合鍵のほうがずっと大切です。"
+        },
+        "deep": {
+          "conclusion": "紛失時のリスクは、端末内データの漏えいと、端末を足がかりにした社内への不正アクセスの2つである。",
+          "mechanism": "前者はディスクの読み出し、後者は保存された接続設定と資格情報の悪用で起きる。",
+          "caution": "それぞれ別の対策が必要になる。片方だけの対策では、もう一方のリスクが残る。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-target",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：社外で一番狙われやすいもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-target",
+      "explanation": {
+        "beginner": {
+          "conclusion": "社外で、他人の手に渡りやすいものを1つ選んでください。",
+          "mechanism": "会社の建物の外に持ち出されているものはどれかを考えます。",
+          "caution": "サーバーは会社の中にあり、手に取ることはできません。"
+        },
+        "deep": {
+          "conclusion": "物理的な管理が及ばない場所にある資産を選ぶ。",
+          "mechanism": "物理的な紛失・盗難の対象になる資産はどれかを考える。",
+          "caution": "午後問題では、物理的なリスクと論理的なリスクを分けて整理させる設問がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-disk",
+      "kind": "attack",
+      "level": 2,
+      "title": "ディスクから直接データを読まれる",
+      "highlight": { "nodeIds": ["n-finder", "n-laptop"], "edgeIds": ["e-finder-laptop"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ログインのパスワードが分からなくても、ディスクを取り出せば中の資料は読めてしまいます。",
+          "mechanism": "拾った人 → ノートPC。ディスクを別のPCにつなぐと、ファイルがそのまま見えます。",
+          "caution": "ログインのパスワードは、ディスクの中身までは守っていません。"
+        },
+        "deep": {
+          "conclusion": "暗号化されていないディスクは、取り外して別の端末で読み出せる。",
+          "mechanism": "拾った人 → ノートPC（物理アクセス）。OSのログイン認証は、OSを起動した場合にしか作用しない。",
+          "caution": "OSのログインパスワードは、ディスクの内容を保護する仕組みではない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-vpn",
+      "kind": "attack",
+      "level": 2,
+      "title": "保存されたVPN設定で社内へ入られる",
+      "highlight": { "nodeIds": ["n-finder", "n-laptop", "n-vpn", "n-file"], "edgeIds": ["e-finder-laptop", "e-laptop-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCに保存されたVPNの設定とパスワードで、拾った人が社内に入れてしまいます。",
+          "mechanism": "拾った人 → ノートPC → VPN装置 → ファイルサーバー。PCを持っていれば本人でなくても入れます。",
+          "caution": "スリープのまま閉じていると、ログインせずにすぐ使えてしまうこともあります。"
+        },
+        "deep": {
+          "conclusion": "保存された資格情報により、端末の所持者がだれであってもVPN接続が成立する。",
+          "mechanism": "拾った人 → ノートPC → VPN装置 → ファイルサーバー。認証が「端末に保存された情報」だけで完結している。",
+          "caution": "画面ロックのないスリープ状態は、OSの認証すら経ずに操作される。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：なくしたと気づいたら",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCをなくしたと気づいたときに、最初にすることを選んでください。",
+          "mechanism": "被害を小さくするには、何を急ぐ必要があるかを考えます。",
+          "caution": "見つかるかもしれないと待つ間にも、悪用されるおそれがあります。"
+        },
+        "deep": {
+          "conclusion": "紛失判明時の初動として適切なものを選ぶ。",
+          "mechanism": "遠隔ロック、資格情報の無効化など、時間との勝負になる措置を起動できる行動はどれかを考える。",
+          "caution": "報告の遅れは、組織が取れる対策の選択肢を減らす。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "なくしても読めない・入れない・止められる",
+      "highlight": { "nodeIds": ["n-laptop", "n-mdm"], "edgeIds": ["e-mdm-laptop"] },
+      "countermeasureIds": ["cm-encrypt", "cm-mfa", "cm-mdm"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCはなくすものと考えて、なくしても中が読めない、社内に入れない、すぐ止められるようにします。",
+          "mechanism": "ディスクの暗号化、VPNの本人確認、離れた場所からのロックの3つを組み合わせます。",
+          "caution": "どれも、なくしたことをすぐ報告してもらうことが前提です。"
+        },
+        "deep": {
+          "conclusion": "ディスク暗号化でデータを、VPNの多要素認証で社内への入口を、MDMで紛失後の端末を守る。",
+          "mechanism": "暗号化は物理的な読み出しを、多要素認証は端末の所持だけでの接続を、MDMは紛失後の利用を断つ。",
+          "caution": "MDMは端末がオンラインにならないと効かない。暗号化と多要素認証が、オフラインでも効く守りになる。"
+        }
+      },
+      "presenterNote": "端末管理サービスだけを選び、「PCがネットにつながらなかったら？」と問いかけてから、暗号化の必要性につなげてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "PCが使える状態のまま渡ってしまう場合を考えます。",
+          "caution": "画面ロックの習慣も、大切な守りの一つです。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "暗号化が解除された状態（ログイン中、画面ロックなしのスリープ）での入手を考える。",
+          "caution": "短い時間での自動画面ロックと、紛失の即時報告を規程で定めて受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-encrypt",
+      "name": "ディスク暗号化（起動時の認証つき）",
+      "summary": {
+        "beginner": "PCのディスクの中身を暗号にして、取り出しても読めないようにします。",
+        "deep": "ディスク全体を暗号化し、起動時にPINなどの認証を求める。ディスクを取り外しても内容を読み出せない。"
+      },
+      "targetNodeIds": ["n-laptop"],
+      "blocksEdgeIds": ["e-finder-laptop"],
+      "mitigatesStepIds": ["s-attack-disk"],
+      "businessImpact": {
+        "beginner": "電源を入れるたびに、暗号を解くための入力が1回増えます。",
+        "deep": "起動時の認証操作が増える。回復キーの管理と、忘れた場合の復旧手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "ログインしたままや、画面ロックなしで閉じたPCを拾われると、中身を見られます。",
+        "deep": "ログオン中や画面ロックのないスリープ状態では、暗号は解除されている。その状態で入手されると保護されない。"
+      }
+    },
+    {
+      "id": "cm-mfa",
+      "name": "VPNの多要素認証（パスワード保存の禁止）",
+      "summary": {
+        "beginner": "VPNにつなぐたびに、スマホなどでも本人確認をします。パスワードはPCに保存しません。",
+        "deep": "VPN接続に多要素認証を必須とし、資格情報の端末への保存を禁止する。端末の所持だけでは接続できなくする。"
+      },
+      "targetNodeIds": ["n-vpn"],
+      "blocksEdgeIds": ["e-laptop-vpn"],
+      "mitigatesStepIds": ["s-attack-vpn"],
+      "businessImpact": {
+        "beginner": "VPNにつなぐたびに、パスワードの入力とスマホでの操作が必要になります。",
+        "deep": "接続のたびの認証操作が増える。認証用スマホの紛失時の手順も必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "PCとスマホを一緒になくした場合は、守りが弱くなります。",
+        "deep": "認証用の端末も同時に紛失した場合や、接続中のまま入手された場合は防げない。"
+      }
+    },
+    {
+      "id": "cm-mdm",
+      "name": "端末管理（遠隔ロック・消去と接続の無効化）",
+      "summary": {
+        "beginner": "なくしたと報告があったら、離れた場所からPCをロックし、社内への接続も止めます。",
+        "deep": "紛失報告を受けたら、MDMで遠隔ロック・データ消去を指示し、当該端末とアカウントのVPN接続を無効化する。"
+      },
+      "targetNodeIds": ["n-mdm", "n-vpn"],
+      "blocksEdgeIds": ["e-laptop-vpn"],
+      "mitigatesStepIds": ["s-attack-vpn"],
+      "businessImpact": {
+        "beginner": "端末管理サービスの費用と、なくしたときの連絡体制が必要です。",
+        "deep": "MDMの導入・運用費用と、紛失時に24時間受け付ける報告窓口が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "PCがネットにつながらなければ、ロックの命令は届きません。報告が遅れた場合も間に合いません。",
+        "deep": "端末がオンラインにならなければ命令は実行されない。報告までの間の悪用や、ディスクの取り外しには作用しない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-target",
+      "type": "node",
+      "level": 1,
+      "question": "社外で他人の手に渡りやすく、一番狙われやすいのはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-laptop"],
+      "candidateNodeIds": ["n-laptop", "n-vpn", "n-file", "n-mdm"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは持ち出しノートPCです。",
+          "mechanism": "会社の外に持ち出され、置き忘れや盗難で他人の手に渡ることがあるからです。",
+          "caution": "中には資料と、社内に入るための設定の両方が入っています。"
+        },
+        "deep": {
+          "conclusion": "持ち出しノートPCである。",
+          "mechanism": "組織の物理的な管理が及ばない場所にあり、紛失・盗難の対象になる。",
+          "caution": "端末内のデータと、社内への接続手段の両方が攻撃者の手に渡りうる。"
+        }
+      }
+    },
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 2,
+      "question": "電車にノートPCを置き忘れたと気づきました。最初にすることとして最も適切なものはどれですか。",
+      "choices": [
+        { "id": "c-search", "text": "見つかるかもしれないので、まず自分で駅に問い合わせて探す" },
+        { "id": "c-report", "text": "すぐに決められた窓口へ報告し、ロックや接続停止を頼む" },
+        { "id": "c-password", "text": "自宅のPCから、使っていたWebサービスのパスワードを変えておく" },
+        { "id": "c-wait", "text": "暗号化されているはずなので、翌日まで様子を見る" }
+      ],
+      "answerId": "c-report",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「すぐに決められた窓口へ報告する」です。",
+          "mechanism": "報告が早いほど、PCのロックや社内への接続の停止が間に合います。",
+          "caution": "駅への問い合わせは、報告と並行して行います。後回しにするのは報告ではありません。"
+        },
+        "deep": {
+          "conclusion": "正解は、定められた窓口への即時報告である。",
+          "mechanism": "遠隔ロック、資格情報の無効化、VPN接続の停止は、組織が報告を受けて初めて実行できる。",
+          "caution": "利用者が独自に対処すると、組織による措置が遅れる。報告をためらわせない規程と雰囲気づくりも重要である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "ディスク暗号化・VPNの多要素認証・端末管理をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-unlocked", "text": "画面ロックをかけずに席を離れ、ログインしたままのPCを持ち去られる" },
+        { "id": "r-disk", "text": "電源の切れたPCのディスクを取り出して、中身を読まれる" },
+        { "id": "r-both", "text": "PCと認証用のスマホを一緒になくす" },
+        { "id": "r-saved", "text": "PCに保存されたパスワードだけで、VPNに接続される" }
+      ],
+      "answerIds": ["r-unlocked", "r-both"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ログインしたままのPC」と「PCとスマホを一緒になくす」です。",
+          "mechanism": "どちらも、守りの仕組みが開いた状態のまま、他人の手に渡る場合です。",
+          "caution": "電源の切れたPCのディスクと、保存したパスワードは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、認証済み状態での入手と、複数の認証要素の同時紛失である。",
+          "mechanism": "暗号化はログオン中に解除されており、多要素認証は要素が同時に失われると効果が下がる。",
+          "caution": "自動画面ロック、認証用端末の分離保管、即時報告の徹底で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "ノートPCをなくすと、中の資料と、社内に入るための合鍵の両方を失う。",
+    "ディスクを暗号化し、VPNは多要素認証にして、PCを持っているだけでは読めない・入れないようにする。",
+    "なくしたらすぐ報告。遠隔ロックや接続の停止は、報告がなければ始められない。"
+  ]
+}

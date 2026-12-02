@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 1,
+  "id": "D-03",
+  "theme": "D",
+  "title": "取引先を名乗るメールで振込先を変えられる",
+  "summary": "取引先によく似たアドレスから「振込先口座が変わりました」というメールが届き、経理担当が攻撃者の口座に支払ってしまう（ビジネスメール詐欺）。技術の対策と、業務手順の対策の両方が必要なことを学ぶ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 190, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN（経理部）", "kind": "lan", "x": 510, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-cloud", "label": "金融機関", "kind": "cloud", "x": 760, "y": 20, "width": 180, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "なりすました攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "取引先の名前と、よく似たメールアドレスを使って、請求のメールを送ってくる攻撃者です。",
+          "deep": "取引先の社名・担当者名を詐称し、1文字違いの類似ドメインから送信する攻撃者。過去のやりとりの文面をまねることもある。"
+        }
+      },
+      {
+        "id": "n-partner",
+        "label": "本物の取引先",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "毎月、請求書をメールで送ってくる本物の取引先です。",
+          "deep": "継続的な取引のある正規の取引先。請求書はメールで送付し、振込先は契約時に書面で登録済み。"
+        }
+      },
+      {
+        "id": "n-mail",
+        "label": "メールサーバー",
+        "kind": "mail",
+        "zoneId": "z-dmz",
+        "x": 385,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外からのメールを受け取り、社員に届ける郵便局です。",
+          "deep": "外部からのメールを受信するMTA。送信元ドメイン認証は行っているが、類似ドメインは別の正当なドメインとして認証に成功する。"
+        }
+      },
+      {
+        "id": "n-accounting",
+        "label": "経理担当",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 620,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "取引先への支払いを担当する社員です。1人で振込先の変更と振り込みができます。",
+          "deep": "支払業務の担当者。振込先の変更と振込の実行を1人で完結できる業務手順になっている。"
+        },
+        "weaknesses": ["振込先の変更を、メールの連絡だけで受け付けている", "1人で変更と振り込みができる"]
+      },
+      {
+        "id": "n-bank",
+        "label": "会社の口座",
+        "kind": "other",
+        "zoneId": "z-cloud",
+        "x": 850,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社のお金が入っている銀行口座です。ネットバンキングで振り込みます。",
+          "deep": "法人向けインターネットバンキング。振込は担当者の操作で実行され、承認者の設定はない。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-partner-mail",
+        "from": "n-partner",
+        "to": "n-mail",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "description": {
+          "beginner": "本物の取引先からメールが届く通り道です。",
+          "deep": "正規の取引先ドメインからのメール配送。"
+        }
+      },
+      {
+        "id": "e-attacker-mail",
+        "from": "n-attacker",
+        "to": "n-mail",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "label": "似たアドレス 25/TCP",
+        "description": {
+          "beginner": "攻撃者が、取引先によく似たアドレスからメールを送る通り道です。",
+          "deep": "類似ドメインからのメール配送。攻撃者自身のドメインとしてSPF/DKIMは正しく設定されているため、送信元ドメイン認証には成功する。"
+        }
+      },
+      {
+        "id": "e-mail-acc",
+        "from": "n-mail",
+        "to": "n-accounting",
+        "protocol": "メール受信",
+        "description": {
+          "beginner": "経理担当がメールを受け取る通り道です。",
+          "deep": "受信箱への配送。表示名が取引先担当者の名前のため、アドレスの違いに気づきにくい。"
+        }
+      },
+      {
+        "id": "e-acc-bank",
+        "from": "n-accounting",
+        "to": "n-bank",
+        "protocol": "HTTPS（振込操作）",
+        "port": "443/TCP",
+        "label": "振込 443/TCP",
+        "description": {
+          "beginner": "経理担当が、ネットバンキングで振り込みをする通り道です。",
+          "deep": "インターネットバンキングでの振込操作。振込先の登録・変更と実行を同じ担当者が行える。"
+        }
+      },
+      {
+        "id": "e-acc-partner",
+        "from": "n-accounting",
+        "to": "n-partner",
+        "protocol": "電話（登録済みの番号）",
+        "label": "電話で確認",
+        "description": {
+          "beginner": "経理担当が、前から知っている取引先の電話番号にかけて確かめる道です。メールとは別の道です。",
+          "deep": "契約時に登録した連絡先による確認経路。攻撃者が制御するメールとは独立した経路である点が重要。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-normal",
+      "kind": "explain",
+      "level": 1,
+      "title": "請求から支払いまで",
+      "highlight": { "nodeIds": ["n-partner", "n-mail", "n-accounting", "n-bank"], "edgeIds": ["e-partner-mail", "e-mail-acc", "e-acc-bank"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "取引先の請求書はメールで届き、経理担当がネットバンキングで振り込みます。",
+          "mechanism": "取引先 → メールサーバー → 経理担当 → 会社の口座の順に、仕事が流れます。",
+          "caution": "振込先の変更も、メール1通で受け付けています。"
+        },
+        "deep": {
+          "conclusion": "請求の受付から振込まで、メールとインターネットバンキングで完結する業務フローである。",
+          "mechanism": "取引先 → MTA → 経理担当 → 金融機関。振込先の変更依頼もメールで受け付けている。",
+          "caution": "金銭の移動を伴う指示が、なりすましの容易なメールだけで成立している。"
+        }
+      }
+    },
+    {
+      "id": "s-asset",
+      "kind": "explain",
+      "level": 1,
+      "title": "狙われるのは、お金そのもの",
+      "highlight": { "nodeIds": ["n-bank", "n-accounting"], "edgeIds": [] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "この攻撃で狙われるのは、データではなく会社のお金です。",
+          "mechanism": "攻撃者は、経理担当に自分の口座へ振り込ませようとします。",
+          "caution": "ウイルスもシステムの弱点も使わず、人の思い込みだけを利用します。"
+        },
+        "deep": {
+          "conclusion": "ビジネスメール詐欺の目的は、正規の業務手順を通じた送金の詐取である。",
+          "mechanism": "マルウェアや脆弱性を使わず、業務上の信頼関係と手順の隙を突く。",
+          "caution": "技術的な対策だけでは防ぎきれず、業務手順の見直しが中心になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：守るべきものはどれ？",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "この攻撃で攻撃者が最終的に狙っているものを1つ選んでください。",
+          "mechanism": "攻撃が成功したとき、会社から何が失われるかを考えます。",
+          "caution": "だまされる人と、失われるものを区別しましょう。"
+        },
+        "deep": {
+          "conclusion": "本シナリオの資産を選ぶ。",
+          "mechanism": "攻撃の最終目的と、それが保管されている場所を構成図で確認する。",
+          "caution": "経理担当は攻撃の対象（だまされる人）であり、資産そのものではない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mail",
+      "kind": "attack",
+      "level": 2,
+      "title": "「振込先が変わりました」というメールが届く",
+      "highlight": { "nodeIds": ["n-attacker", "n-mail", "n-accounting"], "edgeIds": ["e-attacker-mail", "e-mail-acc"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "取引先の担当者の名前で、「口座が変わったので、今月からこちらへ」というメールが届きます。",
+          "mechanism": "攻撃者 → メールサーバー → 経理担当。アドレスは本物と1文字だけ違います。",
+          "caution": "「急ぎで」「内密に」など、確かめる時間を与えない言葉が使われます。"
+        },
+        "deep": {
+          "conclusion": "取引先を詐称した振込先変更の依頼が、類似ドメインから届く。",
+          "mechanism": "攻撃者 → MTA → 経理担当。類似ドメインは攻撃者の正規ドメインであり、送信元ドメイン認証を通過する。",
+          "caution": "D-01のDMARCは自社ドメインの詐称を防ぐもので、類似ドメインには作用しない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-transfer",
+      "kind": "attack",
+      "level": 2,
+      "title": "攻撃者の口座に振り込んでしまう",
+      "highlight": { "nodeIds": ["n-accounting", "n-bank"], "edgeIds": ["e-acc-bank"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "経理担当は、メールのとおりに振込先を変えて、攻撃者の口座に振り込んでしまいます。",
+          "mechanism": "経理担当 → 会社の口座。1人で変更と振り込みができるので、ほかの人の目が入りません。",
+          "caution": "振り込んだお金は、ほとんどの場合取り戻せません。"
+        },
+        "deep": {
+          "conclusion": "振込先の変更と送金が1人の担当者で完結し、攻撃者の口座へ送金される。",
+          "mechanism": "経理担当 → インターネットバンキング。職務の分離がなく、変更の妥当性を別の人が確認する機会がない。",
+          "caution": "送金後の回収は困難である。被害の多くは、本物の取引先からの督促で初めて発覚する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：だまされるまでの流れ",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "メールが届いてから、被害に気づくまでを思い出します。",
+          "caution": "気づくのは、本物の取引先から連絡が来たときです。"
+        },
+        "deep": {
+          "conclusion": "依頼の受信から被害の発覚までを順に並べる。",
+          "mechanism": "どの段階に、確認や承認を入れられたかを考える。",
+          "caution": "発覚の遅さが、BEC被害の特徴である。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "怪しさに気づく仕組みと、だまされても止まる手順",
+      "highlight": { "nodeIds": ["n-mail", "n-accounting"], "edgeIds": ["e-acc-partner"] },
+      "countermeasureIds": ["cm-lookalike", "cm-callback", "cm-dual"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "似たアドレスに気づく仕組みと、振込先の変更は電話で確かめる手順、2人で確かめる手順を組み合わせます。",
+          "mechanism": "メールの仕組みで見抜けなくても、仕事の手順で止められるようにします。",
+          "caution": "確かめる電話番号は、メールに書かれた番号ではなく、前から知っている番号を使います。"
+        },
+        "deep": {
+          "conclusion": "類似ドメインの検知と、業務手順（別経路での確認、職務の分離）を組み合わせる。",
+          "mechanism": "技術的対策は気づきの機会を増やし、業務手順は技術的対策をすり抜けた場合の最後の防壁になる。",
+          "caution": "確認は攻撃者が制御できない経路（登録済みの連絡先）で行う。メール内の連絡先は攻撃者が用意したものである。"
+        }
+      },
+      "presenterNote": "類似ドメインの検知だけを選び「取引先のメールアカウントそのものが乗っ取られていたら？」と問いかけ、手順の対策の大切さにつなげてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：どの番号に電話する？",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "振込先の変更を電話で確かめるとき、正しいかけ方を選んでください。",
+          "mechanism": "その電話番号を、だれが用意したかを考えます。",
+          "caution": "メールに書かれたものは、すべて攻撃者が書けるものです。"
+        },
+        "deep": {
+          "conclusion": "別経路確認の正しい方法を選ぶ。",
+          "mechanism": "確認経路が攻撃者の制御下にないことが、確認の有効性の条件である。",
+          "caution": "午後問題では、確認手段の独立性を理由として説明させる設問がある。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "本物のアドレスから届く場合や、確かめる人自身がだまされる場合を考えます。",
+          "caution": "手順は、守られてはじめて効果があります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "正規アカウントの乗っ取りと、手順の形骸化・例外運用を考える。",
+          "caution": "手順の遵守状況の点検と、「急ぎ」「内密」を理由とした例外を認めない文化づくりで受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-lookalike",
+      "name": "類似ドメインの検知と外部メールの注意表示",
+      "summary": {
+        "beginner": "取引先によく似たアドレスからのメールに警告を出し、社外からのメールには「外部」と表示します。",
+        "deep": "受信時に登録済み取引先ドメインとの類似度を判定して警告し、件名や本文に外部メールである旨を表示する。"
+      },
+      "targetNodeIds": ["n-mail"],
+      "blocksEdgeIds": ["e-attacker-mail"],
+      "mitigatesStepIds": ["s-attack-mail"],
+      "businessImpact": {
+        "beginner": "本物のメールに警告が出ることもあり、慣れると見過ごしやすくなります。",
+        "deep": "誤検知による警告が続くと利用者が警告を無視するようになる。取引先ドメインの登録の保守も必要。"
+      },
+      "residualRisk": {
+        "beginner": "取引先のメールアカウントが本当に乗っ取られていると、本物のアドレスから届くので見抜けません。",
+        "deep": "取引先の正規アカウントが侵害された場合は、ドメインが一致するため検知できない。"
+      }
+    },
+    {
+      "id": "cm-callback",
+      "name": "振込先変更時の別経路での確認",
+      "summary": {
+        "beginner": "振込先の変更依頼が来たら、前から登録している取引先の電話番号にかけて確かめます。",
+        "deep": "振込先の変更は、契約時に登録した連絡先への電話等、メールとは独立した経路で本人確認してから受け付ける。"
+      },
+      "targetNodeIds": ["n-accounting", "n-partner"],
+      "blocksEdgeIds": ["e-acc-bank"],
+      "mitigatesStepIds": ["s-attack-transfer"],
+      "businessImpact": {
+        "beginner": "変更のたびに電話をかける手間がかかり、支払いが少し遅れることがあります。",
+        "deep": "変更処理のリードタイムが延びる。登録連絡先の最新化と、確認記録の保管が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "忙しいときに手順を飛ばしたり、メールに書かれた番号にかけてしまったりすると効きません。",
+        "deep": "手順の省略や、メール記載の連絡先への確認では効果がない。運用の遵守状況に依存する。"
+      }
+    },
+    {
+      "id": "cm-dual",
+      "name": "振込の二者承認",
+      "summary": {
+        "beginner": "振込先の変更と振り込みは、担当者のほかに上司が確かめて承認してから実行します。",
+        "deep": "インターネットバンキングで振込先の登録・変更と振込実行に承認者を設定し、職務を分離する。"
+      },
+      "targetNodeIds": ["n-bank"],
+      "blocksEdgeIds": ["e-acc-bank"],
+      "mitigatesStepIds": ["s-attack-transfer"],
+      "businessImpact": {
+        "beginner": "承認する人の手間が増え、承認者が不在だと支払いが止まります。",
+        "deep": "承認者の作業負荷と、不在時の代行承認のルールが必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "承認する人も同じメールを見てだまされると、止まりません。",
+        "deep": "承認者が同じ情報に基づいて判断すると、確認として機能しない。承認時に別経路の確認記録を求める。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 1,
+      "question": "この攻撃で、攻撃者が最終的に狙っているものはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-bank"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは会社の口座（会社のお金）です。",
+          "mechanism": "攻撃者は、経理担当をだまして、自分の口座にお金を振り込ませようとしています。",
+          "caution": "経理担当はだまされる人で、守るべきものはお金です。"
+        },
+        "deep": {
+          "conclusion": "資産は会社の口座の資金である。",
+          "mechanism": "攻撃は経理担当を介して、正規の手順で資金を移動させることを目的とする。",
+          "caution": "人を経由する攻撃では、資産と攻撃対象（人）が異なる点を区別する。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-transfer", "text": "新しい口座に振り込む" },
+        { "id": "o-notice", "text": "本物の取引先から「入金がない」と連絡が来る" },
+        { "id": "o-mail", "text": "取引先を名乗る「振込先変更」のメールが届く" },
+        { "id": "o-change", "text": "経理担当が振込先を変更する" }
+      ],
+      "answerOrder": ["o-mail", "o-change", "o-transfer", "o-notice"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールが届く → 振込先を変える → 振り込む → 本物から連絡が来る、の順です。",
+          "mechanism": "被害に気づくのは、本物の取引先から催促が来たときです。",
+          "caution": "2つ目の「振込先を変える」ところで確かめれば、被害は出ませんでした。"
+        },
+        "deep": {
+          "conclusion": "依頼の受信 → 振込先の変更 → 送金 → 発覚、の順である。",
+          "mechanism": "振込先の変更が、別経路確認と承認を挟むべき最重要の段階である。",
+          "caution": "発覚までの期間が長いほど、複数回の送金で被害が拡大する。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "振込先の変更を電話で確かめるとき、最も適切な方法はどれですか。",
+      "choices": [
+        { "id": "c-mail-number", "text": "メールの署名に書かれた電話番号にかける" },
+        { "id": "c-registered", "text": "契約時に登録してある、取引先の代表電話にかける" },
+        { "id": "c-reply", "text": "メールに返信して「本当ですか」と確かめる" },
+        { "id": "c-skip", "text": "いつもの担当者の名前なので、確かめなくてよい" }
+      ],
+      "answerId": "c-registered",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「契約時に登録してある番号にかける」です。",
+          "mechanism": "メールに書かれた番号や返信先は、攻撃者が用意したものかもしれません。",
+          "caution": "メールの中の情報を使った確認は、攻撃者に確認しているのと同じです。"
+        },
+        "deep": {
+          "conclusion": "正解は、事前に登録された連絡先による確認である。",
+          "mechanism": "確認経路が攻撃者の制御下にない場合にのみ、確認は本人確認として機能する。",
+          "caution": "署名の電話番号やメールへの返信は、攻撃者が制御する経路であり確認にならない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-hijack", "text": "取引先のメールアカウントが乗っ取られ、本物のアドレスから依頼が届く" },
+        { "id": "r-skip", "text": "「至急」と言われて、担当者と承認者が電話での確認を省略する" },
+        { "id": "r-lookalike", "text": "1文字違いのアドレスからのメールに、警告が表示されない" },
+        { "id": "r-alone", "text": "経理担当が1人で振込先を変えて、振り込む" }
+      ],
+      "answerIds": ["r-hijack", "r-skip"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「取引先のアカウントの乗っ取り」と「確認の省略」です。",
+          "mechanism": "本物のアドレスからでは警告が出ず、手順は守られなければ効きません。",
+          "caution": "似たアドレスへの警告と、1人での振り込みは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規アカウントの侵害と、業務手順の形骸化である。",
+          "mechanism": "類似ドメイン検知はドメインの差異に、業務手順は遵守に依存する。",
+          "caution": "手順の遵守状況の定期点検と、例外を認めない明確なルールで受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "ビジネスメール詐欺は、ウイルスも弱点も使わず、人と業務の手順を突いてお金を狙う。",
+    "振込先の変更は、メールに書かれていない、前から知っている連絡先で必ず確かめる。",
+    "変更と振り込みは2人で確かめる。「至急」「内密に」は確認を省く理由にしない。"
+  ]
+}

@@ -1,0 +1,464 @@
+{
+  "schemaVersion": 1,
+  "id": "B-03",
+  "theme": "B",
+  "title": "Webサイトの管理画面がだれでも開ける",
+  "summary": "会員サイトの管理画面がインターネットにそのまま公開され、パスワードを当てられて乗っ取られる。ページの改ざんと会員情報の持ち出しを、アクセス元の制限、多要素認証、権限の分割、改ざん検知で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 540, "y": 20, "width": 400, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネット上で、だれでも開ける管理画面を探して回る攻撃者です。",
+          "deep": "公開された管理画面を探索し、よく使われるパスワードや流出した認証情報でのログインを機械的に試みる攻撃者。"
+        }
+      },
+      {
+        "id": "n-staff",
+        "label": "Web担当者",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "お知らせの更新などで管理画面を使う社員です。外出先から作業することもあります。",
+          "deep": "管理画面でコンテンツを更新する担当者。利便性のため、どこからでも管理画面にログインできる運用になっている。"
+        },
+        "weaknesses": ["推測されやすいパスワードを使っている"]
+      },
+      {
+        "id": "n-admin",
+        "label": "管理画面",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 400,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "Webサイトのページを書き換えたり、会員情報を見たりするための画面です。",
+          "deep": "CMSの管理機能。公開Webサーバーと同じ場所に置かれ、インターネットのどこからでも到達でき、ID/パスワードのみで認証する。"
+        },
+        "weaknesses": ["インターネットのどこからでも開ける", "パスワードだけでログインできる", "1つのアカウントでページ更新も会員情報の出力もできる"]
+      },
+      {
+        "id": "n-web",
+        "label": "会員サイト",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 400,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "お客さまが見る会員向けのWebサイトです。",
+          "deep": "公開Webサイト本体。管理画面からページの内容を変更できる。"
+        }
+      },
+      {
+        "id": "n-db",
+        "label": "会員情報DB",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 760,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "会員の名前、メールアドレス、住所が入っている大切なデータの保管庫です。",
+          "deep": "会員の個人情報を保持するDB。管理画面から一覧の閲覧とCSV出力ができる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-admin",
+        "from": "n-staff",
+        "to": "n-admin",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "description": {
+          "beginner": "Web担当者が管理画面にログインする通り道です。",
+          "deep": "担当者による管理画面へのアクセス。接続元の制限はない。"
+        }
+      },
+      {
+        "id": "e-attacker-admin",
+        "from": "n-attacker",
+        "to": "n-admin",
+        "protocol": "HTTPS（ログイン試行）",
+        "port": "443/TCP",
+        "label": "ログインを試す 443",
+        "description": {
+          "beginner": "攻撃者が、管理画面のパスワードを次々に試す通り道です。",
+          "deep": "よく使われるパスワードや流出した認証情報によるログイン試行。担当者と同じ経路であり、接続元では区別されない。"
+        }
+      },
+      {
+        "id": "e-admin-web",
+        "from": "n-admin",
+        "to": "n-web",
+        "protocol": "ページ更新",
+        "description": {
+          "beginner": "管理画面から、会員サイトのページを書き換える道です。",
+          "deep": "管理画面からのコンテンツ更新。承認の手順がなく、ログインした者が即時に公開できる。"
+        }
+      },
+      {
+        "id": "e-admin-db",
+        "from": "n-admin",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "5432/TCP",
+        "label": "会員情報の出力",
+        "description": {
+          "beginner": "管理画面から、会員情報を見たり、まとめて取り出したりする道です。",
+          "deep": "管理画面の会員一覧・CSV出力機能。ページ更新の担当者にも同じ権限が付いている。"
+        }
+      },
+      {
+        "id": "e-web-db",
+        "from": "n-web",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "5432/TCP",
+        "description": {
+          "beginner": "会員サイトが、ログインした会員の情報を読み出す道です。",
+          "deep": "会員サイトから会員情報DBへの接続。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "管理画面は「裏口」",
+      "highlight": { "nodeIds": ["n-staff", "n-admin", "n-web", "n-db"], "edgeIds": ["e-staff-admin", "e-admin-web", "e-admin-db"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理画面からは、サイトの書き換えも会員情報の取り出しもできます。",
+          "mechanism": "Web担当者 → 管理画面 → 会員サイトと会員情報DB。どこからでもログインできます。",
+          "caution": "お客さま用の入口と違い、管理画面は「何でもできる裏口」です。"
+        },
+        "deep": {
+          "conclusion": "管理画面は、コンテンツ改変と個人情報の一括取得の両方の権限を持つ高権限の入口である。",
+          "mechanism": "Web担当者 → 管理画面（443/TCP）→ 会員サイト・会員情報DB。接続元の制限も多要素認証もない。",
+          "caution": "利用者向けの機能と同じ公開範囲に管理機能を置くと、攻撃対象の価値が一気に上がる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "パスワードを当てられて、管理画面に入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-admin"], "edgeIds": ["e-attacker-admin"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、よくあるパスワードを次々に試して、管理画面にログインします。",
+          "mechanism": "攻撃者 → 管理画面。担当者と同じ入口なので、だれが入ってきたかは区別できません。",
+          "caution": "管理画面のアドレスを分かりにくくしても、探されれば見つかります。"
+        },
+        "deep": {
+          "conclusion": "推測されやすいパスワードや流出した認証情報で、管理画面への認証に成功される。",
+          "mechanism": "攻撃者 → 管理画面（443/TCP）。接続元の制限がないため、試行は世界中から行える。",
+          "caution": "URLの秘匿は対策にならない。公開された管理機能は機械的な探索で見つかる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-deface",
+      "kind": "attack",
+      "level": 2,
+      "title": "サイトを書き換えられる",
+      "highlight": { "nodeIds": ["n-attacker", "n-admin", "n-web"], "edgeIds": ["e-attacker-admin", "e-admin-web"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "会員サイトのページを書き換えられ、偽のお知らせや悪いサイトへの誘導を載せられます。",
+          "mechanism": "攻撃者 → 管理画面 → 会員サイト。書き換えはすぐに公開されます。",
+          "caution": "お客さまが被害にあい、会社の信用を大きく失います。"
+        },
+        "deep": {
+          "conclusion": "コンテンツを改ざんされ、利用者を不正なサイトへ誘導する記述や不正なスクリプトを埋め込まれる。",
+          "mechanism": "攻撃者 → 管理画面 → 会員サイト。承認手順がないため、改ざんは即時に公開される。",
+          "caution": "改ざんされたサイトは、自社が加害者となって利用者に被害を広げる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-export",
+      "kind": "attack",
+      "level": 2,
+      "title": "会員情報をまとめて取り出される",
+      "highlight": { "nodeIds": ["n-attacker", "n-admin", "n-db"], "edgeIds": ["e-attacker-admin", "e-admin-db"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理画面の「会員一覧の出力」機能で、全会員の情報を一度に取り出されます。",
+          "mechanism": "攻撃者 → 管理画面 → 会員情報DB。ページ更新の担当者のIDでも、出力ができてしまいます。",
+          "caution": "ページ更新の仕事に、会員情報を出す権限は必要ありませんでした。"
+        },
+        "deep": {
+          "conclusion": "管理画面の一括出力機能で、会員の個人情報を取得される。",
+          "mechanism": "攻撃者 → 管理画面 → 会員情報DB。コンテンツ担当者のアカウントに個人情報の出力権限が付与されていた。",
+          "caution": "職務に不要な権限が、乗っ取られたアカウント1つでの被害を最大化した。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "管理画面を見つけてから、会員情報を取り出すまでを思い出します。",
+          "caution": "どこで止めれば被害が出ないかも考えてみましょう。"
+        },
+        "deep": {
+          "conclusion": "探索から資産への到達までを順に並べる。",
+          "mechanism": "公開範囲、認証の強度、権限の範囲という3つの段階に対応づける。",
+          "caution": "各段階が次の対策選択の論点になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "裏口を隠す・固める・小さくする・見張る",
+      "highlight": { "nodeIds": ["n-admin"], "edgeIds": [] },
+      "countermeasureIds": ["cm-source", "cm-mfa", "cm-role", "cm-tamper"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理画面を外から見えなくし、入るときの確認を強め、できることを分け、書き換えを見張ります。",
+          "mechanism": "4つの対策は、それぞれ別の段階で攻撃を止めます。",
+          "caution": "1つずつ選んで、どの道が閉じるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "公開範囲の制限、認証の強化、権限の分割、改ざん検知を組み合わせる。",
+          "mechanism": "前2つは不正ログインを、権限の分割は情報の一括取得を、改ざん検知は改ざんの影響の継続を断つ。",
+          "caution": "アクセス元の制限が最も効果が大きいが、許可した場所の端末が侵害された場合に備えて他の対策も重ねる。"
+        }
+      },
+      "presenterNote": "アクセス元の制限だけを選び「社内のPCが乗っ取られたら？」と問いかけ、権限の分割と改ざん検知の役割につなげてください。"
+    },
+    {
+      "id": "s-quiz-reason",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：権限を分ける理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-reason",
+      "explanation": {
+        "beginner": {
+          "conclusion": "ページ更新と会員情報の出力を別のIDに分ける理由を選んでください。",
+          "mechanism": "1つのIDが乗っ取られたときに、何ができてしまうかを考えます。",
+          "caution": "便利さと、乗っ取られたときの被害の大きさは、裏表の関係です。"
+        },
+        "deep": {
+          "conclusion": "権限の分割の主たる効果を選ぶ。",
+          "mechanism": "アカウント侵害時の影響範囲が、そのアカウントの権限で決まる点に注目する。",
+          "caution": "最小権限の原則は、侵入を防ぐ対策ではなく、侵入後の被害を限定する対策である。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "4つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "許可された場所や、許可された人が狙われる場合を考えます。",
+          "caution": "対策を入れても、危険がゼロになるわけではありません。"
+        },
+        "deep": {
+          "conclusion": "4つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "許可された接続元の侵害と、Webアプリ自体の脆弱性を考える。",
+          "caution": "残存リスクは、管理用端末の保護、Webアプリの脆弱性診断、操作ログの監視で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-source",
+      "name": "管理画面へのアクセス元の制限",
+      "summary": {
+        "beginner": "管理画面は、社内またはVPNからしか開けないようにします。",
+        "deep": "管理画面への接続を社内ネットワークとVPNの接続元に限定し、インターネットからは到達できないようにする。"
+      },
+      "targetNodeIds": ["n-admin"],
+      "blocksEdgeIds": ["e-attacker-admin"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "外出先から更新するときは、先にVPNにつなぐ手間が増えます。",
+        "deep": "外部からの作業にVPN接続が必要になる。外部の制作会社に作業を委託する場合は接続方法の取り決めが必要。"
+      },
+      "residualRisk": {
+        "beginner": "社内のPCやVPNが乗っ取られた場合は、そこから管理画面に入られます。",
+        "deep": "許可した接続元（社内端末、VPN利用者）が侵害された場合は防げない。"
+      }
+    },
+    {
+      "id": "cm-mfa",
+      "name": "管理画面の多要素認証",
+      "summary": {
+        "beginner": "管理画面に入るときは、パスワードに加えてスマホなどでも本人確認をします。",
+        "deep": "管理画面のログインに多要素認証を必須とし、ログイン試行の回数制限も設ける。"
+      },
+      "targetNodeIds": ["n-admin"],
+      "blocksEdgeIds": ["e-attacker-admin"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "ログインのたびに、スマホでの操作が1回増えます。",
+        "deep": "ログイン操作が増える。複数人で共有しているアカウントは個人別に分ける必要がある。"
+      },
+      "residualRisk": {
+        "beginner": "ニセのログイン画面で、確認コードまでだまし取られる危険は残ります。",
+        "deep": "確認コードを中継するフィッシングや、ログイン後のセッションの窃取は防げない。"
+      }
+    },
+    {
+      "id": "cm-role",
+      "name": "権限の分割（ページ更新と会員情報を分ける）",
+      "summary": {
+        "beginner": "ページを更新するIDでは、会員情報を見たり出したりできないようにします。",
+        "deep": "コンテンツ更新と個人情報の閲覧・出力の権限を別の役割に分け、出力は限られた担当者と件数に制限する。"
+      },
+      "targetNodeIds": ["n-db"],
+      "blocksEdgeIds": ["e-admin-db"],
+      "mitigatesStepIds": ["s-attack-export"],
+      "businessImpact": {
+        "beginner": "会員情報が必要な作業は、決まった担当者に頼む手順になります。",
+        "deep": "役割ごとのアカウント管理と、出力が必要な業務の申請手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "会員情報を扱う担当者のIDが乗っ取られた場合は、取り出されてしまいます。",
+        "deep": "出力権限を持つアカウントが侵害された場合は防げない。出力操作の記録と監視で補う。"
+      }
+    },
+    {
+      "id": "cm-tamper",
+      "name": "改ざん検知と公開前の承認",
+      "summary": {
+        "beginner": "ページの変更は別の人が確かめてから公開し、勝手な書き換えがあればすぐ気づくようにします。",
+        "deep": "コンテンツ変更に公開前の承認を設け、公開中のページの変更を監視して、承認のない変更を検知したら元に戻す。"
+      },
+      "targetNodeIds": ["n-web"],
+      "blocksEdgeIds": ["e-admin-web"],
+      "mitigatesStepIds": ["s-attack-deface"],
+      "businessImpact": {
+        "beginner": "お知らせの公開までに、確認の時間がかかるようになります。",
+        "deep": "公開までのリードタイムが延びる。緊急時の公開手順と、承認者の不在時の代行ルールが必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "承認する人のIDが乗っ取られると、書き換えを止められません。気づくまでの間に見た人もいます。",
+        "deep": "承認者アカウントの侵害や、検知から復旧までの間に閲覧した利用者への影響は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-export", "text": "会員一覧をまとめて出力する" },
+        { "id": "o-find", "text": "インターネットから開ける管理画面を見つける" },
+        { "id": "o-login", "text": "よくあるパスワードでログインに成功する" },
+        { "id": "o-try", "text": "パスワードを次々に試す" }
+      ],
+      "answerOrder": ["o-find", "o-try", "o-login", "o-export"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "見つける → 試す → ログイン成功 → 出力する、の順です。",
+          "mechanism": "管理画面が外から見えなければ、最初の段階で止まりました。",
+          "caution": "見えてしまっても、本人確認が強ければ3つ目で、権限が分かれていれば4つ目で止まります。"
+        },
+        "deep": {
+          "conclusion": "探索 → 認証試行 → 認証成功 → 資産の取得、の順である。",
+          "mechanism": "公開範囲、認証、権限の各段階が、それぞれ攻撃を止める機会になる。",
+          "caution": "多層防御は、1つの段階を突破されても次で止めるための設計である。"
+        }
+      }
+    },
+    {
+      "id": "q-reason",
+      "type": "single",
+      "level": 3,
+      "question": "ページ更新と会員情報の出力を、別のIDに分ける最も大きな理由はどれですか。",
+      "choices": [
+        { "id": "c-limit", "text": "ページ更新のIDが乗っ取られても、会員情報までは取られないようにするため" },
+        { "id": "c-login", "text": "管理画面へのログインを、攻撃者が試せないようにするため" },
+        { "id": "c-speed", "text": "管理画面の動きを速くするため" },
+        { "id": "c-deface", "text": "サイトの書き換えを、自動で元に戻すため" }
+      ],
+      "answerId": "c-limit",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「乗っ取られても、会員情報までは取られないようにするため」です。",
+          "mechanism": "1つのIDでできることを減らすと、乗っ取られたときの被害も小さくなります。",
+          "caution": "ログインを防ぐのは、アクセス元の制限や多要素認証の役割です。"
+        },
+        "deep": {
+          "conclusion": "正解は、アカウント侵害時の影響範囲の限定である。",
+          "mechanism": "最小権限により、侵害されたアカウントで到達できる資産を職務上必要な範囲に限る。",
+          "caution": "侵入の防止（公開範囲・認証）と、被害の限定（権限）は別の層の対策である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "4つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-internal", "text": "社内の担当者のPCが乗っ取られ、そこから管理画面に入られる" },
+        { "id": "r-guess", "text": "インターネットから管理画面にパスワードを試される" },
+        { "id": "r-vuln", "text": "会員サイト自体の弱点を突かれ、管理画面を通らずにデータを取られる" },
+        { "id": "r-export", "text": "ページ更新の担当者のIDで、会員一覧を出力される" }
+      ],
+      "answerIds": ["r-internal", "r-vuln"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「社内の担当者PCの乗っ取り」と「会員サイト自体の弱点」です。",
+          "mechanism": "どちらも、管理画面の守りとは別の場所から入られる場合です。",
+          "caution": "外からのパスワードの試行と、ページ担当者IDでの出力は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、許可された接続元の侵害と、公開アプリ自体の脆弱性である。",
+          "mechanism": "4つの対策は管理機能の保護に集中しており、許可された経路と利用者向け機能には作用しない。",
+          "caution": "管理用端末の保護、Webアプリの脆弱性診断（B-01参照）、操作ログの監視で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "管理画面は「何でもできる裏口」。インターネットからは見えないようにする。",
+    "管理画面には多要素認証を必須にし、1つのIDでできることを仕事に必要な範囲に絞る。",
+    "書き換えは承認してから公開し、勝手な変更にすぐ気づけるようにしておく。"
+  ]
+}
