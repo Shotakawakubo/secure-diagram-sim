@@ -1,0 +1,439 @@
+{
+  "schemaVersion": 1,
+  "id": "C-04",
+  "theme": "C",
+  "title": "初期パスワードのままの複合機から、社内の共有フォルダへ入られる",
+  "summary": "保守のためにインターネットから開けるようにしていた複合機の管理画面に、初期パスワードのまま入られる。複合機に保存された「スキャン保存用アカウント」を取り出され、その広すぎる権限で共有フォルダ全体を見られる流れを、公開の停止、初期パスワードの変更と台帳管理、保存用アカウントの最小権限で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 290, "y": 20, "width": 330, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 650, "y": 20, "width": 290, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネットから開ける機器の管理画面を探して回る攻撃者です。",
+          "deep": "インターネットに公開された機器の管理画面を探索し、製品ごとの初期パスワードでのログインを試みる攻撃者。"
+        }
+      },
+      {
+        "id": "n-vendor",
+        "label": "保守業者",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "複合機の調子を、外から確かめてくれる業者です。",
+          "deep": "複合機の遠隔保守を行う業者。管理画面にインターネット経由で接続している。"
+        }
+      },
+      {
+        "id": "n-mfp",
+        "label": "複合機",
+        "kind": "other",
+        "zoneId": "z-lan",
+        "x": 455,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "印刷やスキャンをする機械です。スキャンした紙を共有フォルダに保存する設定が入っています。",
+          "deep": "ネットワーク複合機。スキャンデータを共有フォルダへ保存するため、保存用アカウントのIDとパスワードを内部に保持している。"
+        },
+        "weaknesses": ["管理画面がインターネットから開ける", "管理者パスワードが出荷時のまま", "保存用アカウントの設定を管理画面から読み出せる"]
+      },
+      {
+        "id": "n-pc",
+        "label": "社員のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 455,
+        "y": 430,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が使うPCです。複合機で印刷します。",
+          "deep": "業務用PC。複合機へ印刷ジョブを送る。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 795,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "全部署の資料が入っている共有フォルダです。守りたい大切なデータです。",
+          "deep": "全社の共有フォルダ。スキャン保存用アカウントに、全フォルダへの読み書き権限が付与されている。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-vendor-mfp",
+        "from": "n-vendor",
+        "to": "n-mfp",
+        "protocol": "HTTPS（管理画面）",
+        "port": "443/TCP",
+        "label": "遠隔保守",
+        "description": {
+          "beginner": "保守業者が、外から複合機の管理画面を開く道です。",
+          "deep": "遠隔保守のための管理画面への接続。接続元の制限はない。"
+        }
+      },
+      {
+        "id": "e-attacker-mfp",
+        "from": "n-attacker",
+        "to": "n-mfp",
+        "protocol": "HTTPS（管理画面）",
+        "port": "443/TCP",
+        "label": "初期パスワードで入る",
+        "description": {
+          "beginner": "攻撃者が、外から複合機の管理画面を開き、初期パスワードで入る道です。",
+          "deep": "公開された管理画面への接続と、製品の初期パスワードによるログイン。保守業者と同じ経路。"
+        }
+      },
+      {
+        "id": "e-pc-mfp",
+        "from": "n-pc",
+        "to": "n-mfp",
+        "protocol": "印刷",
+        "label": "印刷",
+        "description": {
+          "beginner": "社員のPCから複合機に印刷を送る道です。",
+          "deep": "業務PCから複合機への印刷ジョブ。"
+        }
+      },
+      {
+        "id": "e-mfp-file",
+        "from": "n-mfp",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "スキャン保存 445",
+        "description": {
+          "beginner": "複合機が、スキャンした紙を共有フォルダに保存する道です。",
+          "deep": "保存用アカウントによる共有フォルダへのSMB接続。全フォルダに到達できる権限が付いている。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "複合機も「アカウントを持つコンピューター」",
+      "highlight": { "nodeIds": ["n-vendor", "n-mfp", "n-file"], "edgeIds": ["e-vendor-mfp", "e-mfp-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "複合機は、共有フォルダに入るためのIDとパスワードを中に持っています。",
+          "mechanism": "保守業者 → 複合機 → 共有フォルダ。管理画面は保守のため、外から開ける設定です。",
+          "caution": "印刷の機械も、パソコンと同じように狙われます。"
+        },
+        "deep": {
+          "conclusion": "複合機は、外部公開された管理画面と、共有フォルダへの認証情報を併せ持つ機器である。",
+          "mechanism": "保守業者 → 複合機（443/TCP）、複合機 → ファイルサーバー（445/TCP、保存用アカウント）。",
+          "caution": "IT資産の台帳から漏れやすい機器ほど、初期設定のまま放置されやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "初期パスワードで管理画面に入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-mfp"], "edgeIds": ["e-attacker-mfp"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、説明書に載っている初期パスワードで、複合機の管理画面に入ります。",
+          "mechanism": "攻撃者 → 複合機。保守業者と同じ入口なので、区別できません。",
+          "caution": "初期パスワードは、製品ごとに公開されていて、だれでも調べられます。"
+        },
+        "deep": {
+          "conclusion": "公開された管理画面に、出荷時の初期パスワードで認証される。",
+          "mechanism": "攻撃者 → 複合機（443/TCP）。接続元の制限がなく、初期パスワードが変更されていない。",
+          "caution": "製品の初期パスワードは公開情報であり、パスワードとしての秘密性を持たない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-cred",
+      "kind": "attack",
+      "level": 2,
+      "title": "保存用アカウントのIDとパスワードを取り出される",
+      "highlight": { "nodeIds": ["n-attacker", "n-mfp"], "edgeIds": ["e-attacker-mfp"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理画面から、共有フォルダに保存するためのIDとパスワードを取り出されます。",
+          "mechanism": "攻撃者 → 複合機。複合機の中に保存されていた設定を読み出します。",
+          "caution": "機械の中に置いたIDとパスワードも、盗まれる前提で考えます。"
+        },
+        "deep": {
+          "conclusion": "複合機に保持された保存用アカウントの認証情報を取得される。",
+          "mechanism": "攻撃者 → 複合機。管理権限で設定を読み出す、または保存先を攻撃者の用意した先に変えて認証情報を受け取る。",
+          "caution": "機器に保存した認証情報は、機器の管理権限を奪われると取得されうる。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "管理画面に入られると、保存されたIDとパスワードは取られます。入られない守りと、取られても困らない権限で受け止めます。",
+        "deep": "管理権限を奪われた機器からの認証情報の取得は防げない。侵入の防止と、保存用アカウントの最小権限で受け止める。"
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 2,
+      "title": "そのアカウントで、全部署の共有フォルダを見られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-mfp", "n-file"], "edgeIds": ["e-attacker-mfp", "e-mfp-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "取り出したIDで、全部署の共有フォルダを開き、資料を持ち出します。",
+          "mechanism": "攻撃者 → 複合機 → ファイルサーバー。保存用のIDに、全フォルダを開ける権限が付いていました。",
+          "caution": "スキャンを保存するだけなら、全部のフォルダを開ける必要はありませんでした。"
+        },
+        "deep": {
+          "conclusion": "保存用アカウントの過大な権限で、全社の共有フォルダを閲覧・取得される。",
+          "mechanism": "攻撃者 → 複合機（足がかり）→ ファイルサーバー（445/TCP）。保存用アカウントに全フォルダの読み書き権限があった。",
+          "caution": "サービス用アカウントは対話的に使われないため、権限の見直しから漏れやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べ替えてください。",
+          "mechanism": "複合機を見つけてから、共有フォルダの資料を取るまでを思い出します。",
+          "caution": "どこで止めれば被害が出ないかも考えてみましょう。"
+        },
+        "deep": {
+          "conclusion": "探索から資産への到達までを順に並べる。",
+          "mechanism": "公開範囲、認証、保存された認証情報、権限の範囲という段階に対応づける。",
+          "caution": "各段階が次の対策選択の論点になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "外から開けない、初期のまま使わない、権限を絞る",
+      "highlight": { "nodeIds": ["n-mfp", "n-file"], "edgeIds": [] },
+      "countermeasureIds": ["cm-close", "cm-password", "cm-least"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理画面を外から開けなくし、初期パスワードを変え、保存用のIDでできることを絞ります。",
+          "mechanism": "前の2つは入られないための対策、最後の1つは入られたときの被害を小さくする対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "管理画面の外部公開の停止、初期パスワードの変更と機器台帳、保存用アカウントの最小権限を組み合わせる。",
+          "mechanism": "前2つは機器への侵入を、最小権限は認証情報が取得された後の横展開を止める。",
+          "caution": "「取られない」と「取られても困らない」を両方用意するのが、認証情報を機器に置く場合の基本である。"
+        }
+      },
+      "presenterNote": "保存用アカウントの最小権限だけを選び「管理画面に入られたら、ほかに何をされる？（印刷データ、設定の改変）」と問いかけてください。"
+    },
+    {
+      "id": "s-quiz-least",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：保存用アカウントの正しい権限",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-least",
+      "explanation": {
+        "beginner": {
+          "conclusion": "スキャン保存用のIDに付ける権限として、最もよいものを選んでください。",
+          "mechanism": "複合機がする仕事は「スキャンした紙を置く」だけです。",
+          "caution": "仕事に必要な分だけ、が権限の基本です。"
+        },
+        "deep": {
+          "conclusion": "保存用アカウントの適切な権限設計を選ぶ。",
+          "mechanism": "機能に必要な操作（書き込み）と範囲（保存先フォルダ）を特定する。",
+          "caution": "サービス用アカウントは用途ごとに分け、対話的ログインも禁止する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "社内からの攻撃や、ほかの機器が狙われる場合を考えます。",
+          "caution": "複合機のほかにも、カメラやレコーダーなど、ネットにつながる機械があります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "社内からの到達と、台帳に載っていない機器を考える。",
+          "caution": "機器のセグメント分離、ファームウェア更新、ネットワーク上の機器の定期探索で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-close",
+      "name": "管理画面をインターネットに出さない",
+      "summary": {
+        "beginner": "複合機の管理画面は、外からは開けないようにします。保守は決められた方法でつなぎます。",
+        "deep": "管理画面の外部公開を停止し、遠隔保守はVPNや保守用の中継経路など、接続元を限定した方法に切り替える。"
+      },
+      "targetNodeIds": ["n-mfp"],
+      "blocksEdgeIds": ["e-attacker-mfp", "e-vendor-mfp"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "保守業者とつなぎ方を決め直す必要があり、すぐに見てもらえないことがあります。",
+        "deep": "保守契約の接続方法の見直しが必要になる。保守業者の接続用アカウントの管理も発生する。"
+      },
+      "residualRisk": {
+        "beginner": "社内のPCが乗っ取られた場合は、社内から管理画面に入られます。",
+        "deep": "社内から管理画面に到達できるため、内部の侵害端末を経由した攻撃は防げない。"
+      }
+    },
+    {
+      "id": "cm-password",
+      "name": "初期パスワードの変更と機器の台帳管理",
+      "summary": {
+        "beginner": "ネットにつながる機械は台帳に載せ、設置したらすぐに初期パスワードを変えます。",
+        "deep": "ネットワーク接続機器を資産台帳で管理し、導入時に初期パスワードの変更と不要な機能の停止を手順化する。"
+      },
+      "targetNodeIds": ["n-mfp"],
+      "blocksEdgeIds": ["e-attacker-mfp"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "機械を入れるたびに、設定と台帳への記入の手間がかかります。",
+        "deep": "導入時の設定手順と台帳の維持が必要になる。変更したパスワードを保守業者と安全に共有する方法も要る。"
+      },
+      "residualRisk": {
+        "beginner": "機械そのものの弱点を突かれると、パスワードを知らなくても入られることがあります。",
+        "deep": "機器のファームウェアの脆弱性による認証回避は防げない。更新の管理で補う。"
+      }
+    },
+    {
+      "id": "cm-least",
+      "name": "保存用アカウントの最小権限",
+      "summary": {
+        "beginner": "スキャン保存用のIDは、保存先のフォルダに「置く」ことだけができるようにします。",
+        "deep": "保存用アカウントを用途専用にし、保存先フォルダへの書き込みのみを許可して、他のフォルダの閲覧や対話的ログインを禁止する。"
+      },
+      "targetNodeIds": ["n-file"],
+      "blocksEdgeIds": [],
+      "mitigatesStepIds": ["s-attack-file"],
+      "businessImpact": {
+        "beginner": "部署ごとに保存先を分けたいときは、設定の手間が増えます。",
+        "deep": "保存先ごとのアカウントや権限設定の管理が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "保存先のフォルダに、ほかの人がスキャンした書類が残っていれば、見られることがあります。",
+        "deep": "保存先フォルダの読み取りを許していれば、そこに残るスキャンデータは取得されうる。定期削除と組み合わせる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-file", "text": "共有フォルダ全体から資料を持ち出す" },
+        { "id": "o-login", "text": "初期パスワードで管理画面に入る" },
+        { "id": "o-find", "text": "インターネットから開ける複合機の管理画面を見つける" },
+        { "id": "o-cred", "text": "保存用アカウントのIDとパスワードを取り出す" }
+      ],
+      "answerOrder": ["o-find", "o-login", "o-cred", "o-file"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "見つける → 入る → IDを取り出す → 資料を持ち出す、の順です。",
+          "mechanism": "管理画面が外から見えなければ、最初の段階で止まりました。",
+          "caution": "保存用のIDの権限が狭ければ、最後の段階で被害を小さくできます。"
+        },
+        "deep": {
+          "conclusion": "探索 → 認証突破 → 認証情報の取得 → 横展開と資産の取得、の順である。",
+          "mechanism": "機器を足がかりに、保存された認証情報で別のシステムへ移る典型的な横展開である。",
+          "caution": "認証情報の取得は止めにくいため、前後の段階で止める設計にする。"
+        }
+      }
+    },
+    {
+      "id": "q-least",
+      "type": "single",
+      "level": 3,
+      "question": "スキャン保存用のIDに付ける権限として、最もよいものはどれですか。",
+      "choices": [
+        { "id": "c-admin", "text": "ファイルサーバーの管理者権限（設定の手間がかからないため）" },
+        { "id": "c-all", "text": "全フォルダの読み書き（どの部署のフォルダにも保存できるため）" },
+        { "id": "c-write", "text": "保存先フォルダへの書き込みだけ" },
+        { "id": "c-shared", "text": "社員のIDを1つ借りて使う" }
+      ],
+      "answerId": "c-write",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「保存先フォルダへの書き込みだけ」です。",
+          "mechanism": "複合機の仕事は紙を置くことだけなので、ほかのフォルダを開ける必要はありません。",
+          "caution": "社員のIDを借りると、その社員が見られるものが全部見られてしまいます。"
+        },
+        "deep": {
+          "conclusion": "正解は、保存先フォルダへの書き込みに限定することである。",
+          "mechanism": "機能に必要な最小の操作と範囲に限ることで、認証情報が漏れても横展開の範囲を限定できる。",
+          "caution": "個人アカウントの流用は、権限の過大化と、退職・異動時の不具合の両方を招く。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-internal", "text": "社内の乗っ取られたPCから、複合機の管理画面を狙われる" },
+        { "id": "r-default", "text": "インターネットから初期パスワードで管理画面に入られる" },
+        { "id": "r-unknown", "text": "台帳に載っていないネットワークカメラが、初期パスワードのまま公開されている" },
+        { "id": "r-all", "text": "保存用のIDで、全部署の共有フォルダを開かれる" }
+      ],
+      "answerIds": ["r-internal", "r-unknown"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「社内の乗っ取られたPCからの攻撃」と「台帳にないカメラ」です。",
+          "mechanism": "どちらも、今回の対策の外側から狙われる場合です。",
+          "caution": "外からのログインと、保存用IDでの全フォルダの閲覧は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、内部からの到達と、管理対象外の機器である。",
+          "mechanism": "3つの対策は把握済みの複合機に作用し、社内経路と未把握の機器には作用しない。",
+          "caution": "機器用セグメントの分離と、ネットワーク上の機器の定期的な探索・棚卸しで受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "複合機やカメラも、IDとパスワードを持つコンピューター。初期パスワードのまま使わず、管理画面を外に出さない。",
+    "機械の中に保存したIDとパスワードは、盗まれる前提で考える。",
+    "機械に持たせるIDは、その仕事に必要な権限だけにする。"
+  ]
+}

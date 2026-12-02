@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 1,
+  "id": "A-04",
+  "theme": "A",
+  "title": "リモートデスクトップを直接公開して、社内PCを乗っ取られる",
+  "summary": "在宅勤務の近道として、社内PCのリモートデスクトップをインターネットに直接公開してしまう。パスワードを当てられて社内PCに入られ、共有フォルダの資料を取られる流れを、VPN経由への一本化、公開ポートの点検、共有フォルダの権限の絞り込みで防ぐ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 290, "y": 20, "width": 650, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネット上で、外から入れるPCを探して回る攻撃者です。",
+          "deep": "リモートデスクトップなどの遠隔操作の入口を機械的に探索し、よく使われるパスワードでのログインを試みる攻撃者。"
+        }
+      },
+      {
+        "id": "n-home",
+        "label": "在宅の社員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "自宅から、会社の自分のPCを遠隔で操作して仕事をする社員です。",
+          "deep": "自宅から社内の自席PCへリモートデスクトップで接続して業務を行う社員。"
+        }
+      },
+      {
+        "id": "n-router",
+        "label": "ルーター",
+        "kind": "router",
+        "zoneId": "z-lan",
+        "x": 400,
+        "y": 190,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネットと社内LANの境目にある機器です。外からの通信を社内に通すかを決めます。",
+          "deep": "インターネットとの境界ルーター。ポート転送の設定で、外部の3389/TCPを社内PCへ転送している。"
+        },
+        "weaknesses": ["外からのリモートデスクトップを社内PCへそのまま通している"]
+      },
+      {
+        "id": "n-vpn",
+        "label": "VPN装置",
+        "kind": "vpn",
+        "zoneId": "z-lan",
+        "x": 400,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から社内に入るための、会社が決めた正式な入口です。",
+          "deep": "会社が用意した正規のリモートアクセス経路。多要素認証を設定済み。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社内の自席PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 580,
+        "y": 290,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内にある社員のPCです。リモートデスクトップで外から操作できる設定になっています。",
+          "deep": "リモートデスクトップを有効にした社員の業務PC。ID/パスワードだけで遠隔ログインできる。"
+        },
+        "weaknesses": ["パスワードだけで遠隔ログインできる", "ログイン失敗が続いても止まらない"]
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-lan",
+        "x": 855,
+        "y": 290,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入っている共有フォルダです。守りたい大切なデータです。",
+          "deep": "部署の共有フォルダ。社員PCから広い範囲を読み書きできる。本シナリオの資産。"
+        },
+        "weaknesses": ["1人の社員が、ほかの部署のフォルダまで開ける"]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-home-vpn",
+        "from": "n-home",
+        "to": "n-vpn",
+        "protocol": "VPN",
+        "port": "443/TCP",
+        "label": "正式な入口",
+        "description": {
+          "beginner": "会社が決めた、社外から社内に入るための正式な通り道です。",
+          "deep": "正規のリモートアクセス経路。多要素認証を経て社内に接続する。"
+        }
+      },
+      {
+        "id": "e-vpn-pc",
+        "from": "n-vpn",
+        "to": "n-pc",
+        "protocol": "リモートデスクトップ",
+        "port": "3389/TCP",
+        "description": {
+          "beginner": "VPNで社内に入ってから、自分のPCを操作する道です。",
+          "deep": "VPN接続後の社内からのリモートデスクトップ接続。"
+        }
+      },
+      {
+        "id": "e-home-router",
+        "from": "n-home",
+        "to": "n-router",
+        "protocol": "リモートデスクトップ",
+        "port": "3389/TCP",
+        "label": "近道",
+        "description": {
+          "beginner": "VPNを通さずに、外から直接自分のPCを操作する近道です。",
+          "deep": "VPNを経由しない直接接続。ルーターのポート転送で社内PCに届く。"
+        }
+      },
+      {
+        "id": "e-attacker-router",
+        "from": "n-attacker",
+        "to": "n-router",
+        "protocol": "リモートデスクトップ（ログイン試行）",
+        "port": "3389/TCP",
+        "label": "ログインを試す 3389",
+        "description": {
+          "beginner": "攻撃者が、外から入れるPCを見つけてパスワードを試す道です。",
+          "deep": "公開された3389/TCPへの探索とログイン試行。正規の社員と同じ経路であり区別されない。"
+        }
+      },
+      {
+        "id": "e-router-pc",
+        "from": "n-router",
+        "to": "n-pc",
+        "protocol": "ポート転送",
+        "port": "3389/TCP",
+        "label": "そのまま通す",
+        "description": {
+          "beginner": "ルーターが、外からの通信を社内のPCへそのまま通している道です。",
+          "deep": "ポート転送により、インターネットからの3389/TCPを社内PCへ転送している。"
+        }
+      },
+      {
+        "id": "e-pc-file",
+        "from": "n-pc",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有 445",
+        "description": {
+          "beginner": "社内PCから共有フォルダを開く道です。",
+          "deep": "社員PCからファイルサーバーへのSMB接続。社員の権限で開けるフォルダはすべて到達できる。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "正式な入口と「近道」",
+      "highlight": { "nodeIds": ["n-home", "n-vpn", "n-router", "n-pc"], "edgeIds": ["e-home-vpn", "e-vpn-pc", "e-home-router", "e-router-pc"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社外から社内に入る道が、VPNのほかに、もう1本できてしまっています。",
+          "mechanism": "VPNが面倒なので、ルーターの設定で、外から自分のPCを直接操作できるようにしました。",
+          "caution": "会社が知らない入口は、だれにも守られていません。"
+        },
+        "deep": {
+          "conclusion": "正規のVPN経路とは別に、管理されていないリモートアクセス経路が存在する。",
+          "mechanism": "ルーターのポート転送で3389/TCPを社内PCへ転送し、VPNと多要素認証を迂回して直接ログインできる。",
+          "caution": "利便性のために作られた抜け道は、正規の入口に施した対策をすべて素通りさせる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 1,
+      "title": "見つけられて、パスワードを当てられる",
+      "highlight": { "nodeIds": ["n-attacker", "n-router", "n-pc"], "edgeIds": ["e-attacker-router", "e-router-pc"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、外から入れるPCを見つけ、パスワードを次々に試してログインします。",
+          "mechanism": "攻撃者 → ルーター → 社内PC。社員と同じ近道を通るので、区別できません。",
+          "caution": "外から入れるPCは、公開した直後から機械的に探されます。"
+        },
+        "deep": {
+          "conclusion": "公開されたリモートデスクトップが探索で発見され、パスワード推測で認証を突破される。",
+          "mechanism": "攻撃者 → ルーター（ポート転送）→ 社内PC（3389/TCP）。試行回数の制限がなく、多要素認証もない。",
+          "caution": "直接公開されたリモートデスクトップは、ランサムウェアの侵入口として広く悪用されている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-file",
+      "kind": "attack",
+      "level": 1,
+      "title": "社内PCから、共有フォルダの資料を取られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-pc", "n-file"], "edgeIds": ["e-attacker-router", "e-router-pc", "e-pc-file"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "乗っ取ったPCから、社員と同じように共有フォルダを開き、資料を取り出します。",
+          "mechanism": "攻撃者 → 社内PC → ファイルサーバー。ほかの部署のフォルダまで開けてしまいます。",
+          "caution": "社内PCに入られると、そのPCの持ち主ができることは、攻撃者にもできます。"
+        },
+        "deep": {
+          "conclusion": "侵害した社内PCの利用者権限で、共有フォルダの資料を取得される。",
+          "mechanism": "攻撃者 → 社内PC → ファイルサーバー（445/TCP）。利用者に職務以上のアクセス権が付いていた。",
+          "caution": "侵入後の被害範囲は、乗っ取られたアカウントの権限の広さで決まる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-entry",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：ふさぐべき穴",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-entry",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が入ってきた「本来はなかったはずの入口」を、構成図から選んでください。",
+          "mechanism": "攻撃者の矢印が、最初にどこを通ったかを思い出します。",
+          "caution": "正式な入口と、近道の入口を見分けましょう。"
+        },
+        "deep": {
+          "conclusion": "管理外のリモートアクセス経路を作っている機器を選ぶ。",
+          "mechanism": "正規経路（VPN）と、迂回経路（ポート転送）を区別する。",
+          "caution": "外部公開の設定は、境界機器の設定変更1つで生まれる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "近道をふさぎ、見回り、被害を小さくする",
+      "highlight": { "nodeIds": ["n-router", "n-file"], "edgeIds": [] },
+      "countermeasureIds": ["cm-close", "cm-scan", "cm-access"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "近道をなくしてVPNに一本化し、外から入れる穴がないかを定期的に見回ります。",
+          "mechanism": "さらに、1人が開けるフォルダを仕事に必要な範囲に絞ります。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "迂回経路の廃止、外部公開の定期点検、共有フォルダの最小権限を組み合わせる。",
+          "mechanism": "前2つは侵入経路を、権限の絞り込みは侵入後の被害範囲を対象とする。",
+          "caution": "点検は「作らせない」ではなく「作られたら気づく」対策である。設定変更の申請手順と併用する。"
+        }
+      },
+      "presenterNote": "公開ポートの点検だけを選び「点検は月1回。その間に見つかったら？」と問いかけ、近道そのものをなくす意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-why-vpn",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：VPNに一本化する理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-why-vpn",
+      "explanation": {
+        "beginner": {
+          "conclusion": "近道をやめて、VPNから入るようにする理由を選んでください。",
+          "mechanism": "VPNの入口には、どんな守りがあったかを思い出します。",
+          "caution": "入口を1つにまとめると、守る場所も1つにまとまります。"
+        },
+        "deep": {
+          "conclusion": "リモートアクセスを正規経路に集約する主たる効果を選ぶ。",
+          "mechanism": "認証の強度、監視、更新管理が正規経路に集中している点に注目する。",
+          "caution": "入口の数を減らすことは、攻撃対象領域を減らすことである。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "VPNそのものや、正しく入った人のPCが狙われる場合を考えます。",
+          "caution": "入口を1つにしたら、その入口をしっかり守る必要があります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "正規経路自体の脆弱性と、正規の利用者端末の侵害を考える。",
+          "caution": "正規経路の保護はA-01（認証）とA-02（脆弱性管理）で扱う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-close",
+      "name": "直接公開をやめ、VPN経由に一本化する",
+      "summary": {
+        "beginner": "ルーターの近道の設定を消し、社外からはVPNを通ったときだけPCを操作できるようにします。",
+        "deep": "ポート転送を廃止し、リモートデスクトップは社内（VPN接続後）からのみ受け付けるよう、ルーターと端末の両方で制限する。"
+      },
+      "targetNodeIds": ["n-router"],
+      "blocksEdgeIds": ["e-attacker-router", "e-home-router"],
+      "mitigatesStepIds": ["s-attack-login", "s-attack-file"],
+      "businessImpact": {
+        "beginner": "在宅の社員は、毎回VPNにつないでから作業する手間が増えます。",
+        "deep": "VPNの同時接続数と回線の容量を見直す必要がある。VPNが止まると在宅勤務全体が止まる。"
+      },
+      "residualRisk": {
+        "beginner": "VPNの弱点を突かれたり、VPNのパスワードを盗まれたりすると、入られます。",
+        "deep": "正規経路であるVPN装置の脆弱性や、認証情報の窃取による侵入は残る。"
+      }
+    },
+    {
+      "id": "cm-scan",
+      "name": "外から見える入口の定期点検",
+      "summary": {
+        "beginner": "会社のネットワークに、外から入れる穴が開いていないかを、定期的に外側から確かめます。",
+        "deep": "自社のグローバルIPアドレスに対して外部から公開ポートを定期的に点検し、台帳にない公開を検知したら閉じる。"
+      },
+      "targetNodeIds": ["n-router"],
+      "blocksEdgeIds": ["e-attacker-router"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "点検の作業と、見つかったときに持ち主を探して直す手間がかかります。",
+        "deep": "公開してよい入口の台帳整備と、点検結果の対応手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "点検と点検の間に穴が開くと、その間に見つかって入られることがあります。",
+        "deep": "点検間隔の間に作られた公開は、攻撃者の探索のほうが先に見つける場合がある。"
+      }
+    },
+    {
+      "id": "cm-access",
+      "name": "共有フォルダの権限を仕事に必要な範囲に絞る",
+      "summary": {
+        "beginner": "1人の社員が開けるフォルダを、自分の仕事に必要なものだけにします。",
+        "deep": "共有フォルダのアクセス権を部署・役割単位で見直し、職務に不要なフォルダへの到達を止める。"
+      },
+      "targetNodeIds": ["n-file"],
+      "blocksEdgeIds": ["e-pc-file"],
+      "mitigatesStepIds": ["s-attack-file"],
+      "businessImpact": {
+        "beginner": "ほかの部署の資料が必要なときは、申請して見せてもらう手順になります。",
+        "deep": "権限の棚卸しと、部署をまたぐ共有の申請手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "その社員が仕事で使うフォルダの資料は、取られてしまいます。",
+        "deep": "乗っ取られた利用者に正当に許可された範囲のデータは取得されうる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-entry",
+      "type": "node",
+      "level": 1,
+      "question": "攻撃者が通った「本来はなかったはずの入口」になっている機器はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-router"],
+      "candidateNodeIds": ["n-router", "n-vpn", "n-pc", "n-file"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはルーターです。",
+          "mechanism": "ルーターが外からの通信を社内PCへそのまま通していたのが、近道の正体です。",
+          "caution": "VPN装置も外とつながっていますが、こちらは会社が守っている正式な入口です。"
+        },
+        "deep": {
+          "conclusion": "ポート転送を設定したルーターである。",
+          "mechanism": "境界ルーターのポート転送が、正規経路を迂回する外部公開を作っていた。",
+          "caution": "社内PCのリモートデスクトップ設定も原因の一部だが、外部から到達可能にしたのは境界の設定である。"
+        }
+      }
+    },
+    {
+      "id": "q-why-vpn",
+      "type": "single",
+      "level": 2,
+      "question": "近道をやめてVPN経由に一本化する、最も大きな理由はどれですか。",
+      "choices": [
+        { "id": "c-speed", "text": "VPNを通すと、リモートデスクトップの画面が速く動くから" },
+        { "id": "c-guard", "text": "多要素認証や監視など、会社の守りが入口に集まっているから" },
+        { "id": "c-file", "text": "VPNを通すと、共有フォルダの権限が自動で絞られるから" },
+        { "id": "c-free", "text": "VPNを通せば、PCのパスワードを設定しなくてよくなるから" }
+      ],
+      "answerId": "c-guard",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社の守りが入口に集まっているから」です。",
+          "mechanism": "VPNには多要素認証や記録の仕組みがありますが、近道には何もありませんでした。",
+          "caution": "VPNを通しても、PCのパスワードやフォルダの権限は別に管理が必要です。"
+        },
+        "deep": {
+          "conclusion": "正解は、認証・監視・更新管理が集中した正規経路に集約できることである。",
+          "mechanism": "入口を集約すると、防御と監視の対象が限定され、抜け道からの侵入機会が消える。",
+          "caution": "集約した入口は単一障害点にもなる。可用性と脆弱性管理の重要度が上がる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-vpn", "text": "VPN装置の修正されていない弱点を突かれる" },
+        { "id": "r-direct", "text": "インターネットから社内PCのリモートデスクトップに直接ログインを試される" },
+        { "id": "r-home", "text": "在宅の社員の自宅PCが乗っ取られ、VPN経由で入られる" },
+        { "id": "r-other", "text": "乗っ取られた社員の権限で、ほかの部署のフォルダまで開かれる" }
+      ],
+      "answerIds": ["r-vpn", "r-home"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「VPN装置の弱点」と「在宅の社員のPCの乗っ取り」です。",
+          "mechanism": "どちらも、正式な入口そのものや、正しく入る人が狙われる場合です。",
+          "caution": "直接のログイン試行と、ほかの部署のフォルダは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規経路の脆弱性と、正規利用者の端末侵害である。",
+          "mechanism": "3つの対策は迂回経路と権限範囲に作用し、正規経路を通る攻撃には作用しない。",
+          "caution": "VPN装置の脆弱性管理（A-02）と、接続端末の状態確認で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "便利さのために作った「近道」は、正式な入口の守りをすべて素通りさせる。",
+    "社外から社内に入る道はVPNなどの正式な入口に一本化し、外から入れる穴がないかを定期的に確かめる。",
+    "入られたときの被害は、乗っ取られた人の権限の広さで決まる。権限は仕事に必要な範囲に絞る。"
+  ]
+}

@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "id": "E-04",
+  "theme": "E",
+  "title": "顧客リストを社外に誤送信してしまったら",
+  "summary": "顧客リストを添付したメールを、宛先の候補表示から選びまちがえて社外の別人に送ってしまった。送ったあとに気づいた社員が、隠さずすぐに報告し、会社として相手に削除を依頼し、影響範囲を確かめて、お客さまへの連絡や報告を判断するまでの初動を学ぶ。",
+  "levels": [1, 2],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 20, "y": 20, "width": 440, "height": 480 },
+      { "id": "z-server", "label": "サーバー", "kind": "server", "x": 490, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-internet", "label": "インターネット（社外）", "kind": "internet", "x": 720, "y": 20, "width": 220, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-staff",
+        "label": "送信した社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "顧客リストを送るつもりで、宛先を選びまちがえてしまった社員です。",
+          "deep": "宛先の自動補完で、似た名前の社外のアドレスを選んで送信した社員。送信後に気づいた。"
+        }
+      },
+      {
+        "id": "n-list",
+        "label": "顧客リスト（添付）",
+        "kind": "other",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまの名前や連絡先が入ったファイルです。守りたい大切な情報です。",
+          "deep": "顧客の氏名・連絡先・取引情報を含む表計算ファイル。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-boss",
+        "label": "上司",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 330,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "送信した社員の上司です。報告を受けて、会社の窓口につなぎます。",
+          "deep": "一次報告を受け、事実を確認して情報セキュリティ窓口へエスカレーションする管理者。"
+        }
+      },
+      {
+        "id": "n-csirt",
+        "label": "セキュリティ窓口",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 330,
+        "y": 440,
+        "isAsset": false,
+        "role": {
+          "beginner": "情報が漏れたときの対応を、会社としてまとめる担当です。",
+          "deep": "インシデント対応の窓口。影響範囲の確定、法務・広報との連携、本人通知や報告の要否の判断を主導する。"
+        }
+      },
+      {
+        "id": "n-mail",
+        "label": "メールサーバー",
+        "kind": "mail",
+        "zoneId": "z-server",
+        "x": 590,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のメールを送り届ける仕組みです。だれに何を送ったかの記録が残ります。",
+          "deep": "社内のメールサーバー。送信ログに、宛先・時刻・添付の有無が記録されている。"
+        }
+      },
+      {
+        "id": "n-wrong",
+        "label": "誤った宛先の人",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 830,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "本来は受け取るはずのなかった、社外の人です。悪意はありません。",
+          "deep": "誤送信の受信者。多くの場合悪意はないが、受信したメールの扱いは自社では制御できない。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-list-staff",
+        "from": "n-list",
+        "to": "n-staff",
+        "protocol": "添付",
+        "label": "添付",
+        "description": {
+          "beginner": "顧客リストを、メールに添付した流れです。",
+          "deep": "顧客リストのファイルをメールに添付した。"
+        }
+      },
+      {
+        "id": "e-staff-mail",
+        "from": "n-staff",
+        "to": "n-mail",
+        "protocol": "メール送信",
+        "label": "送信",
+        "description": {
+          "beginner": "社員が、メールを送った道です。",
+          "deep": "社員の端末からメールサーバーへの送信。送信ログが残る。"
+        }
+      },
+      {
+        "id": "e-mail-wrong",
+        "from": "n-mail",
+        "to": "n-wrong",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "label": "誤った宛先へ",
+        "description": {
+          "beginner": "メールが、誤った宛先の人に届いてしまった道です。",
+          "deep": "社外の誤った宛先への配送。配送後は送信者側から取り消せない。"
+        }
+      },
+      {
+        "id": "e-staff-boss",
+        "from": "n-staff",
+        "to": "n-boss",
+        "protocol": "報告",
+        "label": "すぐ報告",
+        "description": {
+          "beginner": "気づいたらすぐに、上司に報告する道です。",
+          "deep": "発見者から管理者への一次報告。"
+        }
+      },
+      {
+        "id": "e-boss-csirt",
+        "from": "n-boss",
+        "to": "n-csirt",
+        "protocol": "報告",
+        "label": "窓口へ",
+        "description": {
+          "beginner": "上司が、会社のセキュリティ窓口に報告する道です。",
+          "deep": "管理者からインシデント対応窓口へのエスカレーション。"
+        }
+      },
+      {
+        "id": "e-staff-wrong",
+        "from": "n-staff",
+        "to": "n-wrong",
+        "protocol": "連絡",
+        "label": "削除のお願い",
+        "description": {
+          "beginner": "窓口と相談したうえで、相手にメールの削除をお願いする道です。",
+          "deep": "窓口の指示に基づく、受信者への削除依頼と削除の確認。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice",
+      "kind": "explain",
+      "level": 1,
+      "title": "気づく：「宛先がちがう……」",
+      "highlight": { "nodeIds": ["n-staff", "n-list"], "edgeIds": ["e-list-staff"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "送信済みのメールを見直して、宛先がまちがっていたことに気づきました。",
+          "mechanism": "宛先の候補から、似た名前の社外の人を選んでしまいました。添付は顧客リストです。",
+          "caution": "だれにでも起きることです。大切なのは、ここから先の行動です。"
+        },
+        "deep": {
+          "conclusion": "送信者自身が、送信後に誤送信を発見した。",
+          "mechanism": "宛先の自動補完による選択ミス。添付ファイルに顧客の個人情報が含まれる。",
+          "caution": "誤送信は情報漏えいの原因として件数が多い。発見から報告までの時間が対応の質を決める。"
+        }
+      }
+    },
+    {
+      "id": "s-leak",
+      "kind": "attack",
+      "level": 1,
+      "title": "何が起きているか：顧客リストが社外にある",
+      "highlight": { "nodeIds": ["n-list", "n-staff", "n-mail", "n-wrong"], "edgeIds": ["e-list-staff", "e-staff-mail", "e-mail-wrong"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "お客さまの情報が、会社の外の、関係のない人の手元に届いています。",
+          "mechanism": "顧客リスト → 社員 → メールサーバー → 誤った宛先の人。届いたメールは取り消せません。",
+          "caution": "相手に悪意がなくても、情報が漏れたことには変わりありません。"
+        },
+        "deep": {
+          "conclusion": "個人情報を含むファイルが、権限のない第三者に到達している。",
+          "mechanism": "社員 → メールサーバー → 社外の受信者（25/TCP）。配送後のメールは送信者側では取り消せない。",
+          "caution": "受信者の悪意の有無にかかわらず、漏えいとして扱い、会社として対応する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：最初にすること",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "誤送信に気づいたとき、最初にすることを選んでください。",
+          "mechanism": "自分だけで解決しようとすると、どうなるかを考えます。",
+          "caution": "恥ずかしさより、早さが大事です。"
+        },
+        "deep": {
+          "conclusion": "誤送信の発見直後に優先すべき行動を選ぶ。",
+          "mechanism": "個人での処理と、組織としての対応の違いを考える。",
+          "caution": "報告の遅れは、相手への連絡や本人通知の遅れに直結する。"
+        }
+      }
+    },
+    {
+      "id": "s-report",
+      "kind": "explain",
+      "level": 1,
+      "title": "つなぐ：隠さず、すぐに報告する",
+      "highlight": { "nodeIds": ["n-staff", "n-boss", "n-csirt"], "edgeIds": ["e-staff-boss", "e-boss-csirt"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "すぐに上司に報告し、上司から会社のセキュリティ窓口につなぎます。",
+          "mechanism": "いつ、だれに、何を送ったかを、分かる範囲で伝えます。送ったメールは消さずに残します。",
+          "caution": "自分のメールを消すと、何を送ったかを確かめる手がかりが減ります。"
+        },
+        "deep": {
+          "conclusion": "発見者 → 上司 → セキュリティ窓口へ、速やかにエスカレーションする。",
+          "mechanism": "送信日時、宛先、件名、添付ファイル名を伝える。送信済みメールは証跡として保全する。",
+          "caution": "報告をためらわせない文化が、初動の速さを決める。誤送信の報告者を責めない運用が重要である。"
+        }
+      }
+    },
+    {
+      "id": "s-request",
+      "kind": "explain",
+      "level": 2,
+      "title": "相手に削除をお願いする",
+      "highlight": { "nodeIds": ["n-staff", "n-wrong"], "edgeIds": ["e-staff-wrong"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "窓口と相談したうえで、相手にお詫びし、メールと添付の削除をお願いします。",
+          "mechanism": "削除したことを、相手から返事で確かめます。転送していないかも聞きます。",
+          "caution": "あわてて「取り消し」のメールを何通も送ると、かえって目立ちます。連絡は窓口と決めてから。"
+        },
+        "deep": {
+          "conclusion": "窓口の指示のもとで受信者に連絡し、メールと添付の削除、および未転送の確認を依頼する。",
+          "mechanism": "依頼の文面と連絡手段は窓口が決め、削除の確認を書面やメールの返信で記録に残す。",
+          "caution": "削除の依頼は相手の善意に頼るものであり、削除の確認が取れない場合も想定して影響を見積もる。"
+        }
+      }
+    },
+    {
+      "id": "s-scope",
+      "kind": "explain",
+      "level": 2,
+      "title": "影響範囲を確かめる",
+      "highlight": { "nodeIds": ["n-mail", "n-list"], "edgeIds": ["e-staff-mail", "e-mail-wrong"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールの記録で、だれに送ったかを確かめ、添付に何人分のどんな情報があったかを数えます。",
+          "mechanism": "ほかにも同じ宛先に送っていないか、メールサーバーの記録も調べます。",
+          "caution": "「たぶん大丈夫」ではなく、記録で確かめた事実をもとに判断します。"
+        },
+        "deep": {
+          "conclusion": "送信ログと添付ファイルから、宛先、件数、項目、機微な情報の有無を確定する。",
+          "mechanism": "メールサーバーの送信ログで同一宛先への過去の送信も確認し、添付の暗号化の有無も記録する。",
+          "caution": "件数と項目は、本人への連絡や報告の要否を判断する根拠になる。"
+        }
+      }
+    },
+    {
+      "id": "s-notify",
+      "kind": "explain",
+      "level": 2,
+      "title": "お客さまへの連絡と報告は、会社が判断する",
+      "highlight": { "nodeIds": ["n-csirt"], "edgeIds": ["e-boss-csirt"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "お客さまへのお知らせや、外部への報告が必要かどうかは、窓口が会社として判断します。",
+          "mechanism": "法律や契約で、報告やお知らせが決められている場合があります。",
+          "caution": "自分の判断で、お客さまに直接連絡するのはやめましょう。"
+        },
+        "deep": {
+          "conclusion": "本人通知、当局への報告、取引先への連絡の要否は、窓口が法務と連携して判断する。",
+          "mechanism": "個人データの漏えいは、件数や内容によって法令上の報告・通知の対象になりうる。期限にも注意する。",
+          "caution": "現場の判断での個別連絡は、説明の食い違いや二次的な混乱を招く。"
+        }
+      },
+      "presenterNote": "報告義務の具体的な条件や期限は、自社の規程と担当部署の案内に従うよう伝えてください。この教材では条文の解説はしません。"
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：初動の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "誤送信に気づいてからの行動を、正しい順番に並べ替えてください。",
+          "mechanism": "まず会社につなぎ、そのあと会社として動く、という流れを思い出します。",
+          "caution": "順番が逆になると、対応がばらばらになります。"
+        },
+        "deep": {
+          "conclusion": "発見から判断までの初動を順に並べる。",
+          "mechanism": "報告 → 封じ込め（削除依頼）→ 影響範囲の確定 → 通知・報告の判断、の流れに対応づける。",
+          "caution": "E-01、E-03と同じく「気づく → つなぐ → 止める → 確かめる」の型である。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-avoid",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：してはいけないこと",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-avoid",
+      "explanation": {
+        "beginner": {
+          "conclusion": "誤送信に気づいたときに、してはいけないことを、すべて選んでください。",
+          "mechanism": "自分だけで片づけようとする行動に注目します。",
+          "caution": "よかれと思った行動が、対応を難しくすることがあります。"
+        },
+        "deep": {
+          "conclusion": "初動で避けるべき行動をすべて選ぶ。",
+          "mechanism": "証跡の消失、報告の遅れ、組織の判断を経ない外部連絡を避ける。",
+          "caution": "これらは、責任追及をおそれる心理から起きやすい。報告者を責めない運用で防ぐ。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "誤送信に気づいたとき、最初にすることはどれですか。",
+      "choices": [
+        { "id": "c-report", "text": "すぐに上司に報告する" },
+        { "id": "c-self", "text": "自分で相手にお詫びのメールを送り、解決してから報告する" },
+        { "id": "c-delete", "text": "送ったメールを自分のメールソフトから消す" },
+        { "id": "c-wait", "text": "相手が気づかないかもしれないので、様子を見る" }
+      ],
+      "answerId": "c-report",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「すぐに上司に報告する」です。",
+          "mechanism": "会社として相手に連絡し、影響を確かめるために、まず会社に知らせます。",
+          "caution": "自分のメールを消しても、相手に届いたメールは消えません。"
+        },
+        "deep": {
+          "conclusion": "正解は、速やかな報告である。",
+          "mechanism": "組織として封じ込めと影響評価を行うには、発見者からの一次報告が起点になる。",
+          "caution": "送信済みメールの削除は、証跡の消失にしかならない。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "誤送信に気づいてからの行動を、正しい順番に並べ替えてください。",
+      "items": [
+        { "id": "o-scope", "text": "送信の記録と添付から、何人分のどんな情報かを確かめる" },
+        { "id": "o-notify", "text": "お客さまへの連絡や報告が必要かを、会社として判断する" },
+        { "id": "o-report", "text": "上司とセキュリティ窓口に報告する" },
+        { "id": "o-request", "text": "窓口と相談して、相手に削除をお願いする" }
+      ],
+      "answerOrder": ["o-report", "o-request", "o-scope", "o-notify"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "報告 → 削除のお願い → 範囲の確認 → 連絡の判断、の順です。",
+          "mechanism": "まず会社につなぎ、広がらないように止めてから、事実を確かめて判断します。",
+          "caution": "削除のお願いと範囲の確認は、窓口の指示で同時に進めることもあります。"
+        },
+        "deep": {
+          "conclusion": "報告 → 封じ込め → 影響範囲の確定 → 通知・報告の判断、の順である。",
+          "mechanism": "拡散の防止を優先し、確定した事実に基づいて外部への対応を判断する。",
+          "caution": "実務では削除依頼と範囲確認を並行させるが、判断は事実の確定後に行う。"
+        }
+      }
+    },
+    {
+      "id": "q-avoid",
+      "type": "multiple",
+      "level": 2,
+      "question": "誤送信に気づいたときに、してはいけないことを、すべて選んでください。",
+      "choices": [
+        { "id": "a-delete", "text": "送ったメールを、自分のメールソフトから消しておく" },
+        { "id": "a-report", "text": "送信日時と宛先と添付ファイル名を上司に伝える" },
+        { "id": "a-direct", "text": "自分の判断で、リストに載っているお客さまに直接お詫びの連絡をする" },
+        { "id": "a-hide", "text": "相手から返事がなければ、報告しないでおく" }
+      ],
+      "answerIds": ["a-delete", "a-direct", "a-hide"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「メールを消す」「自分の判断でお客さまに連絡する」「報告しない」です。",
+          "mechanism": "どれも、会社として正しく対応するための手がかりや時間を失わせます。",
+          "caution": "日時と宛先と添付を伝えるのは、正しい報告のしかたです。"
+        },
+        "deep": {
+          "conclusion": "証跡の削除、組織判断を経ない本人への連絡、報告の省略が該当する。",
+          "mechanism": "いずれも、事実の確定と、一貫した外部対応を妨げる。",
+          "caution": "報告の省略は、後から発覚した場合に被害と信用の両面で影響を大きくする。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "誤送信に気づいたら、隠さず、すぐに上司に報告する。送ったメールは消さずに残す。",
+    "相手への削除のお願いや、お客さまへの連絡は、窓口と相談して会社として行う。",
+    "送信の記録と添付の中身から、何人分のどんな情報かを事実で確かめる。予防には、社外宛ての送信前の確認や送信の保留を使う。"
+  ]
+}

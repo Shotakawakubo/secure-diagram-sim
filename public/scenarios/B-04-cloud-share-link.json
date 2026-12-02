@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 1,
+  "id": "B-04",
+  "theme": "B",
+  "title": "クラウドストレージの「リンクを知っていればだれでも」で資料が漏れる",
+  "summary": "取引先に資料を渡すため、クラウドストレージの共有リンクを「リンクを知っていればだれでも閲覧可」にした。リンクが転送されて第三者が開き、同じフォルダのほかの顧客の資料まで見られる流れを、相手を指定した共有、ファイル単位の共有、公開設定の監視で防ぐ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-cloud", "label": "クラウド", "kind": "cloud", "x": 290, "y": 20, "width": 330, "height": 480 },
+      { "id": "z-internet", "label": "インターネット（社外）", "kind": "internet", "x": 650, "y": 20, "width": 290, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-staff",
+        "label": "営業担当者",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "取引先に見積書や資料を渡すため、クラウドストレージを使う社員です。",
+          "deep": "取引先との資料共有にクラウドストレージを利用する社員。共有設定は利用者自身が行う。"
+        },
+        "weaknesses": ["手軽さを優先して「だれでも閲覧可」のリンクを使う", "フォルダごと共有している"]
+      },
+      {
+        "id": "n-admin",
+        "label": "情報システム部",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のクラウドサービスの設定を管理する部署です。",
+          "deep": "クラウドストレージのテナント管理者。共有設定の既定値や監視を管理できる。"
+        }
+      },
+      {
+        "id": "n-storage",
+        "label": "クラウドストレージ",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 455,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の資料を置いているインターネット上の保管場所です。顧客ごとの資料が入っています。",
+          "deep": "業務資料を保管するクラウドストレージ。顧客別のフォルダに見積書や顧客情報を含む資料がある。本シナリオの資産。"
+        },
+        "weaknesses": ["リンクを知っていればログインなしで開ける共有ができる", "社外共有の状況を見ていない"]
+      },
+      {
+        "id": "n-partner",
+        "label": "取引先の担当者",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 795,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "資料を受け取る、本来の相手です。",
+          "deep": "共有リンクの本来の受信者。受け取ったリンクを社内外に転送することがある。"
+        }
+      },
+      {
+        "id": "n-third",
+        "label": "関係のない第三者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 795,
+        "y": 390,
+        "isAsset": false,
+        "role": {
+          "beginner": "本来は資料を見てはいけない人です。悪意がある場合もない場合もあります。",
+          "deep": "転送や誤送信、公開の場への貼り付けでリンクを入手した、本来の受信者ではない者。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-storage",
+        "from": "n-staff",
+        "to": "n-storage",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "資料を置く",
+        "description": {
+          "beginner": "営業担当者が、資料をクラウドストレージに置き、共有リンクを作る道です。",
+          "deep": "資料のアップロードと共有リンクの発行。共有範囲は利用者が選ぶ。"
+        }
+      },
+      {
+        "id": "e-admin-storage",
+        "from": "n-admin",
+        "to": "n-storage",
+        "protocol": "管理設定",
+        "label": "設定の管理",
+        "description": {
+          "beginner": "情報システム部が、共有のルールを設定したり、状況を確かめたりする道です。",
+          "deep": "テナント管理者による共有ポリシーの設定と監査ログの確認。"
+        }
+      },
+      {
+        "id": "e-storage-partner",
+        "from": "n-storage",
+        "to": "n-partner",
+        "protocol": "HTTPS（共有リンク）",
+        "port": "443/TCP",
+        "label": "共有リンク",
+        "description": {
+          "beginner": "取引先が、メールで受け取ったリンクから資料を開く道です。",
+          "deep": "本来の受信者による共有リンクからの閲覧。"
+        }
+      },
+      {
+        "id": "e-partner-third",
+        "from": "n-partner",
+        "to": "n-third",
+        "protocol": "メールの転送など",
+        "label": "リンクが広まる",
+        "description": {
+          "beginner": "リンクが、転送や貼り付けで、関係のない人に渡ってしまう道です。",
+          "deep": "メールの転送、チャットへの貼り付け、誤送信などによるリンクの拡散。会社側からは見えない。"
+        }
+      },
+      {
+        "id": "e-third-storage",
+        "from": "n-third",
+        "to": "n-storage",
+        "protocol": "HTTPS（共有リンク）",
+        "port": "443/TCP",
+        "label": "リンクで開く",
+        "description": {
+          "beginner": "リンクを手に入れた第三者が、ログインなしで資料を開く道です。",
+          "deep": "匿名リンクによる閲覧。認証を伴わないため、本来の受信者と区別できない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "リンクを送るだけで資料を渡せる",
+      "highlight": { "nodeIds": ["n-staff", "n-storage", "n-partner"], "edgeIds": ["e-staff-storage", "e-storage-partner"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "クラウドストレージに資料を置き、リンクを送るだけで、取引先に資料を渡せます。",
+          "mechanism": "営業担当者 → クラウドストレージ → 取引先。共有の範囲は、担当者が自分で選びます。",
+          "caution": "「リンクを知っていればだれでも」は、リンクそのものが鍵になる設定です。"
+        },
+        "deep": {
+          "conclusion": "利用者が自ら共有範囲を選べるクラウドストレージで、匿名の共有リンクが使われている。",
+          "mechanism": "営業担当者 → クラウドストレージ → 取引先。匿名リンクは、URLを持つ者すべてに閲覧を許す。",
+          "caution": "匿名リンクでは、URLの秘匿だけがアクセス制御になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-spread",
+      "kind": "attack",
+      "level": 1,
+      "title": "リンクが、関係のない人に渡る",
+      "highlight": { "nodeIds": ["n-partner", "n-third"], "edgeIds": ["e-partner-third"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "取引先がメールを転送したり、まちがえて送ったりして、リンクが第三者に渡ります。",
+          "mechanism": "取引先 → 第三者。会社の外で起きるので、こちらからは見えません。",
+          "caution": "リンクが広まること自体は、こちらでは止められません。"
+        },
+        "deep": {
+          "conclusion": "共有リンクが転送・誤送信・貼り付けによって本来の受信者以外に渡る。",
+          "mechanism": "取引先 → 第三者。社外での拡散であり、自社のログにも監視にも現れない。",
+          "caution": "リンクの拡散は防げない前提で、リンクだけでは開けない設計にする。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "リンクが広まるのは止められません。リンクだけでは開けないようにして被害を防ぎます。",
+        "deep": "社外でのリンク拡散は自社の管理外である。認証付きの共有にして、拡散してもアクセスできない状態で受け止める。"
+      }
+    },
+    {
+      "id": "s-attack-open",
+      "kind": "attack",
+      "level": 1,
+      "title": "第三者が、ログインなしで資料を開く",
+      "highlight": { "nodeIds": ["n-third", "n-storage"], "edgeIds": ["e-partner-third", "e-third-storage"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "リンクを手に入れた第三者は、ログインなしで資料を開けてしまいます。",
+          "mechanism": "第三者 → クラウドストレージ。だれが開いたのか、会社には分かりません。",
+          "caution": "「URLが長くて推測できないから大丈夫」は、リンクが広まった時点で意味がなくなります。"
+        },
+        "deep": {
+          "conclusion": "匿名リンクにより、認証なしで資料を閲覧・ダウンロードされる。",
+          "mechanism": "第三者 → クラウドストレージ（443/TCP）。認証がないため、閲覧者を特定できない。",
+          "caution": "URLの推測困難性は、URLが漏れない場合にだけ有効な守りである。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：守りたいもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "この構成で守りたいものを、構成図から選んでください。",
+          "mechanism": "第三者がたどり着いて、困るのはどこかを考えます。",
+          "caution": "人ではなく、資料が置いてある場所に注目しましょう。"
+        },
+        "deep": {
+          "conclusion": "本シナリオの資産を選ぶ。",
+          "mechanism": "漏えいの対象となる情報がどこに保管されているかを考える。",
+          "caution": "クラウドでも、資産の管理責任は利用する自社にある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-folder",
+      "kind": "attack",
+      "level": 2,
+      "title": "フォルダごと共有していて、ほかの顧客の資料まで見られる",
+      "highlight": { "nodeIds": ["n-third", "n-storage"], "edgeIds": ["e-third-storage"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "1つの資料ではなくフォルダごと共有していたので、ほかの顧客の資料まで見られます。",
+          "mechanism": "第三者 → クラウドストレージ。あとからフォルダに入れた資料も、同じリンクで開けます。",
+          "caution": "共有した本人も、いまフォルダに何が入っているかを覚えていないことがあります。"
+        },
+        "deep": {
+          "conclusion": "フォルダ単位の匿名共有により、共有の目的外の資料まで閲覧される。",
+          "mechanism": "第三者 → クラウドストレージ。共有後に追加されたファイルにも共有設定が引き継がれる。",
+          "caution": "共有範囲が時間とともに広がる点は、ファイル単位の共有では起きにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "相手を決めて、必要な分だけ、見張りながら共有する",
+      "highlight": { "nodeIds": ["n-storage", "n-admin"], "edgeIds": ["e-admin-storage"] },
+      "countermeasureIds": ["cm-specify", "cm-file", "cm-monitor"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "共有する相手を指定し、共有はファイル単位にして、だれでも開ける共有がないかを見張ります。",
+          "mechanism": "相手を指定すれば、リンクが広まっても、相手以外は開けません。",
+          "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "相手を指定した認証付き共有、ファイル単位・期限付きの共有、匿名共有の監視を組み合わせる。",
+          "mechanism": "認証付き共有は拡散後の閲覧を、ファイル単位は共有範囲の拡大を、監視は設定の逸脱を止める。",
+          "caution": "利用者任せの共有設定は、既定値と監視で会社として支える。"
+        }
+      },
+      "presenterNote": "ファイル単位の共有だけを選び「共有したその資料は、第三者に見られない？」と問いかけ、相手の指定が必要な理由につなげてください。"
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：相手を指定する効果",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "共有の相手を指定すると、何がよくなるのかを選んでください。",
+          "mechanism": "リンクが広まったあとに、何が起きるかを考えます。",
+          "caution": "止められないことと、止められることを分けて考えましょう。"
+        },
+        "deep": {
+          "conclusion": "認証付き共有の主たる効果を選ぶ。",
+          "mechanism": "リンクの拡散と、拡散後のアクセスを分けて考える。",
+          "caution": "URLを鍵にする設計から、本人確認を鍵にする設計への転換である。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "正しい相手が資料を受け取ったあとのことを考えます。",
+          "caution": "クラウドの外に出た資料は、クラウドの設定では守れません。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "正規の受信者による再配布と、受信者アカウントの侵害を考える。",
+          "caution": "契約上の取り扱い条件、ダウンロード制限、透かしなどで受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-specify",
+      "name": "相手を指定した共有（ログインが必要）",
+      "summary": {
+        "beginner": "共有するときは相手のメールアドレスを指定し、本人がログインしないと開けないようにします。",
+        "deep": "社外共有を、指定した相手のアカウント認証を必須とする方式に限り、匿名リンクの発行を既定で禁止する。"
+      },
+      "targetNodeIds": ["n-storage"],
+      "blocksEdgeIds": ["e-third-storage"],
+      "mitigatesStepIds": ["s-attack-open", "s-attack-folder"],
+      "businessImpact": {
+        "beginner": "取引先にも、資料を開くためのログインや確認コードの入力をお願いすることになります。",
+        "deep": "社外の受信者にアカウント作成や確認コード入力が必要になる。相手の環境によっては開けない場合の代替手段が要る。"
+      },
+      "residualRisk": {
+        "beginner": "取引先本人がダウンロードした資料を、さらにほかの人に渡すことは止められません。",
+        "deep": "正規の受信者によるダウンロード後の再配布や、受信者のアカウント侵害は防げない。"
+      }
+    },
+    {
+      "id": "cm-file",
+      "name": "ファイル単位・期限付きの共有",
+      "summary": {
+        "beginner": "フォルダごとではなく、渡したいファイルだけを、期限を決めて共有します。",
+        "deep": "社外共有をファイル単位に限り、共有リンクに有効期限を必須とする。"
+      },
+      "targetNodeIds": ["n-storage"],
+      "blocksEdgeIds": [],
+      "mitigatesStepIds": ["s-attack-folder"],
+      "businessImpact": {
+        "beginner": "資料が増えるたびに共有し直す手間や、期限切れで開けないという問い合わせが増えます。",
+        "deep": "継続的なやり取りでは共有操作が増える。期限切れ時の再共有の手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "共有したそのファイルは、期限までの間、リンクを手に入れた人に見られます。",
+        "deep": "匿名共有のままであれば、共有対象のファイルは期限内に第三者から閲覧されうる。"
+      }
+    },
+    {
+      "id": "cm-monitor",
+      "name": "だれでも開ける共有の監視",
+      "summary": {
+        "beginner": "情報システム部が、だれでも開ける共有がないかを定期的に確かめ、見つけたら止めます。",
+        "deep": "管理機能や監査ログで匿名共有・社外共有を棚卸しし、規程外の共有を検知して無効化する。"
+      },
+      "targetNodeIds": ["n-storage"],
+      "blocksEdgeIds": ["e-third-storage"],
+      "mitigatesStepIds": ["s-attack-open"],
+      "businessImpact": {
+        "beginner": "必要な共有を止めてしまったときに、問い合わせへの対応が増えます。",
+        "deep": "監視と無効化の運用負荷がかかる。業務上必要な例外の申請・承認手順が要る。"
+      },
+      "residualRisk": {
+        "beginner": "見つけて止めるまでの間に、開かれてしまうことがあります。",
+        "deep": "検知から無効化までの間の閲覧は防げない。既定で匿名共有を禁止する設定と併用する。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 1,
+      "question": "この構成で守りたいものはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-storage"],
+      "candidateNodeIds": ["n-staff", "n-admin", "n-storage", "n-partner", "n-third"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えはクラウドストレージです。",
+          "mechanism": "顧客ごとの資料が置いてあり、第三者がたどり着くと情報が漏れます。",
+          "caution": "クラウドにあっても、中の資料を守るのは自分の会社です。"
+        },
+        "deep": {
+          "conclusion": "資料を保管するクラウドストレージである。",
+          "mechanism": "顧客情報を含む資料の保管場所であり、匿名リンクの到達先である。",
+          "caution": "共同責任モデルでは、データとアクセス設定の管理は利用者側の責任である。"
+        }
+      }
+    },
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 2,
+      "question": "共有の相手を指定する（ログインを必要にする）ことの、最も大きな効果はどれですか。",
+      "choices": [
+        { "id": "c-stop-forward", "text": "取引先がリンクを転送できなくなる" },
+        { "id": "c-useless", "text": "リンクが広まっても、指定した相手以外は開けなくなる" },
+        { "id": "c-no-download", "text": "取引先が資料をダウンロードできなくなる" },
+        { "id": "c-encrypt", "text": "資料が自動的に暗号化される" }
+      ],
+      "answerId": "c-useless",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「リンクが広まっても、相手以外は開けなくなる」です。",
+          "mechanism": "転送そのものは止められませんが、リンクを手に入れても開けなければ漏れません。",
+          "caution": "ダウンロードを止めるのは、別の設定です。"
+        },
+        "deep": {
+          "conclusion": "正解は、URLの拡散後も認証によって閲覧者を限定できることである。",
+          "mechanism": "アクセス制御の鍵をURLの秘匿から本人確認に移すことで、拡散が漏えいに直結しなくなる。",
+          "caution": "ダウンロード後の再配布は別の層（ダウンロード制限、契約）で扱う。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-anon", "text": "転送されたリンクから、第三者がログインなしで資料を開く" },
+        { "id": "r-redistribute", "text": "取引先がダウンロードした資料を、さらに社外の人に渡す" },
+        { "id": "r-folder", "text": "フォルダごと共有されて、ほかの顧客の資料まで見られる" },
+        { "id": "r-account", "text": "取引先のアカウントが乗っ取られ、共有された資料を見られる" }
+      ],
+      "answerIds": ["r-redistribute", "r-account"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「取引先による再配布」と「取引先アカウントの乗っ取り」です。",
+          "mechanism": "どちらも、正しい相手が受け取った資料や、正しい相手のIDが使われる場合です。",
+          "caution": "ログインなしで開かれることと、フォルダごとの共有は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規の受信者による再配布と、受信者アカウントの侵害である。",
+          "mechanism": "3つの対策はアクセス主体と共有範囲を限定するが、正規の受信者の行動とアカウントの安全性には及ばない。",
+          "caution": "秘密保持の契約、ダウンロード制限、閲覧ログの確認で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "「リンクを知っていればだれでも」は、リンクそのものが鍵。リンクは転送で必ず広まると考える。",
+    "社外共有は相手を指定し、ファイル単位・期限付きにする。",
+    "クラウドにあっても、共有の設定と資料の管理は自分の会社の責任。だれでも開ける共有がないかを見張る。"
+  ]
+}

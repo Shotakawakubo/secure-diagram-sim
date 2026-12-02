@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "id": "D-04",
+  "theme": "D",
+  "title": "消し忘れたDNSの設定で、自社のサブドメインを乗っ取られる",
+  "summary": "終了したキャンペーンサイトのクラウドサービスを解約したが、自社DNSの別名（CNAME）の設定は残したままにした。攻撃者が同じ名前をクラウド側で取り直し、自社のドメインのまま偽のログイン画面を出す。会員のIDを盗まれて本物の会員サイトに入られる流れを、DNSの棚卸しと解約手順、外部からの監視、会員サイトの多要素認証で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-cloud", "label": "クラウド（外部のWebサービス）", "kind": "cloud", "x": 290, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-dmz", "label": "自社の公開サーバー", "kind": "dmz", "x": 620, "y": 20, "width": 320, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-customer",
+        "label": "会員（お客さま）",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のサイトを使うお客さまです。アドレスの末尾が自社のものなら、本物だと信じます。",
+          "deep": "自社ドメイン配下のサイトを正規のものとして信頼する利用者。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 430,
+        "isAsset": false,
+        "role": {
+          "beginner": "持ち主のいなくなった名前を探して、自分のものにしてしまう攻撃者です。",
+          "deep": "参照先が解約済みのDNSレコードを探索し、クラウド側で同じ名前を取得してサブドメインを乗っ取る攻撃者。"
+        }
+      },
+      {
+        "id": "n-cloud",
+        "label": "クラウドのWebサービス",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 440,
+        "y": 430,
+        "isAsset": false,
+        "role": {
+          "beginner": "キャンペーンサイトを置いていた外部のサービスです。いまは解約しています。",
+          "deep": "キャンペーンサイトをホストしていた外部のWebサービス。解約によりサイト名が空き、第三者が同じ名前を取得できる。"
+        }
+      },
+      {
+        "id": "n-dns",
+        "label": "自社DNS",
+        "kind": "dns",
+        "zoneId": "z-dmz",
+        "x": 780,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "サイトの名前を、実際の行き先に案内する仕組みです。キャンペーン用の案内が残っています。",
+          "deep": "自社ドメインの権威DNS。キャンペーン用サブドメインのCNAMEレコードが、解約済みのクラウドサービスを指したまま残っている。"
+        },
+        "weaknesses": ["使わなくなった案内（CNAME）が消されていない", "だれが何のために作った設定か、台帳がない"]
+      },
+      {
+        "id": "n-site",
+        "label": "会員サイト",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまがIDとパスワードでログインする、本物の会員サイトです。",
+          "deep": "自社の会員サイト。ID/パスワードのみで認証する。会員の個人情報と購入履歴がある。本シナリオの資産。"
+        },
+        "weaknesses": ["パスワードだけでログインできる"]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-customer-dns",
+        "from": "n-customer",
+        "to": "n-dns",
+        "protocol": "DNS",
+        "port": "53/UDP",
+        "label": "名前を問い合わせる",
+        "description": {
+          "beginner": "お客さまのPCが、サイトの名前から行き先を問い合わせる道です。",
+          "deep": "利用者のリゾルバーによる名前解決。最終的に自社の権威DNSが応答する。"
+        }
+      },
+      {
+        "id": "e-dns-cloud",
+        "from": "n-dns",
+        "to": "n-cloud",
+        "protocol": "CNAME（別名）",
+        "label": "行き先の案内が残る",
+        "description": {
+          "beginner": "自社DNSが「キャンペーンサイトはあちら」と、解約したサービスを案内し続けている道です。",
+          "deep": "キャンペーン用サブドメインのCNAMEレコード。参照先のクラウド上のサイト名は解約済みで空いている。"
+        }
+      },
+      {
+        "id": "e-attacker-cloud",
+        "from": "n-attacker",
+        "to": "n-cloud",
+        "protocol": "サービスへの登録",
+        "label": "同じ名前で登録",
+        "description": {
+          "beginner": "攻撃者が、空いた名前でクラウドのサービスに登録し、自分のサイトを置く道です。",
+          "deep": "空いたサイト名を攻撃者が取得し、任意のコンテンツを配置する。自社の承認は不要。"
+        }
+      },
+      {
+        "id": "e-customer-cloud",
+        "from": "n-customer",
+        "to": "n-cloud",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "偽サイトを開く",
+        "description": {
+          "beginner": "お客さまが、自社の名前のまま、攻撃者のサイトを開いてしまう道です。",
+          "deep": "自社のサブドメインとして名前解決された攻撃者のサイトへの接続。アドレスバーは自社ドメインを示す。"
+        }
+      },
+      {
+        "id": "e-customer-site",
+        "from": "n-customer",
+        "to": "n-site",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ログイン",
+        "description": {
+          "beginner": "お客さまが、本物の会員サイトにログインする道です。",
+          "deep": "正規の会員サイトへのログイン。"
+        }
+      },
+      {
+        "id": "e-attacker-site",
+        "from": "n-attacker",
+        "to": "n-site",
+        "protocol": "HTTPS（不正ログイン）",
+        "port": "443/TCP",
+        "label": "盗んだIDで入る",
+        "description": {
+          "beginner": "攻撃者が、盗んだIDとパスワードで本物の会員サイトに入る道です。",
+          "deep": "偽サイトで窃取した認証情報による正規サイトへのログイン。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "名前の案内と、その行き先",
+      "highlight": { "nodeIds": ["n-customer", "n-dns", "n-cloud"], "edgeIds": ["e-customer-dns", "e-dns-cloud"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "キャンペーンは終わり、サービスも解約しましたが、DNSの案内だけが残っています。",
+          "mechanism": "お客さま → 自社DNS →「キャンペーンサイトはあちら」→ 解約したクラウドのサービス。",
+          "caution": "案内の先が空き家になっていることに、だれも気づいていません。"
+        },
+        "deep": {
+          "conclusion": "参照先が存在しないCNAMEレコード（ぶら下がったDNSレコード）が残っている。",
+          "mechanism": "利用者 → 自社DNS（53/UDP）→ CNAMEでクラウドのサイト名へ。サービス解約時にDNS側の削除が手順になかった。",
+          "caution": "DNSの変更とクラウドの契約は、担当部署が別であることが多く、片方だけが片づけられやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-claim",
+      "kind": "attack",
+      "level": 2,
+      "title": "空いた名前を、攻撃者が取る",
+      "highlight": { "nodeIds": ["n-attacker", "n-cloud", "n-dns"], "edgeIds": ["e-attacker-cloud", "e-dns-cloud"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、空いた名前でクラウドのサービスに登録し、自分のサイトを置きます。",
+          "mechanism": "攻撃者 → クラウド。自社DNSの案内はそのままなので、自社の名前で攻撃者のサイトが開きます。",
+          "caution": "自社の設定は何も変えられていません。案内を消し忘れただけです。"
+        },
+        "deep": {
+          "conclusion": "空いたサイト名を攻撃者が取得し、自社のサブドメインの内容を支配する（サブドメイン乗っ取り）。",
+          "mechanism": "攻撃者 → クラウド（同名で登録）。自社DNSのCNAMEが攻撃者のサイトを指す状態になる。",
+          "caution": "自社のシステムへの侵入を伴わないため、境界の防御や侵入検知では気づけない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-phish",
+      "kind": "attack",
+      "level": 2,
+      "title": "自社のドメインのまま、偽のログイン画面が出る",
+      "highlight": { "nodeIds": ["n-customer", "n-dns", "n-cloud"], "edgeIds": ["e-customer-dns", "e-dns-cloud", "e-customer-cloud"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "お客さまが開くと、自社のアドレスのまま、偽のログイン画面が出ます。",
+          "mechanism": "お客さま → 自社DNS → 攻撃者のサイト。アドレスの確認では見分けられません。",
+          "caution": "「アドレスを確かめて」という注意喚起が、ここでは役に立ちません。"
+        },
+        "deep": {
+          "conclusion": "自社ドメインの正当性を利用して、偽のログイン画面で会員の認証情報を窃取される。",
+          "mechanism": "利用者 → 自社DNS → 攻撃者のサイト（443/TCP）。正規のサブドメインのため、証明書も取得されうる。",
+          "caution": "親ドメインを範囲とするCookieが、乗っ取られたサブドメインに送られる設計だと被害が広がる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗んだIDで、本物の会員サイトに入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-site"], "edgeIds": ["e-attacker-site"] },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだIDとパスワードで本物の会員サイトに入り、個人情報や購入履歴を見ます。",
+          "mechanism": "攻撃者 → 会員サイト。正しいIDとパスワードなので、本人と区別できません。",
+          "caution": "お客さまが被害にあい、自社のドメインを使われたことで信用も失います。"
+        },
+        "deep": {
+          "conclusion": "窃取された認証情報で、正規の会員サイトに不正ログインされる。",
+          "mechanism": "攻撃者 → 会員サイト（443/TCP）。パスワードのみの認証のため、正規の利用者と区別できない。",
+          "caution": "会員への注意喚起、パスワードの再設定、被害の確認まで、自社の負担になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-cause",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：問題の根っこ",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-cause",
+      "explanation": {
+        "beginner": {
+          "conclusion": "今回の問題の根っこがある場所を、構成図から選んでください。",
+          "mechanism": "攻撃者が何も壊さずに、自社の名前を使えたのはなぜかを考えます。",
+          "caution": "攻撃者が登録したサービスは、だれでも使えるものでした。"
+        },
+        "deep": {
+          "conclusion": "乗っ取りの原因となった設定がある機器を選ぶ。",
+          "mechanism": "自社の管理下にあり、自社ドメインと外部のサイト名を結びつけている箇所を特定する。",
+          "caution": "外部サービスを使う構成では、名前の結びつけを自社が管理し続ける責任がある。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "案内を片づけ、外から見張り、IDが盗まれても入らせない",
+      "highlight": { "nodeIds": ["n-dns", "n-site"], "edgeIds": [] },
+      "countermeasureIds": ["cm-cleanup", "cm-watch", "cm-mfa"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "DNSの案内を台帳で管理して解約時に消し、外から自社の名前を見張り、会員サイトに多要素認証を入れます。",
+          "mechanism": "前の2つは偽サイトを作らせないため、最後の1つはIDを盗まれても入らせないための対策です。",
+          "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "DNSレコードの棚卸しと解約手順、外部からのサブドメイン監視、会員サイトの多要素認証を組み合わせる。",
+          "mechanism": "棚卸しは乗っ取りの前提を、監視は乗っ取り後の悪用を、多要素認証は認証情報の窃取後の不正ログインを止める。",
+          "caution": "根本対策はDNSの棚卸しだが、外部サービスの数が多い組織では監視で補う。"
+        }
+      },
+      "presenterNote": "多要素認証だけを選び「ログインは守れた。でも偽サイトで何をされる？（偽の告知、マルウェア配布）」と問いかけ、DNSの片づけが根本対策である理由につなげてください。"
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：解約するときの正しい順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "外部のサービスをやめるときの、正しい片づけの順番に並べ替えてください。",
+          "mechanism": "どの順番なら、案内の先が空き家になる時間がなくなるかを考えます。",
+          "caution": "片づけの順番を、解約の手順書に書いておきましょう。"
+        },
+        "deep": {
+          "conclusion": "外部サービスを廃止する際の作業順序を並べる。",
+          "mechanism": "参照元（DNS）を先に外し、参照先（サービス）を後で解約することで、ぶら下がりの期間をなくす。",
+          "caution": "導入時と同じ台帳で、廃止時の作業も管理する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "自社とは別の、似た名前の偽サイトや、確認コードまでだまし取る手口を考えます。",
+          "caution": "自社の名前を守る対策と、お客さまを守る対策は、範囲が違います。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "自社ドメイン外の類似ドメインと、多要素認証を中継するフィッシングを考える。",
+          "caution": "類似ドメインの監視（D-01参照）と、フィッシングに強い認証方式の採用で受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-cleanup",
+      "name": "DNS設定の台帳管理と、解約時の削除手順",
+      "summary": {
+        "beginner": "DNSの案内を台帳で管理し、外部サービスをやめるときは、先に案内を消してから解約します。",
+        "deep": "DNSレコードを用途・担当・参照先の契約と紐づけて台帳管理し、外部サービス廃止時はレコード削除を先に行う手順にする。定期的に参照先の存在を確認する。"
+      },
+      "targetNodeIds": ["n-dns"],
+      "blocksEdgeIds": ["e-dns-cloud"],
+      "mitigatesStepIds": ["s-attack-claim", "s-attack-phish"],
+      "businessImpact": {
+        "beginner": "サイトを作る・やめるたびに、台帳の記入とDNS担当への依頼が必要になります。",
+        "deep": "マーケティング部門などの外部サービス利用と、DNS管理部門の連携手順が必要になる。棚卸しの工数がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "台帳に載っていない古い設定が残っていれば、同じことが起きます。",
+        "deep": "台帳整備以前のレコードや、手順を経ずに作られたレコードは残りうる。初回の全件棚卸しが必要。"
+      }
+    },
+    {
+      "id": "cm-watch",
+      "name": "自社のサブドメインの外部監視",
+      "summary": {
+        "beginner": "自社の名前のサイトが、知らない内容になっていないかを、外から定期的に確かめます。",
+        "deep": "自社ドメイン配下のサブドメインを外部から定期的に確認し、参照先の不在や想定外のコンテンツ、新たな証明書の発行を検知する。"
+      },
+      "targetNodeIds": ["n-dns"],
+      "blocksEdgeIds": ["e-customer-cloud"],
+      "mitigatesStepIds": ["s-attack-phish"],
+      "businessImpact": {
+        "beginner": "監視の仕組みと、見つかったときにすぐ対応する担当が必要になります。",
+        "deep": "監視サービスの費用と、検知時にDNSレコードを即時に削除できる体制が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "見つけて止めるまでの間に、偽サイトを開いたお客さまがいるかもしれません。",
+        "deep": "検知から削除までの間に偽サイトにアクセスした利用者の被害は防げない。"
+      }
+    },
+    {
+      "id": "cm-mfa",
+      "name": "会員サイトの多要素認証",
+      "summary": {
+        "beginner": "会員サイトのログインに、パスワードのほか、スマホなどでの確認を加えます。",
+        "deep": "会員サイトに多要素認証を導入し、新しい端末からのログインの通知や不審なログインの検知も行う。"
+      },
+      "targetNodeIds": ["n-site"],
+      "blocksEdgeIds": ["e-attacker-site"],
+      "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": {
+        "beginner": "お客さまのログインの手間が増え、問い合わせや離脱が増えることがあります。",
+        "deep": "利用者の操作負担と、認証できなくなった会員の本人確認・復旧の窓口が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "偽サイトで確認コードまでその場でだまし取られると、入られることがあります。",
+        "deep": "確認コードを中継するフィッシングは防げない。フィッシングに強い認証方式で補う。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-cause",
+      "type": "node",
+      "level": 2,
+      "question": "今回の問題の根っこ（片づけ忘れた設定）がある機器はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-dns"],
+      "candidateNodeIds": ["n-dns", "n-cloud", "n-site", "n-customer"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは自社DNSです。",
+          "mechanism": "解約したサービスへの案内を消し忘れたため、攻撃者が自社の名前を使えました。",
+          "caution": "クラウドのサービスは、空いた名前をだれかが使えるという、ふつうの仕組みで動いただけです。"
+        },
+        "deep": {
+          "conclusion": "ぶら下がったCNAMEレコードを持つ自社DNSである。",
+          "mechanism": "自社ドメインと外部のサイト名の結びつけは、自社DNSの管理範囲である。",
+          "caution": "クラウド側の仕様は変えられないため、自社側のレコード管理で対処する。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 3,
+      "question": "外部のWebサービスをやめるときの、正しい片づけの順番に並べ替えてください。",
+      "items": [
+        { "id": "o-cancel", "text": "クラウドのサービスを解約する" },
+        { "id": "o-ledger", "text": "台帳を「廃止済み」に更新する" },
+        { "id": "o-check", "text": "台帳で、そのサービスを指しているDNSの設定を確かめる" },
+        { "id": "o-delete", "text": "DNSの案内（CNAME）を削除する" }
+      ],
+      "answerOrder": ["o-check", "o-delete", "o-cancel", "o-ledger"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "確かめる → 案内を消す → 解約する → 台帳を更新する、の順です。",
+          "mechanism": "先に案内を消しておけば、解約したあとに空き家を案内することがありません。",
+          "caution": "解約を先にすると、案内を消すまでの間に名前を取られることがあります。"
+        },
+        "deep": {
+          "conclusion": "参照の確認 → DNSレコードの削除 → サービスの解約 → 台帳の更新、の順である。",
+          "mechanism": "参照元を先に除去することで、参照先が空く期間をなくす。",
+          "caution": "削除後、キャッシュの有効期限（TTL）が切れるまで旧い応答が残る点も考慮して解約の時期を決める。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-lookalike", "text": "自社とよく似た別のドメインで、偽サイトを作られる" },
+        { "id": "r-dangling", "text": "解約したサービスへの案内が残り、自社の名前を取られる" },
+        { "id": "r-relay", "text": "偽サイトで確認コードまでその場でだまし取られる" },
+        { "id": "r-password", "text": "盗まれたパスワードだけで、会員サイトに入られる" }
+      ],
+      "answerIds": ["r-lookalike", "r-relay"],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「よく似た別のドメイン」と「確認コードのだまし取り」です。",
+          "mechanism": "似たドメインは自社のDNSの外にあり、確認コードの中継は多要素認証をすり抜けます。",
+          "caution": "案内の残りと、パスワードだけでの不正ログインは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、自社ドメイン外の類似ドメインと、多要素認証の中継型フィッシングである。",
+          "mechanism": "DNSの棚卸しと監視は自社ドメイン内に作用し、多要素認証は中継型の攻撃には作用しにくい。",
+          "caution": "類似ドメインの監視と、パスキーなどフィッシングに強い認証方式で受け止める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "外部サービスをやめるときは、先にDNSの案内を消してから解約する。案内だけが残ると、自社の名前を他人に使われる。",
+    "DNSの設定は、用途と担当者と契約を台帳で結びつけて管理する。",
+    "自社の名前のサイトは「アドレスを確かめて」では見分けられない。会員サイトは盗まれたIDだけで入れないようにする。"
+  ]
+}
