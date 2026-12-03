@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "id": "C-07",
+  "theme": "C",
+  "title": "チャットで共有していた管理者パスワードから、基幹サーバーを乗っ取られる",
+  "summary": "情報システム部の担当者たちが、1つの共有の管理者IDのパスワードを社内チャットで共有していた。担当者の1人のチャットのアカウントが乗っ取られ、過去のやり取りからパスワードを見つけられる。基幹サーバーに管理者として入られ、操作の記録まで消される流れを、個人別の管理者IDと貸し出し、パスワード管理ツール、消せない場所への記録で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-cloud", "label": "クラウド", "kind": "cloud", "x": 290, "y": 20, "width": 280, "height": 220 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 290, "y": 260, "width": 280, "height": 240 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 600, "y": 20, "width": 340, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 260, "isAsset": false,
+        "role": { "beginner": "担当者の1人のチャットのIDを、偽のメールでだまし取った攻撃者です。", "deep": "フィッシングで情報システム部の担当者のチャットアカウントを乗っ取った攻撃者。" }
+      },
+      {
+        "id": "n-chat", "label": "社内チャット", "kind": "saas", "zoneId": "z-cloud", "x": 430, "y": 130, "isAsset": false,
+        "role": { "beginner": "社員どうしでやり取りするクラウドのチャットです。過去のやり取りを検索できます。", "deep": "業務用チャット。メッセージの履歴は無期限に保存され、全文検索できる。" },
+        "weaknesses": ["管理者のパスワードが、やり取りの中に残っている"]
+      },
+      {
+        "id": "n-admins", "label": "情報システム部の担当者", "kind": "user", "zoneId": "z-lan", "x": 430, "y": 380, "isAsset": false,
+        "role": { "beginner": "社内のサーバーを管理している担当者たちです。1つの管理者IDを全員で使っています。", "deep": "サーバー管理の担当者群。共有の管理者アカウント（admin）を複数人で利用している。" },
+        "weaknesses": ["1つの管理者IDを、何人もで使い回している"]
+      },
+      {
+        "id": "n-server", "label": "基幹サーバー", "kind": "server", "zoneId": "z-server", "x": 770, "y": 130, "isAsset": true,
+        "role": { "beginner": "受発注や会計など、会社の大事な仕事を動かしているサーバーです。守りたい大切なものです。", "deep": "基幹業務システムのサーバー。共有の管理者アカウントで管理されている。本シナリオの資産。" }
+      },
+      {
+        "id": "n-log", "label": "操作の記録", "kind": "server", "zoneId": "z-server", "x": 770, "y": 390, "isAsset": false,
+        "role": { "beginner": "サーバーでだれが何をしたかを記録している場所です。", "deep": "サーバーの操作ログ。同じサーバー内に保存され、管理者権限で削除できる。" },
+        "weaknesses": ["管理者なら、記録を消せる"]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-admins-chat", "from": "n-admins", "to": "n-chat", "protocol": "メッセージ", "label": "パスワードを共有",
+        "description": { "beginner": "担当者たちが、チャットで管理者のパスワードを教え合う流れです。", "deep": "共有アカウントのパスワードのチャットでの共有。変更のたびに投稿され、履歴に残る。" }
+      },
+      {
+        "id": "e-attacker-chat", "from": "n-attacker", "to": "n-chat", "protocol": "HTTPS", "port": "443/TCP", "label": "乗っ取ったIDで検索",
+        "description": { "beginner": "攻撃者が、乗っ取った担当者のIDでチャットに入り、過去のやり取りを検索する道です。", "deep": "乗っ取ったアカウントでのチャットへのアクセスと、「パスワード」などの語による履歴の検索。" }
+      },
+      {
+        "id": "e-admins-server", "from": "n-admins", "to": "n-server", "protocol": "管理用の接続", "label": "管理作業",
+        "description": { "beginner": "担当者が、共有の管理者IDでサーバーを管理する道です。", "deep": "共有アカウントによるサーバーへの管理アクセス。だれが操作したかは記録上区別できない。" }
+      },
+      {
+        "id": "e-attacker-server", "from": "n-attacker", "to": "n-server", "protocol": "管理用の接続（VPN経由）", "label": "共有の管理者IDで入る",
+        "description": { "beginner": "攻撃者が、見つけたパスワードで、管理者としてサーバーに入る道です。", "deep": "乗っ取った担当者のリモートアクセスを経由した、共有管理者アカウントでのログイン。" }
+      },
+      {
+        "id": "e-server-log", "from": "n-server", "to": "n-log", "protocol": "記録", "label": "操作を記録",
+        "description": { "beginner": "サーバーの操作が、記録の場所に書き込まれる道です。", "deep": "操作ログの書き込み。同一サーバー上にあり、管理者が改変・削除できる。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "みんなで使う1つの管理者ID",
+      "highlight": { "nodeIds": ["n-admins", "n-chat", "n-server"], "edgeIds": ["e-admins-chat", "e-admins-server"] },
+      "explanation": {
+        "beginner": { "conclusion": "担当者たちは、1つの管理者IDを全員で使い、パスワードをチャットで教え合っています。", "mechanism": "担当者 → チャット（パスワードを共有）、担当者 → 基幹サーバー（共有の管理者IDで作業）。", "caution": "だれが作業しても、記録には同じ「管理者」としか残りません。" },
+        "deep": { "conclusion": "共有の特権アカウントが、パスワードをチャットで共有する運用で使われている。", "mechanism": "担当者 → チャット（共有）、担当者 → 基幹サーバー（共有アカウント）。個人の特定ができない。", "caution": "共有アカウントは、漏えい経路が増え、操作者を特定できず、退職時の変更も漏れやすい。" }
+      }
+    },
+    {
+      "id": "s-attack-read", "kind": "attack", "level": 2, "title": "乗っ取ったチャットで、パスワードを検索される",
+      "highlight": { "nodeIds": ["n-attacker", "n-chat"], "edgeIds": ["e-attacker-chat"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、乗っ取った担当者のIDでチャットに入り、「パスワード」と検索して見つけ出します。", "mechanism": "攻撃者 → 社内チャット。何年も前のやり取りまで、すぐに出てきます。", "caution": "チャットは便利な「金庫」ではありません。" },
+        "deep": { "conclusion": "乗っ取られたチャットアカウントで履歴を検索され、共有アカウントのパスワードを入手される。", "mechanism": "攻撃者 → チャット（443/TCP）。全文検索により、過去に共有された認証情報が容易に見つかる。", "caution": "チャットやメールに残った認証情報は、アカウントが1つ乗っ取られるだけで漏れる。" }
+      }
+    },
+    {
+      "id": "s-attack-login", "kind": "attack", "level": 2, "title": "管理者として、基幹サーバーに入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-server"], "edgeIds": ["e-attacker-server"] },
+      "explanation": {
+        "beginner": { "conclusion": "見つけたパスワードで、管理者として基幹サーバーに入り、設定を変えたりデータを持ち出したりします。", "mechanism": "攻撃者 → 基幹サーバー。いつもの「管理者」のログインなので、だれも不思議に思いません。", "caution": "共有のIDだと、ふだんとちがう人が使っても見分けられません。" },
+        "deep": { "conclusion": "共有の特権アカウントで基幹サーバーに侵入される。", "mechanism": "攻撃者 → 基幹サーバー（管理用の接続）。共有アカウントは利用者が一定でないため、異常の検知が難しい。", "caution": "特権アカウントの侵害は、システム全体の侵害と同義である。" }
+      }
+    },
+    {
+      "id": "s-attack-erase", "kind": "attack", "level": 2, "title": "操作の記録を消される",
+      "highlight": { "nodeIds": ["n-attacker", "n-server", "n-log"], "edgeIds": ["e-attacker-server", "e-server-log"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、管理者の力で、自分がしたことの記録を消してしまいます。", "mechanism": "攻撃者 → 基幹サーバー → 操作の記録。記録が同じサーバーにあり、管理者なら消せました。", "caution": "記録がなければ、何をされたのかを調べられません。" },
+        "deep": { "conclusion": "管理者権限で操作ログを削除され、侵害の調査を妨げられる。", "mechanism": "攻撃者 → 基幹サーバー → 同一サーバー上のログ。特権で改変・削除が可能だった。", "caution": "ログを守る対象と同じ場所・同じ権限で管理すると、証拠として機能しない。" }
+      }
+    },
+    {
+      "id": "s-quiz-why", "kind": "quiz", "level": 2, "title": "確認：共有IDの問題",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-why",
+      "explanation": {
+        "beginner": { "conclusion": "管理者IDを何人もで共有することの問題を、すべて選んでください。", "mechanism": "漏れやすさ、記録、人の入れ替わりの3つの観点で考えます。", "caution": "便利さの裏に、いくつもの弱点があります。" },
+        "deep": { "conclusion": "共有の特権アカウントの問題点をすべて選ぶ。", "mechanism": "漏えい経路、説明責任（操作者の特定）、ライフサイクル管理の観点で考える。", "caution": "どうしても共有が必要なアカウントは、貸し出し方式で管理する。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "一人ひとりのIDで、使うときだけ、記録は別の場所に",
+      "highlight": { "nodeIds": ["n-server", "n-log", "n-chat"], "edgeIds": [] },
+      "countermeasureIds": ["cm-pam", "cm-vault", "cm-log"],
+      "explanation": {
+        "beginner": { "conclusion": "管理者IDは一人ずつ分けて貸し出し、パスワードは専用の道具で扱い、記録は消せない場所に送ります。", "mechanism": "1つめは侵入を、2つめはパスワードの漏れを、3つめは記録の消去を防ぎます。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "個人別の特権IDと貸し出し（特権ID管理）、パスワード管理ツール、ログの外部転送と改ざん防止を組み合わせる。", "mechanism": "特権ID管理は不正な特権ログインを、管理ツールは認証情報の流出を、外部ログは証跡の消去を防ぐ。", "caution": "特権の利用は、申請・承認・記録・事後確認の一連の流れで管理する。" }
+      },
+      "presenterNote": "ログの外部転送だけを選び「記録は残る。でも、侵入されたこと自体は防げた？」と問いかけ、記録は「調べられる」ための対策であることを説明してください。"
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "正しく管理者のIDを借りた人や、そのPCが狙われる場合を考えます。", "caution": "記録は、あとで調べるために役立ちます。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "正規に貸し出された特権の悪用と、管理端末の侵害を考える。", "caution": "承認者による確認、操作の録画、管理専用端末で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-pam", "name": "管理者IDを一人ひとりに分け、使うときだけ貸し出す",
+      "summary": { "beginner": "管理者のIDを担当者ごとに分け、作業のときだけ申請して使えるようにします。使うたびにパスワードが変わります。", "deep": "特権IDを個人に紐づけ、作業時のみ承認を経て貸し出す。貸し出しごとにパスワードを自動変更し、多要素認証を必須とする。" },
+      "targetNodeIds": ["n-server"], "blocksEdgeIds": ["e-attacker-server"], "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": { "beginner": "急ぎの作業でも、申請と承認の手間がかかります。夜間の障害対応の手順も決めておく必要があります。", "deep": "特権ID管理の仕組みの導入費用と、緊急時の貸し出し手順の整備が必要になる。" },
+      "residualRisk": { "beginner": "正しく借りた担当者が悪いことをしたり、その人のPCが乗っ取られたりすると防げません。", "deep": "正規に貸し出された特権の悪用や、貸し出し中の管理端末の侵害は防げない。" }
+    },
+    {
+      "id": "cm-vault", "name": "パスワードはチャットに書かず、専用の道具で扱う",
+      "summary": { "beginner": "パスワードは、チャットやメールではなく、パスワード管理の道具の中だけで受け渡します。過去の書き込みも探して消し、パスワードを変えます。", "deep": "認証情報の共有はパスワード管理ツールに限定し、チャットやメールでの共有を禁止する。既存の履歴を検索して削除し、該当パスワードを変更する。" },
+      "targetNodeIds": ["n-chat"], "blocksEdgeIds": [], "mitigatesStepIds": ["s-attack-read"],
+      "businessImpact": { "beginner": "道具の導入費用と、使い方を覚える手間がかかります。", "deep": "ツールの費用と、利用ルールの周知が必要。チャットの履歴の点検も定期的に行う。" },
+      "residualRisk": { "beginner": "うっかりチャットに書いてしまう人がいれば、漏れます。", "deep": "ルール違反の書き込みは残りうる。チャットのDLPで検知する。" }
+    },
+    {
+      "id": "cm-log", "name": "操作の記録を、管理者でも消せない別の場所に送る",
+      "summary": { "beginner": "サーバーの操作の記録を、すぐに別の場所に送って保管し、サーバーの管理者でも消せないようにします。", "deep": "操作ログをリアルタイムでSIEMなど別系統の基盤に転送し、改ざん防止の設定で保管する。ログ基盤の管理者はサーバー管理者と分ける。" },
+      "targetNodeIds": ["n-log"], "blocksEdgeIds": [], "mitigatesStepIds": ["s-attack-erase"],
+      "businessImpact": { "beginner": "記録を保管する場所の費用と、管理する担当を分ける必要があります。", "deep": "ログ基盤の費用と保管容量、職務の分離に伴う体制の整備が必要になる。" },
+      "residualRisk": { "beginner": "記録は残りますが、侵入されること自体は防げません。", "deep": "ログは事後の調査を可能にするが、侵入や操作自体は防がない。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why", "type": "multiple", "level": 2,
+      "question": "管理者IDを何人もで共有することの問題を、すべて選んでください。",
+      "choices": [
+        { "id": "w-leak", "text": "パスワードを教え合うので、漏れる場所が増える" },
+        { "id": "w-who", "text": "記録を見ても、だれが操作したのか分からない" },
+        { "id": "w-leave", "text": "担当者が辞めるたびにパスワードを変える必要があり、忘れやすい" },
+        { "id": "w-slow", "text": "サーバーの動きが遅くなる" }
+      ],
+      "answerIds": ["w-leak", "w-who", "w-leave"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「漏れる場所が増える」「だれが操作したか分からない」「辞めたときに変え忘れる」の3つです。", "mechanism": "1つのIDを何人もで使うと、守るのも、調べるのも、片づけるのも難しくなります。", "caution": "サーバーの速さとは関係ありません。" },
+        "deep": { "conclusion": "漏えい経路の増加、説明責任の欠如、ライフサイクル管理の困難さが該当する。", "mechanism": "共有アカウントは、利用者の特定と変更の管理を構造的に難しくする。", "caution": "個人別のアカウントと貸し出しで、これらを同時に解決する。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-insider", "text": "正しく管理者IDを借りた担当者が、わざと不正な操作をする" },
+        { "id": "r-chat", "text": "チャットの過去のやり取りから、管理者のパスワードを見つけられる" },
+        { "id": "r-pc", "text": "管理者IDを借りている最中の担当者のPCを乗っ取られる" },
+        { "id": "r-erase", "text": "攻撃者に、操作の記録を消される" }
+      ],
+      "answerIds": ["r-insider", "r-pc"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「借りた担当者の不正」と「借りている最中のPCの乗っ取り」です。", "mechanism": "どちらも、正しく借りた管理者の力が、悪く使われる場合です。", "caution": "チャットからのパスワードの漏れと、記録の消去は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、正規の特権の悪用と、貸し出し中の管理端末の侵害である。", "mechanism": "3つの対策は特権の取得経路と証跡に作用し、正規に取得された特権には作用しない。", "caution": "操作の録画と事後の確認、管理専用の端末で受け止める。消せない記録が抑止にもなる。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "管理者のIDは一人ひとりに分け、使うときだけ貸し出す。みんなで1つのIDを使わない。",
+    "パスワードをチャットやメールに書かない。履歴は、乗っ取られれば検索される。",
+    "操作の記録は、管理者でも消せない別の場所に送る。"
+  ]
+}

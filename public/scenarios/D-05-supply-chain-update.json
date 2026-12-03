@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "D-05",
+  "theme": "D",
+  "title": "いつも使っているソフトの「正規の更新」に、マルウェアが混ぜられる",
+  "summary": "社内の全PCで使っている資産管理ソフトの開発元が攻撃され、正規の更新プログラムにマルウェアが混ぜられる（サプライチェーン攻撃）。自動更新で全PCに配られ、外部の攻撃者のサーバーと通信して社内の資料を送り出す流れを、段階的な更新の適用、外向きの通信の制限、端末の振る舞いの監視で受け止める。",
+  "levels": [2, 3],
+  "estimatedMinutes": 20,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-vendor", "label": "ソフトの開発元", "kind": "cloud", "x": 290, "y": 20, "width": 260, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 580, "y": 20, "width": 360, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 260, "isAsset": false,
+        "role": { "beginner": "ねらった会社ではなく、その会社が使っているソフトの開発元を先に攻撃する攻撃者です。", "deep": "ソフトウェアの開発・配布の過程に侵入し、正規の更新を通じて多数の利用組織に侵入する攻撃者。" }
+      },
+      {
+        "id": "n-vendor", "label": "開発元の配布サーバー", "kind": "server", "zoneId": "z-vendor", "x": 420, "y": 130, "isAsset": false,
+        "role": { "beginner": "ソフトの開発元が、更新プログラムを配っているサーバーです。", "deep": "開発元のビルド・配布基盤。ここで作られた更新は開発元の正規の署名を持つ。" }
+      },
+      {
+        "id": "n-mgmt", "label": "資産管理サーバー", "kind": "server", "zoneId": "z-lan", "x": 680, "y": 130, "isAsset": false,
+        "role": { "beginner": "社内の全PCを管理するソフトのサーバーです。更新が来ると、全PCに自動で配ります。", "deep": "資産管理ソフトの社内サーバー。開発元の更新を取得し、全端末に一斉に配信する。強い権限で端末を操作できる。" },
+        "weaknesses": ["届いた更新を、すぐに全PCに配る"]
+      },
+      {
+        "id": "n-pcs", "label": "社内の全PC", "kind": "pc", "zoneId": "z-lan", "x": 680, "y": 390, "isAsset": false,
+        "role": { "beginner": "社員が使っているPCです。資産管理ソフトが入っています。", "deep": "全社の業務端末。資産管理ソフトのエージェントが管理者権限で動作している。" },
+        "weaknesses": ["インターネットのどこへでも通信できる"]
+      },
+      {
+        "id": "n-file", "label": "ファイルサーバー", "kind": "server", "zoneId": "z-lan", "x": 860, "y": 260, "isAsset": true,
+        "role": { "beginner": "社内の資料が入っている共有フォルダです。守りたい大切なデータです。", "deep": "全社の共有フォルダ。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-vendor", "from": "n-attacker", "to": "n-vendor", "protocol": "侵入", "label": "開発元に侵入",
+        "description": { "beginner": "攻撃者が、ソフトの開発元に入り込み、更新プログラムにマルウェアを混ぜる流れです。", "deep": "開発元のビルド環境への侵入と、更新プログラムへの不正なコードの混入。" }
+      },
+      {
+        "id": "e-vendor-mgmt", "from": "n-vendor", "to": "n-mgmt", "protocol": "HTTPS（更新の取得）", "port": "443/TCP", "label": "正規の更新",
+        "description": { "beginner": "資産管理サーバーが、開発元から更新プログラムを受け取る道です。", "deep": "正規の配布経路による更新の取得。署名は正当で、改ざんとして検知されない。" }
+      },
+      {
+        "id": "e-mgmt-pcs", "from": "n-mgmt", "to": "n-pcs", "protocol": "更新の配信", "label": "全PCに自動配信",
+        "description": { "beginner": "資産管理サーバーが、受け取った更新を全PCに配る道です。", "deep": "社内の全端末への一斉配信。管理者権限で導入される。" }
+      },
+      {
+        "id": "e-pcs-attacker", "from": "n-pcs", "to": "n-attacker", "protocol": "HTTPS", "port": "443/TCP", "label": "外へ通信（C2）",
+        "description": { "beginner": "感染したPCが、攻撃者のサーバーと連絡を取り、命令を受けたり資料を送ったりする道です。", "deep": "C2サーバーとの通信。正規のクラウドサービスに似せた通信で、目立たない。" }
+      },
+      {
+        "id": "e-pcs-file", "from": "n-pcs", "to": "n-file", "protocol": "SMB", "port": "445/TCP", "label": "共有フォルダ",
+        "description": { "beginner": "PCから共有フォルダの資料を集める道です。", "deep": "感染端末からファイルサーバーへのアクセス。利用者の権限で資料を収集する。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "「信頼している相手」からの更新",
+      "highlight": { "nodeIds": ["n-vendor", "n-mgmt", "n-pcs"], "edgeIds": ["e-vendor-mgmt", "e-mgmt-pcs"] },
+      "explanation": {
+        "beginner": { "conclusion": "いつも使っているソフトの更新は、開発元から届き、社内の全PCに自動で配られます。", "mechanism": "開発元 → 資産管理サーバー → 全PC。更新は「安全にするためのもの」として信頼されています。", "caution": "信頼している道は、攻撃者にとっても便利な道です。" },
+        "deep": { "conclusion": "開発元の正規の更新が、検証なしに全端末へ自動配信される。", "mechanism": "開発元 → 資産管理サーバー（443/TCP）→ 全端末（管理者権限）。署名の検証は正当性を示す。", "caution": "署名は「開発元が作った」ことを示すが、「中身が安全」であることは保証しない。" }
+      }
+    },
+    {
+      "id": "s-attack-vendor", "kind": "attack", "level": 2, "title": "開発元が攻撃され、更新にマルウェアが混ぜられる",
+      "highlight": { "nodeIds": ["n-attacker", "n-vendor"], "edgeIds": ["e-attacker-vendor"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、ソフトの開発元に入り込み、正規の更新プログラムにマルウェアを混ぜます。", "mechanism": "攻撃者 → 開発元の配布サーバー。開発元の正しい署名が付いたまま配られます。", "caution": "自社は何もまちがえていません。それでも被害にあいます。" },
+        "deep": { "conclusion": "開発元のビルド過程に侵入され、正規の署名付き更新に不正なコードが混入される。", "mechanism": "攻撃者 → 開発元のビルド・配布基盤。署名の前に混入されるため、署名は正当になる。", "caution": "1つの開発元の侵害が、そのソフトを使う全組織への侵入になる。" }
+      },
+      "residualRisk": { "beginner": "ほかの会社（開発元）が攻撃されることは、自社では止められません。入ってきたあとの動きで受け止めます。", "deep": "開発元の侵害は自社の管理外である。導入の段階的な適用、外部通信の制限、振る舞いの検知で影響を限定する。" }
+    },
+    {
+      "id": "s-attack-deliver", "kind": "attack", "level": 2, "title": "自動更新で、全PCに一斉に配られる",
+      "highlight": { "nodeIds": ["n-vendor", "n-mgmt", "n-pcs"], "edgeIds": ["e-vendor-mgmt", "e-mgmt-pcs"] },
+      "explanation": {
+        "beginner": { "conclusion": "マルウェア入りの更新が、資産管理サーバーから社内の全PCに一斉に配られます。", "mechanism": "開発元 → 資産管理サーバー → 全PC。いつもの更新と同じなので、だれも疑いません。", "caution": "1台ずつではなく、全部のPCが同時に感染します。" },
+        "deep": { "conclusion": "改ざんされた更新が、資産管理の配信機能で全端末に管理者権限で導入される。", "mechanism": "開発元 → 資産管理サーバー → 全端末。正規の配信のため、端末側の対策も許可しやすい。", "caution": "管理ツールは、侵害されると最も効率のよい攻撃基盤になる。" }
+      }
+    },
+    {
+      "id": "s-attack-c2", "kind": "attack", "level": 2, "title": "外の攻撃者と連絡し、資料を送り出す",
+      "highlight": { "nodeIds": ["n-pcs", "n-attacker", "n-file"], "edgeIds": ["e-pcs-attacker", "e-pcs-file"] },
+      "explanation": {
+        "beginner": { "conclusion": "感染したPCは、外の攻撃者のサーバーと連絡を取り、共有フォルダの資料を集めて送り出します。", "mechanism": "全PC → 攻撃者（命令を受ける）、全PC → ファイルサーバー（資料を集める）。", "caution": "通信はふつうのWebの通信にまぎれていて、目立ちません。" },
+        "deep": { "conclusion": "感染端末がC2サーバーと通信し、指示に従って共有フォルダの資料を窃取する。", "mechanism": "端末 → C2（443/TCP）、端末 → ファイルサーバー（445/TCP）。端末から外部への通信が無制限だった。", "caution": "多くの攻撃は外部との通信を必要とする。出口の制御と監視は、侵入後に効く数少ない対策である。" }
+      }
+    },
+    {
+      "id": "s-quiz-sign", "kind": "quiz", "level": 2, "title": "確認：正しい署名の意味",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-sign",
+      "explanation": {
+        "beginner": { "conclusion": "更新プログラムに開発元の正しい署名が付いていることが、何を意味するかを選んでください。", "mechanism": "署名は、だれが作ったかを示すものです。", "caution": "「本物」と「安全」は、同じではありません。" },
+        "deep": { "conclusion": "コード署名が保証する内容を選ぶ。", "mechanism": "真正性・完全性と、安全性の違いに注目する。", "caution": "署名の前に混入されたコードは、署名によっては検出されない。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "少しずつ配る・外への道を絞る・おかしな動きに気づく",
+      "highlight": { "nodeIds": ["n-mgmt", "n-pcs"], "edgeIds": [] },
+      "countermeasureIds": ["cm-stage", "cm-egress", "cm-edr"],
+      "explanation": {
+        "beginner": { "conclusion": "更新はまず一部のPCで試してから全体に配り、PCから外への通信を決まった相手だけにし、PCのおかしな動きを見張ります。", "mechanism": "どれも、更新そのものは信じたうえで、入ってきたあとの被害を小さくする対策です。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "段階的な更新の適用、外向き通信の許可リスト化、EDRによる振る舞いの検知を組み合わせる。", "mechanism": "段階適用は影響範囲を、通信制限はC2と送出を、EDRは不審な振る舞いを捉える。", "caution": "サプライチェーン攻撃は入口で止めにくいため、侵入を前提とした多層防御で受け止める。" }
+      },
+      "presenterNote": "段階的な適用だけを選び「試したPCで何も起きなかったら（潜伏型）？」と問いかけ、出口の制御と振る舞いの監視の意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "しばらくおとなしくしている攻撃や、許可した相手を使う攻撃を考えます。", "caution": "使っているソフトの一覧を持っておくと、事件が公表されたときにすぐ確かめられます。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "検証期間を超える潜伏と、許可された通信先の悪用を考える。", "caution": "ソフトウェアの資産台帳（SBOMを含む）と、委託先・開発元のセキュリティ評価で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-stage", "name": "更新は一部のPCで試してから、段階的に配る",
+      "summary": { "beginner": "届いた更新は、まず少数のPCに配って様子を見てから、全体に配ります。", "deep": "更新の配信を検証用の端末群から段階的に拡大し、異常があれば配信を停止できるようにする。" },
+      "targetNodeIds": ["n-mgmt"], "blocksEdgeIds": ["e-mgmt-pcs"], "mitigatesStepIds": ["s-attack-deliver"],
+      "businessImpact": { "beginner": "急ぎの修正でも、全部のPCに行き渡るまで時間がかかります。", "deep": "緊急の脆弱性修正の適用が遅れるリスクとの両立が必要。緊急時の手順を別に定める。" },
+      "residualRisk": { "beginner": "しばらく何もしないで隠れているマルウェアは、試しても気づけません。", "deep": "検証期間中に活動しない潜伏型の不正なコードは、段階適用では検出できない。" }
+    },
+    {
+      "id": "cm-egress", "name": "PCから外への通信を、決まった相手だけにする",
+      "summary": { "beginner": "PCからインターネットへの通信は、プロキシを通し、仕事で使う決まった相手だけを許します。", "deep": "端末からの外向き通信をプロキシ経由に限定し、許可リストとカテゴリ制御で未知の宛先への通信を遮断・記録する。" },
+      "targetNodeIds": ["n-pcs"], "blocksEdgeIds": ["e-pcs-attacker"], "mitigatesStepIds": ["s-attack-c2"],
+      "businessImpact": { "beginner": "新しいWebサービスを使うたびに、許可の申請が必要になります。", "deep": "許可リストの保守と申請対応の負荷が増える。業務の利便性とのバランスが必要。" },
+      "residualRisk": { "beginner": "攻撃者が、許可されている有名なクラウドサービスを使って連絡すると、止められません。", "deep": "許可済みの正規クラウドサービスを経由するC2や持ち出しは通過しうる。" }
+    },
+    {
+      "id": "cm-edr", "name": "PCのおかしな動きを見張る（EDR）",
+      "summary": { "beginner": "PCの中の動きを記録・監視し、ふだんとちがう大量のファイル収集などを見つけたら、そのPCを切り離します。", "deep": "EDRで端末の振る舞いを監視し、正規のソフトのプロセスであっても不審な挙動（大量のファイル読み取り、未知の通信）を検知して隔離する。" },
+      "targetNodeIds": ["n-pcs"], "blocksEdgeIds": ["e-pcs-file"], "mitigatesStepIds": ["s-attack-c2"],
+      "businessImpact": { "beginner": "監視の仕組みの費用と、知らせが来たときに対応する担当が必要です。", "deep": "製品の費用と、アラートに即応する運用（SOC）が必要になる。" },
+      "residualRisk": { "beginner": "正しいソフトのふりをした、とても目立たない動きは見逃すことがあります。", "deep": "正規のプロセスに紛れた低頻度の活動は、検知の閾値を下回りうる。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-sign", "type": "single", "level": 2,
+      "question": "更新プログラムに、開発元の正しい署名が付いていることは、何を意味しますか。",
+      "choices": [
+        { "id": "c-origin", "text": "開発元が作り、途中で書き換えられていないこと" },
+        { "id": "c-safe", "text": "中身にマルウェアが入っていないこと" },
+        { "id": "c-tested", "text": "自社の環境で動作確認が済んでいること" },
+        { "id": "c-free", "text": "無料で使ってよいこと" }
+      ],
+      "answerId": "c-origin",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「開発元が作り、途中で書き換えられていないこと」です。", "mechanism": "開発元の中でマルウェアが混ぜられると、署名は正しいまま配られます。", "caution": "署名は「本物」の証明であって、「安全」の証明ではありません。" },
+        "deep": { "conclusion": "正解は、作成者の真正性と配布経路上での完全性である。", "mechanism": "署名は署名時点のデータを保証し、署名前の混入や開発元の意図しないコードは区別しない。", "caution": "署名の検証は必要だが、それだけで更新の安全性を判断しない。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-sleep", "text": "数週間おとなしくしてから動き出すマルウェアが、全PCに配られる" },
+        { "id": "r-all", "text": "届いた更新が、試さずにすぐ全PCに配られる" },
+        { "id": "r-cloud", "text": "許可されている有名なクラウドサービスを使って、資料を送り出される" },
+        { "id": "r-c2", "text": "PCが、知らない外部のサーバーと自由に通信する" }
+      ],
+      "answerIds": ["r-sleep", "r-cloud"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「しばらく隠れているマルウェア」と「許可されたクラウドサービスの悪用」です。", "mechanism": "どちらも、試す期間や許可の範囲をすり抜ける動き方です。", "caution": "試さずに全体に配ることと、知らない相手との自由な通信は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、潜伏型のコードと、許可済みの正規サービスの悪用である。", "mechanism": "3つの対策は、検証期間・許可リスト・検知閾値の範囲で作用する。", "caution": "ソフトウェアの台帳、開発元の評価、事件公表時の迅速な影響確認（E-07参照）で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "攻撃者は、ねらった会社ではなく、その会社が信頼している取引先やソフトを先に攻撃することがある。",
+    "正しい署名は「本物」の証明であって、「安全」の証明ではない。",
+    "入口で止めにくい攻撃は、少しずつ配る、外への道を絞る、おかしな動きに気づく、で受け止める。"
+  ]
+}

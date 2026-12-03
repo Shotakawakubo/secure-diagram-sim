@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "id": "B-07",
+  "theme": "B",
+  "title": "口コミ欄に仕込まれたスクリプトで、会員のログイン状態を盗まれる",
+  "summary": "会員サイトの口コミ欄に、攻撃者が悪いスクリプトを書き込む（クロスサイトスクリプティング）。口コミを見た会員のブラウザーでスクリプトが動き、ログイン状態を表すCookieが攻撃者に送られ、なりすまされる流れを、出力時の無害化、Cookieの保護、重要な操作の前の再認証で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 620, "y": 20, "width": 320, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 110, "isAsset": false,
+        "role": { "beginner": "口コミ欄に、文章のふりをした悪いプログラムを書き込む攻撃者です。", "deep": "利用者が投稿できる欄にスクリプトを埋め込み、閲覧者のブラウザーで実行させようとする攻撃者。" }
+      },
+      {
+        "id": "n-collect", "label": "攻撃者の受信サーバー", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 260, "isAsset": false,
+        "role": { "beginner": "盗んだログイン状態の情報を受け取るために、攻撃者が用意したサーバーです。", "deep": "スクリプトが送信するセッションCookieを収集する攻撃者のサーバー。" }
+      },
+      {
+        "id": "n-member", "label": "会員のブラウザー", "kind": "user", "zoneId": "z-internet", "x": 140, "y": 410, "isAsset": false,
+        "role": { "beginner": "会員サイトにログインしたまま、口コミを読んでいる会員のブラウザーです。", "deep": "ログイン済みの会員のブラウザー。会員サイトのセッションCookieを保持している。" }
+      },
+      {
+        "id": "n-web", "label": "会員サイト", "kind": "server", "zoneId": "z-dmz", "x": 440, "y": 260, "isAsset": false,
+        "role": { "beginner": "商品の口コミを書いたり読んだりできる会員サイトです。", "deep": "口コミ機能を持つ会員サイト。投稿内容を加工せずにHTMLとして出力している。" },
+        "weaknesses": ["書き込まれた内容を、そのままページに表示する", "ログイン状態のCookieを、スクリプトから読める"]
+      },
+      {
+        "id": "n-db", "label": "会員情報DB", "kind": "database", "zoneId": "z-server", "x": 780, "y": 260, "isAsset": true,
+        "role": { "beginner": "会員の住所や購入の履歴、登録したカードの情報などが入っています。", "deep": "会員の個人情報と購入履歴を保持するDB。ログイン状態の会員は自分の情報を閲覧・変更できる。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-web", "from": "n-attacker", "to": "n-web", "protocol": "HTTPS", "port": "443/TCP", "label": "口コミに埋め込む",
+        "description": { "beginner": "攻撃者が、口コミのふりをして悪いスクリプトを書き込む道です。", "deep": "スクリプトを含む口コミの投稿。入力としては正常に受け付けられる。" }
+      },
+      {
+        "id": "e-web-db", "from": "n-web", "to": "n-db", "protocol": "SQL", "port": "5432/TCP",
+        "description": { "beginner": "会員サイトが、口コミや会員の情報を保存したり読み出したりする道です。", "deep": "Webアプリと会員情報DBの間の通信。" }
+      },
+      {
+        "id": "e-member-web", "from": "n-member", "to": "n-web", "protocol": "HTTPS", "port": "443/TCP", "label": "口コミを見る",
+        "description": { "beginner": "会員が、口コミのページを開く道です。悪いスクリプトもいっしょに届きます。", "deep": "閲覧者へのページの配信。埋め込まれたスクリプトが会員サイトの一部として実行される。" }
+      },
+      {
+        "id": "e-member-collect", "from": "n-member", "to": "n-collect", "protocol": "HTTPS", "label": "Cookieが送られる",
+        "description": { "beginner": "会員のブラウザーで動いたスクリプトが、ログイン状態の情報を攻撃者に送る道です。", "deep": "スクリプトがセッションCookieを読み取り、攻撃者のサーバーへ送信する。" }
+      },
+      {
+        "id": "e-collect-web", "from": "n-collect", "to": "n-web", "protocol": "HTTPS", "port": "443/TCP", "label": "盗んだCookieで入る",
+        "description": { "beginner": "攻撃者が、盗んだログイン状態の情報を使い、会員になりすまして入る道です。", "deep": "窃取したセッションCookieによるなりすまし。パスワードも多要素認証も経ずに認証済みとして扱われる。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "ログイン状態は「入場券」で続いている",
+      "highlight": { "nodeIds": ["n-member", "n-web", "n-db"], "edgeIds": ["e-member-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "会員がログインすると、ブラウザーに「入場券」が渡され、それを見せるたびにログイン中と扱われます。", "mechanism": "会員のブラウザー → 会員サイト → 会員情報DB。入場券は、Cookieという小さなメモに入っています。", "caution": "入場券を持っていれば、パスワードを知らなくても会員として扱われます。" },
+        "deep": { "conclusion": "ログイン状態はセッションCookieによって維持されている。", "mechanism": "ブラウザー → Webアプリ（443/TCP）→ DB。Cookieを提示するリクエストは認証済みとして処理される。", "caution": "セッションCookieは、認証を経た後の事実上の認証情報である。" }
+      }
+    },
+    {
+      "id": "s-attack-post", "kind": "attack", "level": 2, "title": "口コミのふりをして、スクリプトを書き込む",
+      "highlight": { "nodeIds": ["n-attacker", "n-web", "n-db"], "edgeIds": ["e-attacker-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、口コミの文章に、悪いプログラム（スクリプト）を混ぜて書き込みます。", "mechanism": "攻撃者 → 会員サイト → データベース。書き込みは、ふつうの口コミとして保存されます。", "caution": "書き込むこと自体は、会員ならだれでもできます。" },
+        "deep": { "conclusion": "スクリプトを含む口コミが投稿され、保存される（格納型XSS）。", "mechanism": "攻撃者 → Webアプリ → DB。入力の段階では正常な文字列として受理される。", "caution": "保存された攻撃は、そのページを開くすべての閲覧者に作用する。" }
+      },
+      "residualRisk": { "beginner": "どんな文字を書き込まれるかは止められません。表示するときに無害にして受け止めます。", "deep": "入力内容の制御には限界がある。出力時のエスケープで、保存された内容がスクリプトとして動かないようにする。" }
+    },
+    {
+      "id": "s-attack-run", "kind": "attack", "level": 2, "title": "見た会員のブラウザーで動き、入場券を送ってしまう",
+      "highlight": { "nodeIds": ["n-member", "n-web", "n-collect"], "edgeIds": ["e-member-web", "e-member-collect"] },
+      "explanation": {
+        "beginner": { "conclusion": "口コミを開いた会員のブラウザーで、スクリプトが動き、入場券を攻撃者に送ります。", "mechanism": "会員のブラウザー → 会員サイト、→ 攻撃者の受信サーバー。会員は口コミを読んだだけです。", "caution": "画面には何も変わったことは表示されないので、会員は気づきません。" },
+        "deep": { "conclusion": "閲覧者のブラウザーでスクリプトが実行され、セッションCookieを外部へ送信される。", "mechanism": "ブラウザー → Webアプリ（ページ取得）→ 攻撃者のサーバー（Cookie送信）。スクリプトは会員サイトの権限で動く。", "caution": "スクリプトは会員サイトの一部として動くため、ブラウザーの同一オリジンの制約で守られない。" }
+      }
+    },
+    {
+      "id": "s-attack-hijack", "kind": "attack", "level": 2, "title": "盗んだ入場券で、会員になりすます",
+      "highlight": { "nodeIds": ["n-collect", "n-web", "n-db"], "edgeIds": ["e-collect-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、盗んだ入場券を使い、会員として住所を見たり、届け先を変えて買い物をしたりします。", "mechanism": "攻撃者 → 会員サイト → 会員情報DB。パスワードも確認コードも聞かれません。", "caution": "ログインのときの多要素認証は、入場券を盗まれると役に立ちません。" },
+        "deep": { "conclusion": "窃取したCookieでセッションを乗っ取られ、個人情報の閲覧や不正な購入をされる。", "mechanism": "攻撃者 → Webアプリ → DB。セッションは有効なため、追加の認証なしで会員として処理される。", "caution": "多要素認証はログイン時点の保護であり、確立したセッションの窃取には作用しない。" }
+      }
+    },
+    {
+      "id": "s-quiz-order", "kind": "quiz", "level": 2, "title": "確認：攻撃の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-order",
+      "explanation": {
+        "beginner": { "conclusion": "攻撃が進んだ順番に並べ替えてください。", "mechanism": "書き込みから、なりすましまでを思い出します。", "caution": "攻撃者と会員が、別々の時間に動いていることにも注目しましょう。" },
+        "deep": { "conclusion": "投稿からセッションの乗っ取りまでを順に並べる。", "mechanism": "格納、実行、窃取、悪用の各段階に対応づける。", "caution": "各段階が、出力処理、Cookieの属性、重要操作の保護という対策の論点になる。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "表示で無害にする・入場券を読ませない・大事な操作は確かめ直す",
+      "highlight": { "nodeIds": ["n-web"], "edgeIds": [] },
+      "countermeasureIds": ["cm-escape", "cm-cookie", "cm-reauth"],
+      "explanation": {
+        "beginner": { "conclusion": "表示のときに記号を無害にし、入場券をスクリプトから読めなくし、大事な操作の前は確かめ直します。", "mechanism": "最初の2つは入場券を盗ませないため、最後の1つは盗まれても大事な操作をさせないための対策です。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "出力時のエスケープ、CookieのHttpOnly等の属性、重要操作の前の再認証を組み合わせる。", "mechanism": "エスケープはスクリプトの実行を、HttpOnlyはCookieの読み取りを、再認証は乗っ取ったセッションでの重要操作を止める。", "caution": "XSSの影響はCookieの窃取に限らない。エスケープが根本対策で、他は被害の緩和である。" }
+      },
+      "presenterNote": "Cookieの保護だけを選び「スクリプトが動くこと自体は止まった？ 画面を書き換えて偽の入力欄を出されたら？」と問いかけ、エスケープが根本対策である理由につなげてください。"
+    },
+    {
+      "id": "s-quiz-mfa", "kind": "quiz", "level": 3, "title": "確認：多要素認証が効かない理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-mfa",
+      "explanation": {
+        "beginner": { "conclusion": "会員が多要素認証を使っていても、なりすまされてしまう理由を選んでください。", "mechanism": "多要素認証は、いつ確かめる仕組みかを考えます。", "caution": "ログインしたあとの守りは、別に考える必要があります。" },
+        "deep": { "conclusion": "セッションの窃取に多要素認証が作用しない理由を選ぶ。", "mechanism": "認証の時点と、セッションの利用の時点を分けて考える。", "caution": "セッションの有効期限の短縮や、端末との結びつけも緩和策になる。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "無害にし忘れた場所や、会員のPCそのものが狙われる場合を考えます。", "caution": "サイトの作りだけでは守れない部分もあります。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "エスケープの漏れと、利用者端末でのCookieの窃取を考える。", "caution": "脆弱性診断、CSP（読み込めるスクリプトの制限）、セッションの短期化で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-escape", "name": "表示するときに記号を無害にする（エスケープ）",
+      "summary": { "beginner": "口コミを画面に出すときに、プログラムとして動く記号を、ただの文字に置き換えて表示します。", "deep": "利用者の入力をHTMLに出力する際に、文脈に応じたエスケープを行う。テンプレートエンジンの自動エスケープを標準とする。" },
+      "targetNodeIds": ["n-web"], "blocksEdgeIds": ["e-member-collect"], "mitigatesStepIds": ["s-attack-run"],
+      "businessImpact": { "beginner": "サイトのプログラムを直してテストする手間がかかります。口コミで文字の飾りが使えなくなることもあります。", "deep": "出力箇所の洗い出しと改修、回帰テストが必要。装飾を許す場合は安全な記法への変換が要る。" },
+      "residualRisk": { "beginner": "無害にし忘れた表示の場所があれば、そこからは動いてしまいます。", "deep": "エスケープ漏れの箇所や、JavaScript内での出力など文脈の異なる箇所は残りうる。" }
+    },
+    {
+      "id": "cm-cookie", "name": "入場券（Cookie）をスクリプトから読めなくする",
+      "summary": { "beginner": "ログイン状態のCookieに「スクリプトからは読めない」という設定を付けます。", "deep": "セッションCookieにHttpOnly、Secure、SameSite属性を付与し、スクリプトからの読み取りと不要な送信を防ぐ。" },
+      "targetNodeIds": ["n-web"], "blocksEdgeIds": ["e-member-collect"], "mitigatesStepIds": ["s-attack-run"],
+      "businessImpact": { "beginner": "Cookieをスクリプトで使っている機能があれば、作り直しが必要です。", "deep": "Cookieを前提とするスクリプトの改修が必要になる場合がある。" },
+      "residualRisk": { "beginner": "スクリプトが動くこと自体は止まらないので、画面の書き換えなどはされます。", "deep": "スクリプトの実行は防がないため、画面の改ざんや、そのセッションでの操作の代行は可能。" }
+    },
+    {
+      "id": "cm-reauth", "name": "大事な操作の前に、パスワードを聞き直す",
+      "summary": { "beginner": "届け先の変更や、カード情報の確認など、大事な操作の前には、もう一度パスワードや確認コードを聞きます。", "deep": "配送先・メールアドレスの変更、決済などの重要操作の前に再認証を求め、変更時は登録済みの連絡先に通知する。" },
+      "targetNodeIds": ["n-db"], "blocksEdgeIds": ["e-collect-web"], "mitigatesStepIds": ["s-attack-hijack"],
+      "businessImpact": { "beginner": "お客さまの操作の手間が増え、買い物の途中でやめる人が出ることがあります。", "deep": "利用者の操作負担が増え、購入の離脱率に影響しうる。対象操作の選定が必要。" },
+      "residualRisk": { "beginner": "大事な操作でないもの（住所や購入の履歴を見ることなど）はされてしまいます。", "deep": "再認証の対象外の操作（閲覧など）は、乗っ取ったセッションで実行されうる。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-order", "type": "order", "level": 2,
+      "question": "攻撃が進んだ順番に並べ替えてください。",
+      "items": [
+        { "id": "o-hijack", "text": "攻撃者が、盗んだCookieで会員になりすます" },
+        { "id": "o-view", "text": "会員が口コミのページを開く" },
+        { "id": "o-post", "text": "攻撃者が、スクリプトを混ぜた口コミを書き込む" },
+        { "id": "o-send", "text": "会員のブラウザーで動いたスクリプトが、Cookieを攻撃者に送る" }
+      ],
+      "answerOrder": ["o-post", "o-view", "o-send", "o-hijack"],
+      "explanation": {
+        "beginner": { "conclusion": "書き込む → 会員が開く → Cookieが送られる → なりすます、の順です。", "mechanism": "攻撃者は書き込んだあと、会員がページを開くのを待つだけです。", "caution": "表示のときに無害にしていれば、3つ目の段階で止まりました。" },
+        "deep": { "conclusion": "格納 → 閲覧 → 実行と窃取 → セッションの悪用、の順である。", "mechanism": "攻撃者と被害者の行動が時間的に分離している点が、格納型XSSの特徴である。", "caution": "1件の投稿が、閲覧したすべての会員に被害を広げる。" }
+      }
+    },
+    {
+      "id": "q-mfa", "type": "single", "level": 3,
+      "question": "会員が多要素認証を使っていても、なりすまされてしまうのはなぜですか。",
+      "choices": [
+        { "id": "c-after", "text": "盗まれたのは、ログインが終わったあとの入場券（Cookie）だから" },
+        { "id": "c-weak", "text": "多要素認証の確認コードが短すぎたから" },
+        { "id": "c-phone", "text": "会員のスマホが盗まれていたから" },
+        { "id": "c-db", "text": "データベースのパスワードが漏れていたから" }
+      ],
+      "answerId": "c-after",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「ログインが終わったあとの入場券を盗まれたから」です。", "mechanism": "多要素認証は、ログインするときに本人を確かめる仕組みです。入場券を見せる人は確かめません。", "caution": "だから、大事な操作の前に確かめ直すことが役に立ちます。" },
+        "deep": { "conclusion": "正解は、窃取されたのが認証後のセッションだからである。", "mechanism": "多要素認証は認証の時点を保護し、確立したセッションの利用者を再検証しない。", "caution": "重要操作の再認証、セッションの短期化、端末への結びつけで補う。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-missed", "text": "無害にし忘れた別の表示の場所から、スクリプトを動かされる" },
+        { "id": "r-cookie", "text": "口コミを見ただけで、スクリプトにCookieを読まれて送られる" },
+        { "id": "r-malware", "text": "会員のPCのマルウェアに、ブラウザーのCookieを盗まれる" },
+        { "id": "r-address", "text": "盗んだ入場券だけで、届け先を変えて買い物をされる" }
+      ],
+      "answerIds": ["r-missed", "r-malware"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「無害にし忘れた場所」と「会員のPCのマルウェア」です。", "mechanism": "どちらも、今回の対策の外側から狙われる場合です。", "caution": "口コミからのCookieの読み取りと、入場券だけでの届け先の変更は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、エスケープ漏れの箇所と、利用者端末でのCookieの窃取である。", "mechanism": "3つの対策はサイト側の出力とセッション管理に作用し、利用者端末には及ばない。", "caution": "脆弱性診断、CSP、セッションの有効期限の短縮、不審な利用の検知で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "利用者が書き込んだ内容は、表示するときに必ず無害にする（エスケープ）。",
+    "ログイン状態のCookieは「入場券」。スクリプトから読めないように属性を付けて守る。",
+    "多要素認証はログインの瞬間の守り。大事な操作の前には確かめ直す。"
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "id": "E-05",
+  "theme": "E",
+  "title": "「知らない場所からのログイン」の通知が届いたら",
+  "summary": "業務クラウドから「海外の知らない場所からログインがありました」という通知が届いた。自分のアカウントが乗っ取られているかもしれない。通知のリンクを押さずに報告し、パスワードの変更だけでなくログイン状態をすべて切り、転送の設定や連携アプリ、送られたメールを確かめるまでの初動を学ぶ。",
+  "levels": [1, 2],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 290, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-cloud", "label": "業務クラウド", "kind": "cloud", "x": 620, "y": 20, "width": 320, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "知らない場所の誰か", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 260, "isAsset": false,
+        "role": { "beginner": "あなたのIDとパスワードを手に入れ、あなたとしてログインしたかもしれない誰かです。", "deep": "窃取した認証情報やセッションで、利用者になりすましてログインした可能性のある第三者。" }
+      },
+      {
+        "id": "n-staff", "label": "通知を受けた社員", "kind": "user", "zoneId": "z-lan", "x": 440, "y": 130, "isAsset": false,
+        "role": { "beginner": "「知らない場所からのログイン」の通知を受け取った社員です。身に覚えがありません。", "deep": "不審なサインインの通知を受信した利用者。" }
+      },
+      {
+        "id": "n-helpdesk", "label": "情報システム部", "kind": "user", "zoneId": "z-lan", "x": 440, "y": 390, "isAsset": false,
+        "role": { "beginner": "報告を受けて、アカウントを守る作業をする担当です。", "deep": "アカウントの封じ込めと調査を行う担当。管理者権限でセッションの失効やログの確認ができる。" }
+      },
+      {
+        "id": "n-idp", "label": "業務クラウドのログイン", "kind": "idp", "zoneId": "z-cloud", "x": 780, "y": 130, "isAsset": false,
+        "role": { "beginner": "業務クラウドのログインを管理し、いつもとちがうログインがあると通知を送る仕組みです。", "deep": "IdP。サインインのログを記録し、リスクの高いサインインを利用者に通知する。" }
+      },
+      {
+        "id": "n-mail", "label": "メールボックス", "kind": "saas", "zoneId": "z-cloud", "x": 780, "y": 390, "isAsset": true,
+        "role": { "beginner": "あなたのメールが保存されている場所です。取引先とのやり取りがあります。", "deep": "利用者のメールボックス。受信ルールや転送設定、連携アプリの権限も含めて確認対象となる。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-idp", "from": "n-attacker", "to": "n-idp", "protocol": "HTTPS", "port": "443/TCP", "label": "知らない場所からログイン",
+        "description": { "beginner": "知らない場所の誰かが、あなたとしてログインした道です。", "deep": "通常と異なる国・IPアドレスからのサインイン。" }
+      },
+      {
+        "id": "e-idp-mail", "from": "n-idp", "to": "n-mail", "protocol": "SSO", "label": "メールを開く",
+        "description": { "beginner": "ログインしたあと、メールボックスを開く道です。", "deep": "認証後のメールボックスへのアクセス。" }
+      },
+      {
+        "id": "e-idp-staff", "from": "n-idp", "to": "n-staff", "protocol": "通知", "label": "通知が届く",
+        "description": { "beginner": "業務クラウドから、あなたに「知らない場所からのログイン」の通知が届いた流れです。", "deep": "リスクの高いサインインの利用者への通知。" }
+      },
+      {
+        "id": "e-staff-helpdesk", "from": "n-staff", "to": "n-helpdesk", "protocol": "報告", "label": "すぐ報告",
+        "description": { "beginner": "社員が、すぐに情報システム部に報告する道です。", "deep": "利用者から担当部署への報告。" }
+      },
+      {
+        "id": "e-helpdesk-idp", "from": "n-helpdesk", "to": "n-idp", "protocol": "管理操作", "label": "ログイン状態を切る",
+        "description": { "beginner": "情報システム部が、そのIDのログイン状態をすべて切り、調べる道です。", "deep": "全セッションとトークンの失効、パスワードと認証手段のリセット、サインインログの確認。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice", "kind": "explain", "level": 1, "title": "気づく：身に覚えのないログインの通知",
+      "highlight": { "nodeIds": ["n-idp", "n-staff"], "edgeIds": ["e-idp-staff"] },
+      "explanation": {
+        "beginner": { "conclusion": "業務クラウドから「海外からログインがありました」という通知が届きました。身に覚えがありません。", "mechanism": "業務クラウドは、いつもとちがう場所や時間のログインを見つけると、本人に知らせます。", "caution": "その通知そのものが、偽物のメールということもあります。" },
+        "deep": { "conclusion": "通常と異なる場所からのサインインの通知を、利用者が受信した。", "mechanism": "IdPのリスク評価により、普段と異なる国・IPアドレスからのサインインが検出された。", "caution": "通知を装ったフィッシングもあるため、通知内のリンクから操作しない。" }
+      }
+    },
+    {
+      "id": "s-takeover", "kind": "attack", "level": 1, "title": "何が起きているか：誰かがあなたとして入っている",
+      "highlight": { "nodeIds": ["n-attacker", "n-idp", "n-mail"], "edgeIds": ["e-attacker-idp", "e-idp-mail"] },
+      "explanation": {
+        "beginner": { "conclusion": "誰かがあなたのIDで業務クラウドに入り、メールを読んでいるかもしれません。", "mechanism": "知らない場所の誰か → ログイン → メールボックス。あなたと同じことが、何でもできます。", "caution": "時間がたつほど、メールを読まれたり、あなたとしてメールを送られたりします。" },
+        "deep": { "conclusion": "アカウントが乗っ取られ、メールボックスにアクセスされている可能性がある。", "mechanism": "第三者 → IdP（443/TCP）→ メールボックス。認証情報やセッションの窃取が考えられる。", "caution": "乗っ取ったアカウントからの送信は、取引先へのなりすまし（D-03）に直結する。" }
+      }
+    },
+    {
+      "id": "s-quiz-first", "kind": "quiz", "level": 1, "title": "確認：最初にすること",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-first",
+      "explanation": {
+        "beginner": { "conclusion": "身に覚えのないログインの通知を受けたとき、最初にすることを選んでください。", "mechanism": "通知が偽物かもしれないことも、思い出しましょう。", "caution": "自分ひとりで片づけようとしないことが大切です。" },
+        "deep": { "conclusion": "不審なサインインの通知を受けた利用者の初動を選ぶ。", "mechanism": "通知自体の真偽と、組織としての封じ込めの必要性を考える。", "caution": "利用者のパスワード変更だけでは、セッションや転送設定が残る。" }
+      }
+    },
+    {
+      "id": "s-report", "kind": "explain", "level": 1, "title": "つなぐ：通知のリンクは押さずに報告する",
+      "highlight": { "nodeIds": ["n-staff", "n-helpdesk"], "edgeIds": ["e-staff-helpdesk"] },
+      "explanation": {
+        "beginner": { "conclusion": "通知のリンクは押さず、すぐに情報システム部に「身に覚えのないログインの通知が来た」と報告します。", "mechanism": "通知の内容（日時、場所）を伝えます。通知のメールは消さずに残します。", "caution": "自分で確かめたいときは、通知のリンクではなく、いつものブックマークから開きます。" },
+        "deep": { "conclusion": "通知のリンクを使わずに、担当部署へ報告する。", "mechanism": "通知の日時・場所・端末の情報を伝え、通知メールは真偽の確認のために保全する。", "caution": "報告の遅れは、なりすまし送信や情報の持ち出しの時間を攻撃者に与える。" }
+      }
+    },
+    {
+      "id": "s-cut", "kind": "explain", "level": 2, "title": "止める：パスワードを変えるだけでは足りない",
+      "highlight": { "nodeIds": ["n-helpdesk", "n-idp"], "edgeIds": ["e-helpdesk-idp"] },
+      "explanation": {
+        "beginner": { "conclusion": "パスワードを変えるだけでなく、そのIDのログイン状態をすべて切り、スマホでの確認の登録も確かめます。", "mechanism": "攻撃者がすでにログインしていると、パスワードを変えても、しばらく入ったままのことがあります。", "caution": "攻撃者が自分のスマホを「確認用」に登録していることもあります。" },
+        "deep": { "conclusion": "パスワードのリセットに加え、全セッションとトークンを失効させ、多要素認証の登録を確認する。", "mechanism": "確立済みのセッションやリフレッシュトークンはパスワード変更で失効しない場合がある。攻撃者が追加した認証手段も削除する。", "caution": "封じ込めは、認証情報・セッション・認証手段・委譲した権限の4点で考える。" }
+      }
+    },
+    {
+      "id": "s-check", "kind": "explain", "level": 2, "title": "確かめる：残された仕掛けを探す",
+      "highlight": { "nodeIds": ["n-mail"], "edgeIds": ["e-idp-mail"] },
+      "explanation": {
+        "beginner": { "conclusion": "メールの自動転送の設定や、知らないアプリへの許可、送ったおぼえのないメールがないかを確かめます。", "mechanism": "攻撃者は、追い出されたあとも情報を受け取れるように、仕掛けを残していくことがあります。", "caution": "仕掛けが残っていると、パスワードを変えても情報が流れ続けます。" },
+        "deep": { "conclusion": "転送ルール、受信トレイのルール、連携アプリ（D-07）、送信済みメールを確認する。", "mechanism": "攻撃者は持続的なアクセスのため、外部転送や悪性アプリの同意を設定することがある。", "caution": "サインインログとメールの監査ログで、アクセスされた期間と範囲を確定する。" }
+      }
+    },
+    {
+      "id": "s-contact", "kind": "explain", "level": 2, "title": "知らせる：取引先への注意は会社として",
+      "highlight": { "nodeIds": ["n-helpdesk", "n-mail"], "edgeIds": [] },
+      "explanation": {
+        "beginner": { "conclusion": "あなたとして偽のメールが送られていたら、取引先への注意のお知らせを、会社として行います。", "mechanism": "とくに「振込先が変わりました」のようなメールには注意してもらいます。", "caution": "お知らせの内容と送り方は、情報システム部と相談して決めます。" },
+        "deep": { "conclusion": "なりすまし送信が確認された場合、影響する取引先へ組織として注意喚起する。", "mechanism": "送信済みメールの宛先と内容から影響先を特定し、振込先の変更依頼などへの注意を促す。", "caution": "注意喚起は、乗っ取られたアカウント以外の手段（電話など）で行う。" }
+      },
+      "presenterNote": "乗っ取られたアカウントから「乗っ取られました」とメールを送ると、それ自体が疑わしく見えたり、攻撃者に読まれたりする点を補足してください。"
+    },
+    {
+      "id": "s-quiz-order", "kind": "quiz", "level": 2, "title": "確認：初動の順番",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-order",
+      "explanation": {
+        "beginner": { "conclusion": "通知を受けてからの行動を、正しい順番に並べ替えてください。", "mechanism": "つなぐ → 止める → 確かめる → 知らせる、の流れを思い出します。", "caution": "止める前に確かめていると、その間も攻撃者は動いています。" },
+        "deep": { "conclusion": "アカウント乗っ取りの初動を順に並べる。", "mechanism": "報告 → 封じ込め → 持続化の痕跡の確認 → 影響先への連絡、に対応づける。", "caution": "E-01、E-03、E-04と同じ型である。" }
+      }
+    },
+    {
+      "id": "s-quiz-check", "kind": "quiz", "level": 2, "title": "確認：確かめるべきもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-check",
+      "explanation": {
+        "beginner": { "conclusion": "乗っ取りのあと、残された仕掛けとして確かめるべきものを、すべて選んでください。", "mechanism": "追い出されたあとも、情報を受け取り続けられる仕組みを考えます。", "caution": "1つ見落とすと、情報が流れ続けます。" },
+        "deep": { "conclusion": "持続的なアクセスの痕跡として確認すべき項目をすべて選ぶ。", "mechanism": "メールの転送、委譲された権限、認証手段の追加を考える。", "caution": "確認結果は、影響範囲の確定と報告の根拠として記録する。" }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first", "type": "single", "level": 1,
+      "question": "身に覚えのないログインの通知を受けたとき、最初にすることはどれですか。",
+      "choices": [
+        { "id": "c-report", "text": "通知のリンクは押さずに、情報システム部に報告する" },
+        { "id": "c-link", "text": "通知のメールにある「パスワードを変更する」のリンクを押す" },
+        { "id": "c-ignore", "text": "たぶん何かのまちがいなので、様子を見る" },
+        { "id": "c-delete", "text": "気味が悪いので、通知のメールを削除する" }
+      ],
+      "answerId": "c-report",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「通知のリンクは押さずに、情報システム部に報告する」です。", "mechanism": "通知そのものが偽物かもしれません。本物なら、会社として急いで止める必要があります。", "caution": "通知のメールは、本物か偽物かを確かめるために残しておきます。" },
+        "deep": { "conclusion": "正解は、通知のリンクを使わずに担当部署へ報告することである。", "mechanism": "通知を装うフィッシングを避けつつ、組織としての封じ込めを早く始める。", "caution": "メールの削除は、真偽の確認と調査の手がかりを失わせる。" }
+      }
+    },
+    {
+      "id": "q-order", "type": "order", "level": 2,
+      "question": "通知を受けてからの行動を、正しい順番に並べ替えてください。",
+      "items": [
+        { "id": "o-check", "text": "転送の設定や連携アプリ、送られたメールを確かめる" },
+        { "id": "o-report", "text": "情報システム部に報告する" },
+        { "id": "o-contact", "text": "必要なら、取引先に会社として注意を知らせる" },
+        { "id": "o-cut", "text": "パスワードを変え、ログイン状態をすべて切る" }
+      ],
+      "answerOrder": ["o-report", "o-cut", "o-check", "o-contact"],
+      "explanation": {
+        "beginner": { "conclusion": "報告 → ログイン状態を切る → 仕掛けを確かめる → 取引先に知らせる、の順です。", "mechanism": "まず攻撃者を追い出してから、残された仕掛けと被害を確かめます。", "caution": "確かめる前に切るのは、その間の被害を止めるためです。" },
+        "deep": { "conclusion": "報告 → 封じ込め → 痕跡の確認 → 影響先への連絡、の順である。", "mechanism": "封じ込めを先に行い、攻撃者の活動を止めてから範囲を確定する。", "caution": "ログは封じ込めで消えないため、確認を後にしても調査は可能である。" }
+      }
+    },
+    {
+      "id": "q-check", "type": "multiple", "level": 2,
+      "question": "乗っ取りのあと、残された仕掛けとして確かめるべきものを、すべて選んでください。",
+      "choices": [
+        { "id": "k-forward", "text": "メールを外部に自動転送する設定" },
+        { "id": "k-app", "text": "知らないアプリへの許可" },
+        { "id": "k-mfa", "text": "知らないスマホが、確認用に登録されていないか" },
+        { "id": "k-wallpaper", "text": "PCの壁紙が変わっていないか" }
+      ],
+      "answerIds": ["k-forward", "k-app", "k-mfa"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「自動転送の設定」「知らないアプリへの許可」「知らないスマホの登録」の3つです。", "mechanism": "どれも、攻撃者が追い出されたあとも情報を受け取ったり、また入ったりするための仕掛けです。", "caution": "壁紙は、今回の乗っ取りとは関係ありません。" },
+        "deep": { "conclusion": "外部転送、悪性アプリへの同意、認証手段の追加が該当する。", "mechanism": "いずれも、パスワードのリセット後もアクセスや情報の取得を可能にする持続化の手段である。", "caution": "監査ログで、これらの設定の変更日時と操作元も確認する。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "身に覚えのないログインの通知は、リンクを押さずに、すぐ報告する。",
+    "パスワードを変えるだけでは足りない。ログイン状態をすべて切り、確認用のスマホの登録も確かめる。",
+    "自動転送やアプリへの許可など、攻撃者が残した仕掛けを探して取り除く。"
+  ]
+}

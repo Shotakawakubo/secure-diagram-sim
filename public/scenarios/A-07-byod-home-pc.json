@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "id": "A-07",
+  "theme": "A",
+  "title": "家族と共用の私物PCからVPNにつなぎ、マルウェアを社内に持ち込む",
+  "summary": "在宅勤務の社員が、家族と共用している自宅の私物PCからVPNで社内につないでいる。家族がダウンロードしたツールにマルウェアが混ざっていて、VPN接続中に社内の共有フォルダやPCへ広がる流れを、会社の管理するPCに限った接続、仮想デスクトップ、VPN利用者が届く範囲の制限で防ぐ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-home", "label": "自宅", "kind": "internet", "x": 260, "y": 20, "width": 220, "height": 480 },
+      { "id": "z-dmz", "label": "境界", "kind": "dmz", "x": 500, "y": 20, "width": 180, "height": 480 },
+      { "id": "z-lan", "label": "社内LAN", "kind": "lan", "x": 700, "y": 20, "width": 240, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-malsite", "label": "怪しい配布サイト", "kind": "attacker", "zoneId": "z-internet", "x": 130, "y": 140, "isAsset": false,
+        "role": { "beginner": "ゲームの改造ツールなどに、マルウェアをこっそり混ぜて配っているサイトです。", "deep": "無料ツールや非正規のソフトにマルウェアを同梱して配布するサイト。" }
+      },
+      {
+        "id": "n-home", "label": "自宅の私物PC", "kind": "pc", "zoneId": "z-home", "x": 370, "y": 260, "isAsset": false,
+        "role": { "beginner": "家族と共用している個人のPCです。仕事でもVPNで社内につないでいます。", "deep": "会社の管理外の私物端末。家族も利用し、アップデートやウイルス対策の状態を会社は把握していない。" },
+        "weaknesses": ["家族も自由にソフトを入れられる", "会社がウイルス対策や更新の状態を確かめられない"]
+      },
+      {
+        "id": "n-vpn", "label": "VPN装置", "kind": "vpn", "zoneId": "z-dmz", "x": 590, "y": 260, "isAsset": false,
+        "role": { "beginner": "社外から社内に入るための入口です。正しいIDなら、どのPCからでもつながります。", "deep": "リモートアクセス用VPN。利用者は多要素認証で確認するが、接続する端末は確認していない。" },
+        "weaknesses": ["どのPCからつないでいるかを確かめていない"]
+      },
+      {
+        "id": "n-file", "label": "ファイルサーバー", "kind": "server", "zoneId": "z-lan", "x": 820, "y": 140, "isAsset": true,
+        "role": { "beginner": "部署の資料が入っている共有フォルダです。守りたい大切なデータです。", "deep": "部署の共有フォルダ。VPN接続中の端末から直接読み書きできる。本シナリオの資産。" }
+      },
+      {
+        "id": "n-pc", "label": "社内のPC", "kind": "pc", "zoneId": "z-lan", "x": 820, "y": 390, "isAsset": false,
+        "role": { "beginner": "社内でほかの社員が使っているPCです。", "deep": "社内の業務端末。VPN接続中の端末から、同じネットワーク上の機器として到達できる。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-malsite-home", "from": "n-malsite", "to": "n-home", "protocol": "ダウンロード", "label": "ツールに混入",
+        "description": { "beginner": "家族がダウンロードしたツールと一緒に、マルウェアが入ってくる道です。", "deep": "非正規ソフトに同梱されたマルウェアの侵入。会社の監視の外で起きる。" }
+      },
+      {
+        "id": "e-home-vpn", "from": "n-home", "to": "n-vpn", "protocol": "VPN", "port": "443/TCP", "label": "VPN",
+        "description": { "beginner": "私物PCから、VPNで社内につなぐ道です。", "deep": "私物端末からのVPN接続。接続後は社内の端末と同等に扱われる。" }
+      },
+      {
+        "id": "e-vpn-file", "from": "n-vpn", "to": "n-file", "protocol": "SMB", "port": "445/TCP", "label": "共有フォルダ",
+        "description": { "beginner": "VPNの中から、共有フォルダを開く道です。", "deep": "VPN経由でのファイルサーバーへのアクセス。" }
+      },
+      {
+        "id": "e-vpn-pc", "from": "n-vpn", "to": "n-pc", "protocol": "SMB / RDP", "label": "社内PCへ",
+        "description": { "beginner": "VPNの中から、社内のほかのPCにも届いてしまう道です。", "deep": "VPN接続端末から社内端末への到達経路。業務上は不要だが制限されていない。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 1, "title": "私物PCから社内につなぐ",
+      "highlight": { "nodeIds": ["n-home", "n-vpn", "n-file"], "edgeIds": ["e-home-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": { "conclusion": "社員が、自宅の私物PCからVPNで社内の共有フォルダを使っています。", "mechanism": "私物PC → VPN装置 → ファイルサーバー。VPNは人は確かめますが、PCは確かめていません。", "caution": "そのPCは、家族も使っています。" },
+        "deep": { "conclusion": "管理外の私物端末が、VPNで社内ネットワークに接続している。", "mechanism": "私物PC → VPN（443/TCP）→ 社内。利用者は多要素認証で確認するが、端末の状態は検証しない。", "caution": "VPNは端末を社内に「延長」する。端末が汚染されていれば、汚染も延長される。" }
+      }
+    },
+    {
+      "id": "s-attack-infect", "kind": "attack", "level": 1, "title": "家族が入れたツールで、マルウェアに感染する",
+      "highlight": { "nodeIds": ["n-malsite", "n-home"], "edgeIds": ["e-malsite-home"] },
+      "explanation": {
+        "beginner": { "conclusion": "家族がダウンロードしたゲームのツールに、マルウェアが混ざっていました。", "mechanism": "怪しい配布サイト → 私物PC。会社からは見えない場所で感染しています。", "caution": "家族に悪気はありません。会社のルールも知りません。" },
+        "deep": { "conclusion": "非正規ソフトに同梱されたマルウェアに、私物端末が感染する。", "mechanism": "配布サイト → 私物PC。会社のウイルス対策や監視は及ばない。", "caution": "私物端末の衛生状態は、会社が管理も確認もできない。" }
+      },
+      "residualRisk": { "beginner": "家の私物PCが感染するのは、会社では止められません。社内に持ち込ませない仕組みで受け止めます。", "deep": "私物端末の感染は自社の管理外である。管理端末に限った接続や画面転送方式で、社内への影響を断つ。" }
+    },
+    {
+      "id": "s-attack-file", "kind": "attack", "level": 1, "title": "VPNの中から、共有フォルダを荒らされる",
+      "highlight": { "nodeIds": ["n-home", "n-vpn", "n-file"], "edgeIds": ["e-home-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": { "conclusion": "社員がVPNにつないでいる間に、マルウェアが共有フォルダの資料を盗んだり暗号にしたりします。", "mechanism": "私物PC → VPN装置 → ファイルサーバー。社員本人の権限で動くので、止められません。", "caution": "VPNの多要素認証は、本人がつないでいるので役に立ちません。" },
+        "deep": { "conclusion": "VPN接続中に、マルウェアが利用者の権限で共有フォルダを窃取・暗号化する。", "mechanism": "私物PC → VPN → ファイルサーバー（445/TCP）。正規の利用者の正規のセッションを経由する。", "caution": "利用者の認証が強くても、端末が侵害されていれば防げない。" }
+      }
+    },
+    {
+      "id": "s-attack-spread", "kind": "attack", "level": 2, "title": "社内のほかのPCにも広がる",
+      "highlight": { "nodeIds": ["n-home", "n-vpn", "n-pc"], "edgeIds": ["e-home-vpn", "e-vpn-pc"] },
+      "explanation": {
+        "beginner": { "conclusion": "マルウェアは、VPNを通って社内のほかのPCにも広がろうとします。", "mechanism": "私物PC → VPN装置 → 社内のPC。VPNの中からは、社内のPCにも届いてしまいます。", "caution": "1台の家のPCから、会社全体に広がることがあります。" },
+        "deep": { "conclusion": "VPN経由で、社内の他の端末へ感染が拡大する（横展開）。", "mechanism": "私物PC → VPN → 社内PC（SMB/RDP）。VPN利用者の到達範囲が制限されていない。", "caution": "VPN利用者に社内ネットワーク全体への到達を許すと、1台の侵害が全体に波及する。" }
+      }
+    },
+    {
+      "id": "s-quiz-weak", "kind": "quiz", "level": 2, "title": "確認：VPNが見ていなかったもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-weak",
+      "explanation": {
+        "beginner": { "conclusion": "このVPNが確かめていなかったものを選んでください。", "mechanism": "VPNは「だれが」つないでいるかは確かめていました。", "caution": "人とPCは、別々に確かめる必要があります。" },
+        "deep": { "conclusion": "このVPNの検証に欠けていた要素を選ぶ。", "mechanism": "利用者の認証と、端末の検証を分けて考える。", "caution": "ゼロトラストでは、利用者と端末の両方を毎回確認する。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 2, "title": "会社のPCだけ・画面だけ・必要な場所だけ",
+      "highlight": { "nodeIds": ["n-vpn"], "edgeIds": [] },
+      "countermeasureIds": ["cm-managed", "cm-vdi", "cm-scope"],
+      "explanation": {
+        "beginner": { "conclusion": "VPNは会社のPCからだけつなげるようにし、私物PCには画面だけを送り、VPNから届く場所も絞ります。", "mechanism": "3つの対策は、それぞれ別の考え方で、家のPCの汚れを社内に入れないようにします。", "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。" },
+        "deep": { "conclusion": "管理端末に限った接続、仮想デスクトップ（画面転送）、VPN利用者の到達範囲の制限を組み合わせる。", "mechanism": "管理端末の限定は接続自体を、仮想デスクトップはデータの直接のやり取りを、到達範囲の制限は横展開を止める。", "caution": "私物端末を認める場合は、データを端末に置かない方式を選ぶ。" }
+      },
+      "presenterNote": "到達範囲の制限だけを選び「共有フォルダは仕事で必要。そこは守れる？」と問いかけ、端末そのものを確かめる意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-vdi", "kind": "quiz", "level": 2, "title": "確認：仮想デスクトップの効果",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-vdi",
+      "explanation": {
+        "beginner": { "conclusion": "仮想デスクトップを使うと何がよくなるかを選んでください。", "mechanism": "私物PCに届くのは「画面」だけ、という点に注目します。", "caution": "私物PCが感染していること自体は、変わりません。" },
+        "deep": { "conclusion": "画面転送方式の主たる効果を選ぶ。", "mechanism": "データとファイル共有の通信が端末に届かない点に注目する。", "caution": "画面の撮影やキー入力の盗み見は、画面転送でも防げない。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "私物PCの画面やキーボードの入力が盗まれる場合を考えます。", "caution": "家で仕事をするときのルールも大切です。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "端末上で観測できる情報（画面・入力）の窃取を考える。", "caution": "管理端末の貸与、画面の透かし、セッションのタイムアウトで受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-managed", "name": "会社の管理するPCからだけVPNを許可する",
+      "summary": { "beginner": "VPNは、会社が配って管理しているPCからだけつなげるようにします。", "deep": "VPN接続時に端末証明書と端末の状態（OSの更新、EDRの稼働）を確認し、会社の管理端末以外からの接続を拒否する。" },
+      "targetNodeIds": ["n-vpn"], "blocksEdgeIds": ["e-home-vpn"], "mitigatesStepIds": ["s-attack-file", "s-attack-spread"],
+      "businessImpact": { "beginner": "在宅で働く人全員に、会社のPCを用意する必要があります。", "deep": "管理端末の調達・配布・保守の費用がかかる。端末の故障時の代替手段も必要になる。" },
+      "residualRisk": { "beginner": "会社のPCそのものが感染すると、防げません。", "deep": "管理端末自体の侵害は防げない。EDRによる監視と組み合わせる。" }
+    },
+    {
+      "id": "cm-vdi", "name": "仮想デスクトップ（私物PCには画面だけを送る）",
+      "summary": { "beginner": "仕事は会社の中にある仮想のPCで行い、私物PCには画面だけを映します。ファイルは私物PCに来ません。", "deep": "業務を仮想デスクトップ上で行い、端末には画面転送のみを許可する。クリップボードやファイルの転送、ドライブの共有を禁止する。" },
+      "targetNodeIds": ["n-vpn"], "blocksEdgeIds": ["e-vpn-file"], "mitigatesStepIds": ["s-attack-file"],
+      "businessImpact": { "beginner": "画面の動きが少し遅くなったり、ファイルを手元に保存できなくなったりします。", "deep": "仮想デスクトップ基盤の費用と、通信品質による操作性の低下がある。" },
+      "residualRisk": { "beginner": "私物PCで、画面を撮られたり、キーボードの入力を盗まれたりすることはあります。", "deep": "端末側での画面キャプチャやキーロガーによる情報の窃取は防げない。" }
+    },
+    {
+      "id": "cm-scope", "name": "VPN利用者が届く範囲を、必要なサーバーだけにする",
+      "summary": { "beginner": "VPNの中からは、仕事で使うサーバーにだけ届くようにし、社内のPCには届かないようにします。", "deep": "VPN利用者のアクセスを業務に必要なサーバーとポートに限定し、社内端末への通信を遮断する。" },
+      "targetNodeIds": ["n-pc"], "blocksEdgeIds": ["e-vpn-pc"], "mitigatesStepIds": ["s-attack-spread"],
+      "businessImpact": { "beginner": "使うサーバーが増えるたびに、通れる道を設定する手間がかかります。", "deep": "業務ごとの通信の洗い出しと、許可リストの保守が必要になる。" },
+      "residualRisk": { "beginner": "仕事で使う共有フォルダには届くので、そこは荒らされることがあります。", "deep": "業務上許可したサーバーへの攻撃は防げない。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-weak", "type": "single", "level": 2,
+      "question": "このVPNが確かめていなかったものはどれですか。",
+      "choices": [
+        { "id": "c-device", "text": "つないでいるPCが、会社の管理する安全なPCかどうか" },
+        { "id": "c-user", "text": "つないでいる人が、本人かどうか" },
+        { "id": "c-time", "text": "つないでいる時刻" },
+        { "id": "c-speed", "text": "回線の速さ" }
+      ],
+      "answerId": "c-device",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「会社の管理する安全なPCかどうか」です。", "mechanism": "本人の確認は多要素認証でできていましたが、PCが感染しているかは見ていませんでした。", "caution": "本人が正しくても、PCが汚れていれば、汚れも一緒に入ってきます。" },
+        "deep": { "conclusion": "正解は、端末の真正性と健全性である。", "mechanism": "利用者の認証と端末の検証は独立した要素であり、片方だけでは不十分である。", "caution": "端末証明書と状態の確認（デバイスポスチャ）で、管理端末に限定する。" }
+      }
+    },
+    {
+      "id": "q-vdi", "type": "single", "level": 2,
+      "question": "私物PCから仮想デスクトップで仕事をすると、何がよくなりますか。",
+      "choices": [
+        { "id": "c-clean", "text": "私物PCのマルウェアが自動で消える" },
+        { "id": "c-data", "text": "社内のファイルや共有フォルダが、私物PCから直接触られなくなる" },
+        { "id": "c-fast", "text": "私物PCの動きが速くなる" },
+        { "id": "c-peek", "text": "私物PCで画面を撮られなくなる" }
+      ],
+      "answerId": "c-data",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「社内のファイルが、私物PCから直接触られなくなる」です。", "mechanism": "私物PCに届くのは画面の絵だけなので、マルウェアは共有フォルダに手を出せません。", "caution": "画面を撮られることは防げません。" },
+        "deep": { "conclusion": "正解は、端末と社内資産の間のデータの直接のやり取りがなくなることである。", "mechanism": "画面転送のみを許可し、ファイル共有やドライブのマッピングを端末に提供しない。", "caution": "画面キャプチャや入力の窃取は残るため、私物端末での利用範囲は限定する。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-screen", "text": "私物PCのマルウェアに、仮想デスクトップの画面を撮られる" },
+        { "id": "r-spread", "text": "VPNを通って、社内のほかのPCに感染が広がる" },
+        { "id": "r-key", "text": "私物PCのマルウェアに、キーボードの入力を盗まれる" },
+        { "id": "r-direct", "text": "私物PCから、共有フォルダのファイルを直接暗号にされる" }
+      ],
+      "answerIds": ["r-screen", "r-key"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「画面を撮られる」と「キーボードの入力を盗まれる」です。", "mechanism": "どちらも、私物PCの上で見たり打ったりした内容が盗まれる場合です。", "caution": "社内への感染の広がりと、共有フォルダの直接の暗号化は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、端末上での画面と入力の窃取である。", "mechanism": "3つの対策は社内への経路に作用し、端末上で観測可能な情報には作用しない。", "caution": "機微な業務は管理端末に限る、画面への透かしで抑止する、などで受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "VPNは「人」を確かめても、「PC」までは確かめていないことがある。",
+    "私物PCや家族と共用のPCからは、社内に直接つながせない。つなぐなら画面だけにする。",
+    "VPNで入った人が届く範囲は、仕事に必要な場所だけに絞る。"
+  ]
+}

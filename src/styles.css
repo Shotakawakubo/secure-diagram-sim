@@ -283,3 +283,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .full-name { margin-left: 0.8em; }
 /* 狭い画面では構成図を読める大きさに保ち、枠の中で横スクロールさせる */
 @media (max-width: 700px) { .diagram { min-width: 640px; } }
+
+/* 用語集の分類チップ */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.chip { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 0.9em; cursor: pointer; }
+.chip[aria-pressed='true'] { background: var(--focus-bg); border-color: var(--focus); font-weight: 700; }
+.gloss-cat { font-size: 1.1em; margin: 22px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }

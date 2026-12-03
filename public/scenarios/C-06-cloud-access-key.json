@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "id": "C-06",
+  "theme": "C",
+  "title": "コードに書いたクラウドの鍵が公開され、勝手にサーバーを作られる",
+  "summary": "開発者が、クラウドを操作するための鍵（アクセスキー）をプログラムに書いたまま、公開のコード置き場に載せてしまう。鍵は数分で自動的に見つけられ、強すぎる権限で、顧客データを読まれ、高額なサーバーを大量に作られる。鍵の公開の検出、一時的な認証情報への切り替え、鍵の権限の絞り込みで防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 20, "y": 20, "width": 200, "height": 480 },
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 240, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-cloud", "label": "自社のクラウド環境", "kind": "cloud", "x": 500, "y": 20, "width": 440, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-dev", "label": "開発者のPC", "kind": "pc", "zoneId": "z-lan", "x": 120, "y": 260, "isAsset": false,
+        "role": { "beginner": "クラウドで動くプログラムを作っている開発者のPCです。", "deep": "開発者の端末。動作確認のため、アクセスキーをソースコードに直接記述していた。" },
+        "weaknesses": ["プログラムの中に鍵を書いている"]
+      },
+      {
+        "id": "n-repo", "label": "公開のコード置き場", "kind": "saas", "zoneId": "z-internet", "x": 360, "y": 130, "isAsset": false,
+        "role": { "beginner": "プログラムを保存・共有するインターネット上のサービスです。公開の設定だと、だれでも見られます。", "deep": "ソースコードのホスティングサービス。公開リポジトリは全世界から閲覧でき、変更の履歴も残る。" }
+      },
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 360, "y": 390, "isAsset": false,
+        "role": { "beginner": "公開されたプログラムの中から、クラウドの鍵を自動で探して回る攻撃者です。", "deep": "公開リポジトリを常時監視し、アクセスキーの形式に一致する文字列を自動で収集・悪用する攻撃者。" }
+      },
+      {
+        "id": "n-iam", "label": "クラウドの管理機能（IAM）", "kind": "idp", "zoneId": "z-cloud", "x": 620, "y": 260, "isAsset": false,
+        "role": { "beginner": "鍵を確かめて、クラウドの操作を許すかどうかを決める仕組みです。", "deep": "クラウドのIAM。アクセスキーを検証し、付与されたポリシーの範囲でAPI操作を許可する。" },
+        "weaknesses": ["その鍵に、何でもできる管理者の権限が付いている", "鍵に有効期限がない"]
+      },
+      {
+        "id": "n-storage", "label": "顧客データの保管場所", "kind": "database", "zoneId": "z-cloud", "x": 840, "y": 130, "isAsset": true,
+        "role": { "beginner": "お客さまのデータを保存しているクラウドの保管場所です。守りたい大切なデータです。", "deep": "顧客データを保持するオブジェクトストレージ。本シナリオの資産。" }
+      },
+      {
+        "id": "n-vm", "label": "勝手に作られるサーバー", "kind": "server", "zoneId": "z-cloud", "x": 840, "y": 390, "isAsset": false,
+        "role": { "beginner": "攻撃者が勝手に作る、たくさんの高性能なサーバーです。料金は自社に請求されます。", "deep": "攻撃者が作成する高性能インスタンス。暗号資産の採掘などに使われ、利用料は自社に請求される。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-dev-repo", "from": "n-dev", "to": "n-repo", "protocol": "コードの登録", "label": "鍵ごと公開",
+        "description": { "beginner": "開発者が、鍵が書かれたままのプログラムを公開してしまう流れです。", "deep": "アクセスキーを含むソースコードの公開リポジトリへの登録。削除しても履歴に残る。" }
+      },
+      {
+        "id": "e-repo-attacker", "from": "n-repo", "to": "n-attacker", "protocol": "自動の探索", "label": "数分で見つかる",
+        "description": { "beginner": "攻撃者の道具が、公開されたプログラムから鍵を見つけ出す流れです。", "deep": "公開イベントの常時監視によるアクセスキーの自動収集。公開から悪用まで数分のこともある。" }
+      },
+      {
+        "id": "e-attacker-iam", "from": "n-attacker", "to": "n-iam", "protocol": "クラウドAPI", "port": "443/TCP", "label": "鍵で操作",
+        "description": { "beginner": "攻撃者が、盗んだ鍵でクラウドを操作する道です。", "deep": "窃取したアクセスキーによるAPI呼び出し。接続元の制限はない。" }
+      },
+      {
+        "id": "e-iam-storage", "from": "n-iam", "to": "n-storage", "protocol": "API", "label": "データを読む",
+        "description": { "beginner": "鍵の権限で、顧客データを読み出す道です。", "deep": "ストレージの一覧取得とオブジェクトの読み出し。" }
+      },
+      {
+        "id": "e-iam-vm", "from": "n-iam", "to": "n-vm", "protocol": "API", "label": "サーバーを大量に作る",
+        "description": { "beginner": "鍵の権限で、高いサーバーを次々に作る道です。", "deep": "インスタンスの大量作成。多くのリージョンにまたがって作られることがある。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "クラウドの鍵は「何でもできる合鍵」",
+      "highlight": { "nodeIds": ["n-dev", "n-iam", "n-storage", "n-vm"], "edgeIds": [] },
+      "explanation": {
+        "beginner": { "conclusion": "開発者のプログラムには、クラウドを操作するための鍵が書かれています。その鍵は何でもできる管理者の鍵です。", "mechanism": "この鍵があれば、データを読むことも、サーバーを作ることも、どこからでもできます。", "caution": "パスワードと同じく、鍵も人に見られてはいけないものです。" },
+        "deep": { "conclusion": "管理者権限を持つ長期のアクセスキーが、ソースコードに埋め込まれている。", "mechanism": "アクセスキーはIDとシークレットの組で、多要素認証なしにクラウドAPIを呼び出せる。", "caution": "アクセスキーは事実上の認証情報であり、漏えい時の影響は付与された権限で決まる。" }
+      }
+    },
+    {
+      "id": "s-attack-find", "kind": "attack", "level": 2, "title": "公開したとたん、鍵を見つけられる",
+      "highlight": { "nodeIds": ["n-dev", "n-repo", "n-attacker"], "edgeIds": ["e-dev-repo", "e-repo-attacker"] },
+      "explanation": {
+        "beginner": { "conclusion": "鍵が書かれたプログラムを公開すると、攻撃者の道具が数分で見つけ出します。", "mechanism": "開発者のPC → 公開のコード置き場 → 攻撃者。すぐに消しても、変更の履歴に残っています。", "caution": "「すぐ消したから大丈夫」は通用しません。" },
+        "deep": { "conclusion": "公開リポジトリに登録されたアクセスキーが、自動探索で即座に収集される。", "mechanism": "開発者 → 公開リポジトリ → 攻撃者。ファイルを削除してもコミット履歴から取得できる。", "caution": "漏えいしたキーは、削除ではなく無効化（失効）しなければ安全にならない。" }
+      }
+    },
+    {
+      "id": "s-attack-data", "kind": "attack", "level": 2, "title": "顧客データを読まれる",
+      "highlight": { "nodeIds": ["n-attacker", "n-iam", "n-storage"], "edgeIds": ["e-attacker-iam", "e-iam-storage"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、鍵を使って、クラウドに保存された顧客データを読み出します。", "mechanism": "攻撃者 → クラウドの管理機能 → 顧客データの保管場所。鍵が正しいので、許されてしまいます。", "caution": "その鍵の本来の仕事は、テスト用のファイルを置くことだけでした。" },
+        "deep": { "conclusion": "窃取されたキーの管理者権限で、顧客データを取得される。", "mechanism": "攻撃者 → IAM → ストレージ。キーには用途に不要な全権限が付与されていた。", "caution": "用途に対して過大な権限が、漏えいを重大な事故に変えた。" }
+      }
+    },
+    {
+      "id": "s-attack-mine", "kind": "attack", "level": 2, "title": "高いサーバーを大量に作られ、料金を請求される",
+      "highlight": { "nodeIds": ["n-attacker", "n-iam", "n-vm"], "edgeIds": ["e-attacker-iam", "e-iam-vm"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、高性能なサーバーを大量に作り、自分のために使います。料金は自社に届きます。", "mechanism": "攻撃者 → クラウドの管理機能 → 勝手に作られるサーバー。ふだん見ない地域にも作られます。", "caution": "数日で、何百万円もの請求になることがあります。" },
+        "deep": { "conclusion": "窃取されたキーでインスタンスを大量に作成され、利用料を負担させられる。", "mechanism": "攻撃者 → IAM → インスタンスの作成。普段使わないリージョンでの作成は気づかれにくい。", "caution": "金銭的被害に加え、自社の環境が他への攻撃の踏み台にも使われうる。" }
+      }
+    },
+    {
+      "id": "s-quiz-delete", "kind": "quiz", "level": 2, "title": "確認：気づいたら最初にすること",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-delete",
+      "explanation": {
+        "beginner": { "conclusion": "鍵を公開してしまったと気づいたとき、最初にすることを選んでください。", "mechanism": "公開した場所から消すだけで、安全になるかを考えます。", "caution": "あわてず、でも急いで行動します。" },
+        "deep": { "conclusion": "アクセスキーの漏えいに気づいた際の最優先の対応を選ぶ。", "mechanism": "キーの複製が既に第三者に渡っている前提で考える。", "caution": "失効の後に、キーで行われた操作の記録を確認する。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "鍵を書かない・使い捨てにする・できることを絞る",
+      "highlight": { "nodeIds": ["n-dev", "n-iam"], "edgeIds": [] },
+      "countermeasureIds": ["cm-scan", "cm-temp", "cm-least"],
+      "explanation": {
+        "beginner": { "conclusion": "公開の前に鍵を見つけて止め、長く使える鍵をやめて使い捨ての鍵にし、鍵でできることを仕事の分だけに絞ります。", "mechanism": "1つめは漏れることを、2つめは漏れた鍵が使われることを、3つめは使われたときの被害を防ぎます。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "シークレットの検出、一時的な認証情報への移行、最小権限のポリシーを組み合わせる。", "mechanism": "検出は漏えいを、一時的な認証情報は窃取後の再利用を、最小権限は悪用時の影響範囲を抑える。", "caution": "長期のアクセスキーは原則として使わず、ロールによる一時的な認証情報を標準にする。" }
+      },
+      "presenterNote": "鍵の権限の絞り込みだけを選び「テスト用の保管場所の中身は取られる。そこに本番のデータが混ざっていたら？」と問いかけてください。"
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "鍵ではなく、人のIDや、開発者のPCが狙われる場合を考えます。", "caution": "クラウドの管理画面に入るIDも、強く守る必要があります。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "人のアカウントの侵害と、実行中の環境からの認証情報の窃取を考える。", "caution": "管理者アカウントの多要素認証、操作ログの監視（CSPM）、費用の異常検知で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-scan", "name": "鍵の公開を、公開の前に検出して止める",
+      "summary": { "beginner": "プログラムを登録する前に、鍵が書かれていないかを自動で調べて止めます。鍵はプログラムとは別の安全な場所にしまいます。", "deep": "コミット前・プッシュ時のシークレットスキャンで鍵の登録を拒否し、鍵はシークレット管理サービスから実行時に取得する。" },
+      "targetNodeIds": ["n-dev"], "blocksEdgeIds": ["e-dev-repo"], "mitigatesStepIds": ["s-attack-find"],
+      "businessImpact": { "beginner": "開発の手順に、検査の仕組みと鍵の保管場所の使い方が加わります。", "deep": "開発環境への検査ツールの導入と、シークレット管理への移行の工数がかかる。" },
+      "residualRisk": { "beginner": "検査が知らない形の鍵や、チャットなどほかの場所への書き込みは見逃すことがあります。", "deep": "検出ルールにない形式や、リポジトリ以外（チャット、資料）への貼り付けは残る。" }
+    },
+    {
+      "id": "cm-temp", "name": "長く使える鍵をやめ、使い捨ての鍵にする",
+      "summary": { "beginner": "いつまでも使える鍵をやめて、短い時間だけ使える鍵を、必要なときに自動で発行する方式にします。", "deep": "長期のアクセスキーを廃止し、ロールによる短時間有効な一時的認証情報を使う。既存のキーは失効させ、接続元の条件も付ける。" },
+      "targetNodeIds": ["n-iam"], "blocksEdgeIds": ["e-attacker-iam"], "mitigatesStepIds": ["s-attack-data", "s-attack-mine"],
+      "businessImpact": { "beginner": "プログラムの作りや、開発者のPCでの動かし方を変える必要があります。", "deep": "アプリケーションと開発環境の認証方式の改修が必要になる。" },
+      "residualRisk": { "beginner": "使い捨ての鍵でも、使える時間のうちに盗まれると悪用されます。", "deep": "有効期間内に窃取された一時的な認証情報は悪用されうる。" }
+    },
+    {
+      "id": "cm-least", "name": "鍵でできることを、その仕事の分だけにする",
+      "summary": { "beginner": "テスト用のファイルを置くための鍵なら、その場所にファイルを置くことだけができるようにします。", "deep": "用途ごとに最小権限のポリシーを付与し、対象のリソースと操作を限定する。管理者権限のキーは作らない。" },
+      "targetNodeIds": ["n-iam"], "blocksEdgeIds": ["e-iam-storage", "e-iam-vm"], "mitigatesStepIds": ["s-attack-data", "s-attack-mine"],
+      "businessImpact": { "beginner": "仕事ごとに鍵の権限を決める手間がかかり、足りないと作業が止まることがあります。", "deep": "ポリシーの設計と保守の工数がかかる。権限不足による障害の切り分けも必要になる。" },
+      "residualRisk": { "beginner": "その鍵に許された範囲（テスト用の保管場所など）は、使われてしまいます。", "deep": "キーに許可された範囲内の操作は悪用されうる。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-delete", "type": "single", "level": 2,
+      "question": "クラウドの鍵を公開してしまったと気づいたとき、最初にすることはどれですか。",
+      "choices": [
+        { "id": "c-revoke", "text": "その鍵を無効にして、使えなくする" },
+        { "id": "c-delete", "text": "公開のコード置き場から、そのファイルを消す" },
+        { "id": "c-private", "text": "コード置き場を非公開に切り替えて、様子を見る" },
+        { "id": "c-wait", "text": "請求額が増えていないかを、月末に確かめる" }
+      ],
+      "answerId": "c-revoke",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「その鍵を無効にして、使えなくする」です。", "mechanism": "鍵はもう誰かに写し取られているかもしれません。消すだけでは、写しは使えたままです。", "caution": "無効にしたら、すぐに報告し、その鍵で何がされたかを調べます。" },
+        "deep": { "conclusion": "正解は、キーの即時失効である。", "mechanism": "公開された時点で複製が取得されている前提で、キー自体を無効化する。履歴の削除や非公開化は補助にすぎない。", "caution": "失効後、キーによる操作の記録を確認し、作成されたリソースや権限の変更を洗い出す。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-console", "text": "クラウドの管理画面に入る管理者のIDとパスワードを盗まれる" },
+        { "id": "r-repo", "text": "鍵が書かれたプログラムが、そのまま公開される" },
+        { "id": "r-running", "text": "クラウドで動いているプログラムの弱点を突かれ、使い捨ての鍵を盗まれる" },
+        { "id": "r-admin", "text": "テスト用の鍵で、高いサーバーを大量に作られる" }
+      ],
+      "answerIds": ["r-console", "r-running"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「管理者のIDの盗難」と「動いているプログラムの弱点」です。", "mechanism": "どちらも、今回守った鍵とは別の入口から入られる場合です。", "caution": "鍵の公開と、テスト用の鍵での悪用は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、人の管理者アカウントの侵害と、実行環境からの一時的な認証情報の窃取である。", "mechanism": "3つの対策は長期キーの漏えいと権限に作用し、他の認証経路には作用しない。", "caution": "管理者の多要素認証、実行環境の脆弱性管理、操作ログと費用の監視で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "クラウドの鍵はパスワードと同じ。プログラムに書かない、公開しない。",
+    "鍵を公開してしまったら、消すのではなく「無効にする」。",
+    "長く使える鍵をやめて使い捨てにし、鍵でできることはその仕事の分だけにする。"
+  ]
+}

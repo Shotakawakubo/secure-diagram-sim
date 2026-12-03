@@ -47,15 +47,34 @@
         "deep": {
           "type": "string",
           "description": "深掘り向けの説明"
+        },
+        "category": {
+          "$ref": "#/definitions/GlossaryCategory",
+          "description": "用語集ページでの分類"
         }
       },
       "required": [
         "term",
         "fullName",
         "beginner",
-        "deep"
+        "deep",
+        "category"
       ],
       "additionalProperties": false
+    },
+    "GlossaryCategory": {
+      "type": "string",
+      "enum": [
+        "attack",
+        "auth",
+        "network",
+        "defense",
+        "crypto",
+        "mailweb",
+        "cloud",
+        "ops"
+      ],
+      "description": "用語の分類（用語集ページの絞り込みに使う）"
     }
   }
 }

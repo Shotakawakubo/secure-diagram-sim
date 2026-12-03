@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "id": "D-07",
+  "theme": "D",
+  "title": "「アプリに許可しますか」を押しただけで、メールを読まれ続ける",
+  "summary": "社員に届いた「共有ファイルがあります」というメールのリンクを開くと、本物の業務クラウドのログイン画面のあとに「このアプリにメールとファイルの読み取りを許可しますか」と表示される。許可すると攻撃者のアプリに許可証（トークン）が渡り、パスワードを変えてもメールを読まれ続ける。利用者による許可の禁止と管理者の承認制、発行元が確認済みのアプリだけの許可、連携アプリの定期点検で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 290, "y": 20, "width": 260, "height": 480 },
+      { "id": "z-cloud", "label": "業務クラウド", "kind": "cloud", "x": 580, "y": 20, "width": 360, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 130, "isAsset": false,
+        "role": { "beginner": "「共有ファイルのお知らせ」のふりをしたメールを送る攻撃者です。", "deep": "業務クラウドに連携するアプリを登録し、利用者の同意によって権限を得ようとする攻撃者（同意フィッシング）。" }
+      },
+      {
+        "id": "n-app", "label": "攻撃者のアプリ", "kind": "server", "zoneId": "z-internet", "x": 140, "y": 410, "isAsset": false,
+        "role": { "beginner": "便利なツールのふりをした、攻撃者の作ったアプリです。", "deep": "「文書ビューアー」などの名前で登録された悪性のOAuthアプリ。メールとファイルの読み取り権限を要求する。" }
+      },
+      {
+        "id": "n-staff", "label": "社員", "kind": "user", "zoneId": "z-lan", "x": 420, "y": 180, "isAsset": false,
+        "role": { "beginner": "業務クラウドでメールやファイルを使っている社員です。", "deep": "業務クラウドの利用者。連携アプリへの権限の付与を自分で同意できる設定になっている。" },
+        "weaknesses": ["「許可しますか」の画面を、よく読まずに押してしまう"]
+      },
+      {
+        "id": "n-idp", "label": "業務クラウドのログイン（本物）", "kind": "idp", "zoneId": "z-cloud", "x": 760, "y": 130, "isAsset": false,
+        "role": { "beginner": "業務クラウドの本物のログイン画面です。アプリに権限をあたえるかどうかも、ここで聞かれます。", "deep": "業務クラウドの正規の認証・認可基盤。利用者の同意に基づき、アプリにアクセストークンを発行する。" },
+        "weaknesses": ["社員が、だれのアプリにでも権限をあたえられる設定"]
+      },
+      {
+        "id": "n-saas", "label": "メール・ファイル", "kind": "saas", "zoneId": "z-cloud", "x": 760, "y": 390, "isAsset": true,
+        "role": { "beginner": "社員のメールと、共有しているファイルです。守りたい大切なデータです。", "deep": "業務クラウドのメールボックスとファイル。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-staff", "from": "n-attacker", "to": "n-staff", "protocol": "メール", "label": "共有のお知らせ",
+        "description": { "beginner": "攻撃者が、「共有ファイルがあります」という偽のお知らせメールを送る道です。", "deep": "ファイル共有の通知を装ったメール。リンク先は正規のログイン画面のURLである。" }
+      },
+      {
+        "id": "e-staff-idp", "from": "n-staff", "to": "n-idp", "protocol": "HTTPS", "port": "443/TCP", "label": "本物の画面で許可",
+        "description": { "beginner": "社員が、本物のログイン画面でログインし、続けて「許可」を押す道です。", "deep": "正規の認証と、アプリへの権限付与の同意。画面も通信もすべて本物である。" }
+      },
+      {
+        "id": "e-idp-app", "from": "n-idp", "to": "n-app", "protocol": "OAuth（トークン発行）", "label": "許可証を渡す",
+        "description": { "beginner": "業務クラウドが、社員の許可にもとづいて、攻撃者のアプリに許可証を渡す道です。", "deep": "同意に基づくアクセストークンとリフレッシュトークンの発行。" }
+      },
+      {
+        "id": "e-app-saas", "from": "n-app", "to": "n-saas", "protocol": "API", "port": "443/TCP", "label": "読み続ける",
+        "description": { "beginner": "攻撃者のアプリが、許可証を使ってメールとファイルを読み続ける道です。", "deep": "トークンによるAPIアクセス。利用者のパスワードを変更しても、トークンは有効なまま残る。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "パスワードを渡さずに、アプリに「許可」を出す仕組み",
+      "highlight": { "nodeIds": ["n-staff", "n-idp", "n-saas"], "edgeIds": ["e-staff-idp"] },
+      "explanation": {
+        "beginner": { "conclusion": "業務クラウドでは、便利なアプリに「メールを読んでよい」などの許可を出せます。パスワードは渡しません。", "mechanism": "社員 → 業務クラウドのログイン →「このアプリに許可しますか」→ 許可すると、アプリに許可証が渡ります。", "caution": "許可証は、パスワードとは別のもう1つの鍵です。" },
+        "deep": { "conclusion": "OAuthにより、利用者の同意でアプリにリソースへのアクセス権が委譲される。", "mechanism": "利用者 → IdP（認証と同意）→ アプリにトークンを発行。アプリはトークンでAPIを呼び出す。", "caution": "トークンはパスワードとは独立した認可であり、パスワード変更では失効しないことがある。" }
+      }
+    },
+    {
+      "id": "s-attack-consent", "kind": "attack", "level": 2, "title": "本物の画面で、攻撃者のアプリに「許可」を押してしまう",
+      "highlight": { "nodeIds": ["n-attacker", "n-staff", "n-idp", "n-app"], "edgeIds": ["e-attacker-staff", "e-staff-idp", "e-idp-app"] },
+      "explanation": {
+        "beginner": { "conclusion": "メールのリンクから本物のログイン画面でログインし、続く「許可しますか」で「許可」を押してしまいます。", "mechanism": "攻撃者 → 社員 → 本物のログイン画面 → 攻撃者のアプリに許可証が渡る。", "caution": "画面もアドレスも本物なので、「偽サイトに注意」では見破れません。" },
+        "deep": { "conclusion": "利用者の同意により、悪性のアプリにメールとファイルの読み取り権限が付与される。", "mechanism": "攻撃者 → 利用者 → 正規のIdP（認証・同意）→ 悪性アプリにトークン発行。", "caution": "パスワードも多要素認証のコードも盗まれていない。正規の仕組みが正規に使われている。" }
+      }
+    },
+    {
+      "id": "s-attack-read", "kind": "attack", "level": 2, "title": "パスワードを変えても、メールを読まれ続ける",
+      "highlight": { "nodeIds": ["n-app", "n-saas"], "edgeIds": ["e-app-saas"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者のアプリは、許可証でメールとファイルを読み続けます。社員がパスワードを変えても止まりません。", "mechanism": "攻撃者のアプリ → メール・ファイル。許可証は、パスワードとは別の鍵だからです。", "caution": "止めるには、そのアプリへの許可を取り消す必要があります。" },
+        "deep": { "conclusion": "トークンによるAPIアクセスで、メールとファイルを継続的に取得される。", "mechanism": "悪性アプリ → SaaS（443/TCP）。リフレッシュトークンにより長期間アクセスが維持される。", "caution": "パスワードのリセットだけでは封じ込めにならない。同意の取り消しとトークンの失効が必要。" }
+      }
+    },
+    {
+      "id": "s-quiz-stop", "kind": "quiz", "level": 2, "title": "確認：止める方法",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-stop",
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者のアプリに許可を出してしまったと気づいたとき、読まれ続けるのを止める方法を選んでください。", "mechanism": "攻撃者が使っているのは、パスワードではなく許可証です。", "caution": "気づいたら、すぐに情報システム部に報告しましょう。" },
+        "deep": { "conclusion": "同意フィッシングの封じ込めに有効な措置を選ぶ。", "mechanism": "トークンの性質と、パスワードとの独立性に注目する。", "caution": "取り消し後は、アプリがアクセスしたデータの範囲を監査ログで確認する。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "勝手に許可させない・素性の分かるアプリだけ・ときどき点検",
+      "highlight": { "nodeIds": ["n-idp", "n-saas"], "edgeIds": [] },
+      "countermeasureIds": ["cm-admin-consent", "cm-verified", "cm-review"],
+      "explanation": {
+        "beginner": { "conclusion": "アプリへの許可は管理者の承認制にし、素性の分かるアプリだけを認め、許可済みのアプリを点検します。", "mechanism": "最初の2つは許可を出させないため、最後の1つは出てしまった許可を見つけて取り消すための対策です。", "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。" },
+        "deep": { "conclusion": "利用者の同意の制限と管理者承認のワークフロー、発行元確認済みアプリへの限定、連携アプリの定期監査を組み合わせる。", "mechanism": "同意の制限と発行元の確認は不正なトークン発行を、定期監査は既に付与された権限の悪用を止める。", "caution": "高い権限（メール全体の読み取りなど）を要求するアプリは、原則として管理者の審査を必須にする。" }
+      },
+      "presenterNote": "定期点検だけを選び「点検は月1回。その間に読まれたメールは？」と問いかけ、許可を出させない対策の意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "管理者が認めたアプリや、管理者自身が狙われる場合を考えます。", "caution": "認めたアプリの開発元が攻撃されることもあります。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "承認済みアプリの侵害と、管理者の同意を狙う攻撃を考える。", "caution": "承認済みアプリの権限の最小化、管理者アカウントの保護、APIアクセスの監視で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-admin-consent", "name": "社員による許可を禁止し、管理者の承認制にする",
+      "summary": { "beginner": "社員が自分でアプリに許可を出せないようにし、使いたいアプリは情報システム部に申請して審査してもらいます。", "deep": "利用者によるアプリへの同意を無効化し、管理者による審査・承認のワークフローを設ける。" },
+      "targetNodeIds": ["n-idp"], "blocksEdgeIds": ["e-idp-app"], "mitigatesStepIds": ["s-attack-consent"],
+      "businessImpact": { "beginner": "便利なアプリを使い始めるまでに、申請と審査の時間がかかります。", "deep": "審査の運用負荷と、業務部門の利便性の低下がある。審査基準の整備が必要。" },
+      "residualRisk": { "beginner": "審査で認めたアプリそのものが、あとから悪用されることがあります。", "deep": "承認済みアプリの侵害や、管理者自身を狙った同意の誘導は防げない。" }
+    },
+    {
+      "id": "cm-verified", "name": "発行元が確認済みのアプリだけを許可する",
+      "summary": { "beginner": "だれが作ったのかが確かめられているアプリで、高い権限を求めないものだけを、許可できるようにします。", "deep": "利用者の同意を、発行元が検証済みで、低リスクの権限のみを要求するアプリに限定する。" },
+      "targetNodeIds": ["n-idp"], "blocksEdgeIds": ["e-idp-app"], "mitigatesStepIds": ["s-attack-consent"],
+      "businessImpact": { "beginner": "小さな会社のアプリなど、確認されていないアプリは使えなくなることがあります。", "deep": "未検証の発行元のアプリの利用が制限される。例外の承認手順が必要。" },
+      "residualRisk": { "beginner": "確認済みの発行元のアプリでも、乗っ取られて悪用されることがあります。", "deep": "検証済みの発行元のアカウントやアプリが侵害された場合は防げない。" }
+    },
+    {
+      "id": "cm-review", "name": "許可済みのアプリを定期的に点検し、取り消す",
+      "summary": { "beginner": "どのアプリに、どんな許可が出ているかを定期的に一覧で確かめ、あやしいものや使っていないものは許可を取り消します。", "deep": "連携アプリと付与された権限を定期的に監査し、不審なアプリや未使用のアプリの同意を取り消してトークンを失効させる。" },
+      "targetNodeIds": ["n-saas"], "blocksEdgeIds": ["e-app-saas"], "mitigatesStepIds": ["s-attack-read"],
+      "businessImpact": { "beginner": "点検の作業と、取り消したアプリを使っていた社員への説明が必要です。", "deep": "監査の運用工数と、取り消しによる業務影響の確認が必要になる。" },
+      "residualRisk": { "beginner": "点検までの間に、メールを読まれてしまいます。", "deep": "点検の間隔の間に取得されたデータは取り戻せない。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-stop", "type": "single", "level": 2,
+      "question": "攻撃者のアプリに許可を出してしまったと気づきました。読まれ続けるのを止める方法として、最もよいものはどれですか。",
+      "choices": [
+        { "id": "c-revoke", "text": "そのアプリへの許可を取り消し、許可証を無効にしてもらう" },
+        { "id": "c-password", "text": "自分のパスワードを変える" },
+        { "id": "c-mfa", "text": "多要素認証のアプリを入れ直す" },
+        { "id": "c-delete", "text": "届いたお知らせメールを削除する" }
+      ],
+      "answerId": "c-revoke",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「そのアプリへの許可を取り消し、許可証を無効にしてもらう」です。", "mechanism": "攻撃者はパスワードではなく許可証を使っているので、許可証を止めないと読まれ続けます。", "caution": "パスワードを変えることも大切ですが、それだけでは止まりません。" },
+        "deep": { "conclusion": "正解は、同意の取り消しとトークンの失効である。", "mechanism": "アクセストークンとリフレッシュトークンはパスワードとは独立しており、明示的に失効させる必要がある。", "caution": "取り消し後、監査ログでアプリが取得したデータの範囲を確認する。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-approved", "text": "審査して認めたアプリの開発元が攻撃され、そのアプリが悪用される" },
+        { "id": "r-user", "text": "社員が、攻撃者のアプリに自分で許可を出してしまう" },
+        { "id": "r-admin", "text": "管理者がだまされて、攻撃者のアプリを承認してしまう" },
+        { "id": "r-forever", "text": "許可済みの不審なアプリが、だれにも気づかれずに何年も残る" }
+      ],
+      "answerIds": ["r-approved", "r-admin"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「認めたアプリの悪用」と「管理者がだまされる」です。", "mechanism": "どちらも、正しい審査を通った許可が、悪く使われる場合です。", "caution": "社員が自分で許可を出すことと、不審なアプリが残り続けることは、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、承認済みアプリの侵害と、管理者の同意を狙う攻撃である。", "mechanism": "3つの対策は利用者の同意と未監査の権限に作用し、正規の承認には作用しない。", "caution": "承認時の権限の最小化、管理者アカウントの保護、APIの利用状況の監視で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "「このアプリに許可しますか」は、パスワードとは別の鍵を渡す操作。本物の画面でも、相手を確かめる。",
+    "アプリへの許可はパスワードを変えても残る。止めるには許可を取り消す。",
+    "社員が勝手に許可を出せないようにし、許可済みのアプリは定期的に点検する。"
+  ]
+}

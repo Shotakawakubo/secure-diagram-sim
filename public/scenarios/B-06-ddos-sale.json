@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "id": "B-06",
+  "theme": "B",
+  "title": "セールの日に大量の通信を送りつけられ、ECサイトが止まる",
+  "summary": "セール初日、乗っ取られた大量の機器（ボットネット）から通信を送りつけられ、回線があふれてECサイトが止まる（DDoS攻撃）。重い検索を大量に呼ばれてデータベースも動かなくなる流れを、CDNとDDoS対策サービス、同じ相手からの大量の要求の制限、平時に決めておく対応手順で受け止める。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 390, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 710, "y": 20, "width": 230, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-bot", "label": "ボットネット", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 140, "isAsset": false,
+        "role": { "beginner": "攻撃者に乗っ取られた、世界中のたくさんのPCやカメラなどの集まりです。", "deep": "マルウェアに感染し、C2サーバーの指示で一斉に通信を送る多数の機器。IoT機器も多く含まれる。" }
+      },
+      {
+        "id": "n-customer", "label": "お客さま", "kind": "user", "zoneId": "z-internet", "x": 140, "y": 390, "isAsset": false,
+        "role": { "beginner": "セールを楽しみにしているお客さまです。", "deep": "ECサイトの正規の利用者。セール開始直後はアクセスが集中する。" }
+      },
+      {
+        "id": "n-router", "label": "回線・ルーター", "kind": "router", "zoneId": "z-dmz", "x": 375, "y": 260, "isAsset": false,
+        "role": { "beginner": "インターネットとECサイトをつなぐ回線です。一度に流せる量には限りがあります。", "deep": "インターネット接続回線と境界ルーター。帯域には上限があり、超えると正規の通信も届かない。" },
+        "weaknesses": ["一度に流せる量に限りがある"]
+      },
+      {
+        "id": "n-web", "label": "ECサイト", "kind": "server", "zoneId": "z-dmz", "x": 580, "y": 260, "isAsset": true,
+        "role": { "beginner": "商品の検索や注文を受け付けるWebサイトです。止まると、その間の売上がなくなります。", "deep": "ECサイトのWebアプリケーション。サービスの継続（可用性）が本シナリオの守るべき資産。" },
+        "weaknesses": ["同じ相手から大量の要求が来ても、全部に答えようとする"]
+      },
+      {
+        "id": "n-db", "label": "商品DB", "kind": "database", "zoneId": "z-server", "x": 825, "y": 260, "isAsset": false,
+        "role": { "beginner": "商品の情報が入っているデータベースです。複雑な検索には時間がかかります。", "deep": "商品情報のDB。条件の多い検索は負荷が高く、同時実行数に上限がある。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-customer-router", "from": "n-customer", "to": "n-router", "protocol": "HTTPS", "port": "443/TCP", "label": "買い物",
+        "description": { "beginner": "お客さまが、ECサイトで買い物をする道です。", "deep": "正規の利用者のリクエスト。" }
+      },
+      {
+        "id": "e-bot-router", "from": "n-bot", "to": "n-router", "protocol": "大量の通信", "label": "大量の通信",
+        "description": { "beginner": "ボットネットから、大量の通信が一斉に押し寄せる道です。", "deep": "多数の送信元からの大量のパケットやリクエスト。送信元が分散しており、単純な遮断が難しい。" }
+      },
+      {
+        "id": "e-router-web", "from": "n-router", "to": "n-web", "protocol": "HTTPS", "port": "443/TCP", "label": "通す",
+        "description": { "beginner": "回線を通った通信が、ECサイトに届く道です。", "deep": "境界からWebサーバーへの通信。" }
+      },
+      {
+        "id": "e-web-db", "from": "n-web", "to": "n-db", "protocol": "SQL", "port": "5432/TCP", "label": "重い検索",
+        "description": { "beginner": "ECサイトが、データベースに検索を頼む道です。", "deep": "WebアプリからDBへのクエリ。負荷の高い検索が集中するとDBが応答できなくなる。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 1, "title": "セールの朝、お客さまが集まる",
+      "highlight": { "nodeIds": ["n-customer", "n-router", "n-web", "n-db"], "edgeIds": ["e-customer-router", "e-router-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "セールが始まり、お客さまがECサイトに集まっています。", "mechanism": "お客さま → 回線 → ECサイト → 商品DB。回線にもサイトにも、さばける量に限りがあります。", "caution": "今回守りたいのは、データではなく「サイトが動いていること」です。" },
+        "deep": { "conclusion": "ECサイトの可用性が、売上に直結する状況である。", "mechanism": "利用者 → 回線 → Webアプリ → DB。各段に処理能力の上限がある。", "caution": "機密性・完全性だけでなく、可用性も情報セキュリティの3要素の1つである。" }
+      }
+    },
+    {
+      "id": "s-attack-flood", "kind": "attack", "level": 1, "title": "大量の通信で、回線があふれる",
+      "highlight": { "nodeIds": ["n-bot", "n-router"], "edgeIds": ["e-bot-router"] },
+      "explanation": {
+        "beginner": { "conclusion": "ボットネットから一斉に通信が送られ、回線がいっぱいになります。", "mechanism": "ボットネット → 回線。道路が渋滞すると、お客さまの車も進めなくなります。", "caution": "送り主が世界中にちらばっているので、1つずつ止めることはできません。" },
+        "deep": { "conclusion": "大量のトラフィックで回線帯域を埋められ、正規の通信が届かなくなる。", "mechanism": "ボットネット → 回線。送信元が分散しており、送信元アドレスでの遮断は追いつかない。", "caution": "自社の機器より手前の回線があふれると、自社側の設定では対処できない。" }
+      }
+    },
+    {
+      "id": "s-quiz-target", "kind": "quiz", "level": 1, "title": "確認：守りたいもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-target",
+      "explanation": {
+        "beginner": { "conclusion": "この攻撃で困るのはどれか、構成図から選んでください。", "mechanism": "データが盗まれるのではなく、何かが使えなくなる攻撃です。", "caution": "止まっている間の売上と、お客さまの信用が失われます。" },
+        "deep": { "conclusion": "DDoS攻撃で損なわれる資産を選ぶ。", "mechanism": "可用性が損なわれるサービスを特定する。", "caution": "停止時間あたりの損失を見積もると、対策の投資判断がしやすい。" }
+      }
+    },
+    {
+      "id": "s-attack-app", "kind": "attack", "level": 2, "title": "重い検索を大量に呼ばれ、データベースが止まる",
+      "highlight": { "nodeIds": ["n-bot", "n-router", "n-web", "n-db"], "edgeIds": ["e-bot-router", "e-router-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "通信の量は少なくても、時間のかかる検索を大量に頼まれて、データベースが動かなくなります。", "mechanism": "ボットネット → 回線 → ECサイト → 商品DB。ふつうの検索に見えるので、見分けにくい攻撃です。", "caution": "お客さまが集まるセールの日は、ふつうの混雑と区別がつきにくくなります。" },
+        "deep": { "conclusion": "負荷の高いリクエストを大量に送られ、アプリとDBの処理能力を枯渇させられる（アプリケーション層のDDoS）。", "mechanism": "ボットネット → 回線 → Webアプリ → DB。個々のリクエストは正当な形式で、帯域は少量で済む。", "caution": "正規のアクセス集中との区別が難しく、単純な遮断では利用者も巻き込む。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 2, "title": "手前で受け止める・大量の要求を絞る・止まったときに備える",
+      "highlight": { "nodeIds": ["n-router", "n-web"], "edgeIds": [] },
+      "countermeasureIds": ["cm-cdn", "cm-rate", "cm-plan"],
+      "explanation": {
+        "beginner": { "conclusion": "大きな受け皿のサービスで手前で受け止め、同じ相手からの大量の要求を絞り、止まったときの手順を決めておきます。", "mechanism": "1つめは回線のあふれ、2つめは重い要求、3つめは止まったときの時間の短縮に効きます。", "caution": "DDoS攻撃は、ゼロにはできません。止まる時間を短くする考え方も大切です。" },
+        "deep": { "conclusion": "CDN・DDoS対策サービスによる吸収、レート制限とボット判定、平時の対応手順の整備を組み合わせる。", "mechanism": "吸収は帯域型を、レート制限はアプリケーション層の型を緩和し、手順は停止時間を短縮する。", "caution": "攻撃の規模は上限がないため、受容する停止時間を決め、事業継続の観点で備える。" }
+      },
+      "presenterNote": "対応手順だけを選び「手順があれば攻撃は止まる？」と問いかけ、止める対策と、止まった後に備える対策の違いを説明してください。"
+    },
+    {
+      "id": "s-quiz-why-cdn", "kind": "quiz", "level": 2, "title": "確認：手前で受け止める理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-why-cdn",
+      "explanation": {
+        "beginner": { "conclusion": "大量の通信を、自社のルーターではなく、手前の大きなサービスで受け止める理由を選んでください。", "mechanism": "渋滞が起きている場所に注目します。", "caution": "自社のルーターに届く前に、回線がいっぱいになっていました。" },
+        "deep": { "conclusion": "帯域型DDoSを上流で緩和する理由を選ぶ。", "mechanism": "自社の境界より手前のボトルネックに注目する。", "caution": "自社設備の増強だけでは、攻撃の規模に追いつかない。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "ふつうのお客さまとそっくりな攻撃や、対策の限度をこえる量を考えます。", "caution": "対策の費用と、止まったときの損失を比べて決めます。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "正規の利用者と区別できない攻撃と、契約規模を超える攻撃を考える。", "caution": "受容する停止時間を決め、代替の受注手段や告知の手順で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-cdn", "name": "CDN・DDoS対策サービスで手前で受け止める",
+      "summary": { "beginner": "世界中に受け皿を持つサービスを手前に置き、大量の通信をそこで受け止めて、きれいな通信だけを届けてもらいます。", "deep": "CDNやクラウドのDDoS緩和サービスを前段に置き、大容量の分散網で攻撃トラフィックを吸収・除去する。オリジンへの直接の到達は遮断する。" },
+      "targetNodeIds": ["n-router"], "blocksEdgeIds": ["e-bot-router"], "mitigatesStepIds": ["s-attack-flood"],
+      "businessImpact": { "beginner": "サービスの利用料がかかり、サイトの設定を見直す作業も必要です。", "deep": "サービスの費用と、DNSや証明書、キャッシュ設定の見直しが必要になる。" },
+      "residualRisk": { "beginner": "ふつうの検索に見える要求は、受け皿を通り抜けてサイトまで届きます。", "deep": "正規のリクエストに似せたアプリケーション層の攻撃は、通過しうる。" }
+    },
+    {
+      "id": "cm-rate", "name": "同じ相手からの大量の要求を制限する",
+      "summary": { "beginner": "同じ相手からの、短い時間の大量の要求を断り、人ではなく機械らしい相手には確認を求めます。", "deep": "送信元やセッション単位のレート制限、ボット判定、重い処理のキャッシュ化と同時実行数の上限を設ける。" },
+      "targetNodeIds": ["n-web"], "blocksEdgeIds": ["e-web-db"], "mitigatesStepIds": ["s-attack-app"],
+      "businessImpact": { "beginner": "セールで急いでいるお客さまが、まちがって止められることがあります。", "deep": "正規の利用者の誤遮断がありうる。閾値の調整とセール時の特別な設定が必要になる。" },
+      "residualRisk": { "beginner": "とても多くの機器から少しずつ送られると、見分けられないことがあります。", "deep": "極めて多数の送信元から低頻度で送る攻撃は、制限に掛かりにくい。" }
+    },
+    {
+      "id": "cm-plan", "name": "平時に決めておく対応手順と連絡先",
+      "summary": { "beginner": "止まったときに、だれが何をするか、どこに連絡するか、お客さまにどう知らせるかを、先に決めておきます。", "deep": "回線事業者・対策サービスへの連絡手順、緊急時の設定切り替え、利用者への告知、脅迫を受けた場合の対応方針を事前に定め、訓練する。" },
+      "targetNodeIds": ["n-web"], "blocksEdgeIds": [], "mitigatesStepIds": [],
+      "businessImpact": { "beginner": "手順を作り、ときどき練習する時間が必要です。", "deep": "手順書の整備と定期的な訓練の工数がかかる。" },
+      "residualRisk": { "beginner": "手順は攻撃そのものを止めません。止まる時間を短くするための備えです。", "deep": "手順は攻撃を防がない。停止時間の短縮と二次被害の抑止に寄与する。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-target", "type": "node", "level": 1,
+      "question": "この攻撃で「使えなくなって困る」ものはどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-web"], "candidateNodeIds": ["n-router", "n-web", "n-db", "n-customer"],
+      "explanation": {
+        "beginner": { "conclusion": "答えはECサイトです。", "mechanism": "回線やデータベースが止まった結果、ECサイトが使えなくなり、売上が止まります。", "caution": "データは盗まれていなくても、大きな被害になります。" },
+        "deep": { "conclusion": "サービスを提供するECサイトである。", "mechanism": "回線やDBは手段であり、損なわれるのはサービスの可用性である。", "caution": "可用性への攻撃は、機密性への攻撃と異なる対策の組み立てが必要になる。" }
+      }
+    },
+    {
+      "id": "q-why-cdn", "type": "single", "level": 2,
+      "question": "大量の通信を、自社ではなく手前のCDN・DDoS対策サービスで受け止める理由はどれですか。",
+      "choices": [
+        { "id": "c-upstream", "text": "自社のルーターに届く前に回線があふれるので、自社の設定では止められないから" },
+        { "id": "c-cheap", "text": "自社でルーターを買うより、必ず安いから" },
+        { "id": "c-encrypt", "text": "通信を暗号にしてくれるから" },
+        { "id": "c-find", "text": "攻撃者を特定して逮捕してくれるから" }
+      ],
+      "answerId": "c-upstream",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「自社に届く前に回線があふれるから」です。", "mechanism": "渋滞は自社の手前で起きているので、より大きな道を持つサービスに受け止めてもらいます。", "caution": "攻撃者を特定するのは、対策サービスの役割ではありません。" },
+        "deep": { "conclusion": "正解は、ボトルネックが自社の境界より上流の帯域にあることである。", "mechanism": "大容量の分散網を持つ事業者が上流で吸収・除去することで、自社回線の飽和を防ぐ。", "caution": "オリジンのIPアドレスが知られていると、サービスを迂回して直接攻撃されうる。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-mimic", "text": "本物のお客さまとそっくりな動きの攻撃で、見分けられない" },
+        { "id": "r-flood", "text": "単純な大量の通信で、自社の回線があふれる" },
+        { "id": "r-huge", "text": "対策サービスの契約の上限をこえる、とても大きな攻撃を受ける" },
+        { "id": "r-confuse", "text": "止まったときに、だれが何をするか決まっておらず混乱する" }
+      ],
+      "answerIds": ["r-mimic", "r-huge"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「そっくりな攻撃」と「上限をこえる大きな攻撃」です。", "mechanism": "どちらも、対策の見分ける力や受け止める量の限度をこえる場合です。", "caution": "単純な大量の通信と、止まったときの混乱は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、正規の利用と区別できない攻撃と、緩和能力を超える規模の攻撃である。", "mechanism": "3つの対策はそれぞれに識別力と容量の限界を持つ。", "caution": "許容停止時間の設定と、代替手段・告知の手順で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "サイトが動いていること（可用性）も、守るべき大切なもの。",
+    "大量の通信は、自社に届く前に、手前の大きなサービスで受け止める。",
+    "DDoS攻撃はゼロにできない。止まったときの手順と連絡先を先に決めておく。"
+  ]
+}

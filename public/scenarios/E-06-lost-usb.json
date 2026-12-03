@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "id": "E-06",
+  "theme": "E",
+  "title": "顧客データを入れたUSBメモリをなくしたら",
+  "summary": "取引先での打ち合わせのため、顧客データを入れたUSBメモリを持ち出し、帰りにどこかでなくしてしまった。隠さずすぐに報告し、立ち寄った場所を思い出して探し、何がどう入っていたか（暗号化の有無）を確かめ、届け出と連絡の判断につなげるまでの初動を学ぶ。",
+  "levels": [1, 2],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-lan", "label": "社内", "kind": "lan", "x": 20, "y": 20, "width": 260, "height": 480 },
+      { "id": "z-out", "label": "移動の途中", "kind": "internet", "x": 310, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-unknown", "label": "どこか", "kind": "internet", "x": 640, "y": 20, "width": 300, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-staff", "label": "なくした社員", "kind": "user", "zoneId": "z-lan", "x": 150, "y": 130, "isAsset": false,
+        "role": { "beginner": "USBメモリをなくしたことに気づいた社員です。", "deep": "外出先でUSBメモリを紛失した社員。会社に戻ってから紛失に気づいた。" }
+      },
+      {
+        "id": "n-csirt", "label": "上司・セキュリティ窓口", "kind": "user", "zoneId": "z-lan", "x": 150, "y": 390, "isAsset": false,
+        "role": { "beginner": "報告を受けて、会社としての対応をまとめる担当です。", "deep": "紛失の報告を受け、影響範囲の確認、届け出、連絡の要否の判断を主導する。" }
+      },
+      {
+        "id": "n-usb", "label": "USBメモリ（顧客データ）", "kind": "other", "zoneId": "z-out", "x": 460, "y": 260, "isAsset": true,
+        "role": { "beginner": "顧客データが入ったUSBメモリです。守りたい大切な情報が入っています。", "deep": "顧客の氏名・連絡先を含むファイルを保存したUSBメモリ。暗号化の有無が影響の評価を大きく左右する。本シナリオの資産。" }
+      },
+      {
+        "id": "n-finder", "label": "拾った人（だれか不明）", "kind": "user", "zoneId": "z-unknown", "x": 790, "y": 130, "isAsset": false,
+        "role": { "beginner": "USBメモリを拾ったかもしれない、知らない人です。届けてくれる人も、そうでない人もいます。", "deep": "紛失物を取得した可能性のある第三者。悪意の有無は不明。" }
+      },
+      {
+        "id": "n-police", "label": "警察・立ち寄り先", "kind": "user", "zoneId": "z-unknown", "x": 790, "y": 390, "isAsset": false,
+        "role": { "beginner": "落とし物の届け出をする警察や、立ち寄ったお店・駅などです。", "deep": "遺失物の届け出先と、紛失の可能性のある立ち寄り先（交通機関、店舗）。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-usb", "from": "n-staff", "to": "n-usb", "protocol": "持ち出し", "label": "持ち出し",
+        "description": { "beginner": "社員が、USBメモリに顧客データを入れて持ち出した流れです。", "deep": "顧客データの可搬媒体での持ち出し。" }
+      },
+      {
+        "id": "e-usb-finder", "from": "n-usb", "to": "n-finder", "protocol": "紛失", "label": "だれかの手に",
+        "description": { "beginner": "USBメモリが、だれか知らない人の手に渡ったかもしれない流れです。", "deep": "紛失した媒体が第三者に取得された可能性。" }
+      },
+      {
+        "id": "e-staff-csirt", "from": "n-staff", "to": "n-csirt", "protocol": "報告", "label": "すぐ報告",
+        "description": { "beginner": "気づいたらすぐに、上司とセキュリティ窓口に報告する道です。", "deep": "発見者から管理者・窓口への一次報告。" }
+      },
+      {
+        "id": "e-csirt-police", "from": "n-csirt", "to": "n-police", "protocol": "連絡", "label": "探す・届け出る",
+        "description": { "beginner": "立ち寄った場所に問い合わせたり、警察に落とし物の届け出をしたりする道です。", "deep": "立ち寄り先への照会と遺失届の提出。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice", "kind": "explain", "level": 1, "title": "気づく：かばんにUSBメモリがない",
+      "highlight": { "nodeIds": ["n-staff", "n-usb"], "edgeIds": ["e-staff-usb"] },
+      "explanation": {
+        "beginner": { "conclusion": "会社に戻ってから、顧客データを入れたUSBメモリがないことに気づきました。", "mechanism": "取引先での打ち合わせのために持ち出し、帰りの電車やお店に立ち寄っていました。", "caution": "あわてると、立ち寄った場所の記憶があいまいになります。まず落ち着きます。" },
+        "deep": { "conclusion": "顧客データを保存した可搬媒体の紛失が判明した。", "mechanism": "取引先での利用のため持ち出し、移動中のいずれかの地点で紛失したと推定される。", "caution": "紛失の時刻と場所の特定が、捜索と影響評価の起点になる。" }
+      }
+    },
+    {
+      "id": "s-lost", "kind": "attack", "level": 1, "title": "何が起きているか：顧客データが、だれかの手にあるかもしれない",
+      "highlight": { "nodeIds": ["n-staff", "n-usb", "n-finder"], "edgeIds": ["e-staff-usb", "e-usb-finder"] },
+      "explanation": {
+        "beginner": { "conclusion": "USBメモリを拾った人が、中の顧客データを見られる状態かもしれません。", "mechanism": "USBメモリ → だれか知らない人。暗号にしていなければ、どのPCに差しても中身が見えます。", "caution": "届けてくれる人ばかりではありません。" },
+        "deep": { "conclusion": "顧客データが第三者に取得された可能性がある。", "mechanism": "媒体 → 第三者。暗号化されていない場合、任意の端末で内容を閲覧できる。", "caution": "暗号化の有無と鍵（パスワード）の管理状態で、漏えいのおそれの評価が大きく変わる。" }
+      }
+    },
+    {
+      "id": "s-quiz-first", "kind": "quiz", "level": 1, "title": "確認：最初にすること",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-first",
+      "explanation": {
+        "beginner": { "conclusion": "USBメモリをなくしたと気づいたとき、最初にすることを選んでください。", "mechanism": "自分ひとりで探し回ると、どうなるかを考えます。", "caution": "報告と並行して、探すこともできます。" },
+        "deep": { "conclusion": "紛失の発覚直後に優先すべき行動を選ぶ。", "mechanism": "個人での捜索と、組織としての対応の違いを考える。", "caution": "報告の遅れは、捜索と関係先への連絡の遅れに直結する。" }
+      }
+    },
+    {
+      "id": "s-report", "kind": "explain", "level": 1, "title": "つなぐ：隠さず、すぐ報告する",
+      "highlight": { "nodeIds": ["n-staff", "n-csirt"], "edgeIds": ["e-staff-csirt"] },
+      "explanation": {
+        "beginner": { "conclusion": "すぐに上司とセキュリティ窓口に、なくしたこと、最後に見た場所と時間を報告します。", "mechanism": "何のファイルが入っていたか、暗号にしていたかも、分かる範囲で伝えます。", "caution": "「見つかってから報告しよう」は、対応を遅らせます。" },
+        "deep": { "conclusion": "発見者から上司・窓口へ速やかに報告する。", "mechanism": "最終確認の日時と場所、移動経路、保存していたデータ、暗号化の有無を伝える。", "caution": "報告者を責めない運用が、早い報告を支える。" }
+      }
+    },
+    {
+      "id": "s-search", "kind": "explain", "level": 2, "title": "探す・届け出る",
+      "highlight": { "nodeIds": ["n-csirt", "n-police"], "edgeIds": ["e-csirt-police"] },
+      "explanation": {
+        "beginner": { "conclusion": "立ち寄った駅やお店に問い合わせ、警察に落とし物の届け出をします。", "mechanism": "移動の道順を、時間に沿って書き出すと、探す場所を絞れます。", "caution": "届け出の内容（中身の説明など）は、窓口と相談して決めます。" },
+        "deep": { "conclusion": "移動経路に沿って立ち寄り先に照会し、遺失届を提出する。", "mechanism": "交通機関・店舗の遺失物窓口への照会と、警察への遺失届。届け出の受理番号を記録する。", "caution": "発見された場合も、第三者の手にあった時間を考慮して影響を評価する。" }
+      }
+    },
+    {
+      "id": "s-scope", "kind": "explain", "level": 2, "title": "確かめる：何が、どんな状態で入っていたか",
+      "highlight": { "nodeIds": ["n-usb"], "edgeIds": [] },
+      "explanation": {
+        "beginner": { "conclusion": "USBメモリに入っていたファイル、何人分のどんな情報か、暗号にしていたかを確かめます。", "mechanism": "元のファイルが会社のPCに残っていれば、そこから中身を確かめられます。", "caution": "暗号にしていて、パスワードも別に管理していたなら、漏れるおそれは小さくなります。" },
+        "deep": { "conclusion": "保存されていたデータの範囲、件数、項目、暗号化の有無と鍵の管理を確定する。", "mechanism": "持ち出しの申請記録や元データから、媒体に保存された内容を再現する。", "caution": "適切な暗号化がされていれば、法令上の報告の要否の判断にも影響しうる。判断は窓口が行う。" }
+      }
+    },
+    {
+      "id": "s-notify", "kind": "explain", "level": 2, "title": "お客さまへの連絡と報告は、会社が判断する",
+      "highlight": { "nodeIds": ["n-csirt"], "edgeIds": [] },
+      "explanation": {
+        "beginner": { "conclusion": "お客さまへのお知らせや、外部への報告が必要かどうかは、窓口が会社として判断します。", "mechanism": "中身と暗号化の有無などをもとに判断します。", "caution": "自分の判断で、お客さまに直接連絡するのはやめましょう。" },
+        "deep": { "conclusion": "本人通知、当局への報告、取引先への連絡の要否は、窓口が法務と連携して判断する。", "mechanism": "データの内容、件数、暗号化の状態、紛失の状況を総合して判断する。", "caution": "再発防止として、持ち出しの承認、暗号化の強制、可搬媒体の利用制限を見直す。" }
+      },
+      "presenterNote": "報告義務の具体的な条件や期限は、自社の規程と担当部署の案内に従うよう伝えてください。予防策（暗号化USBの強制、持ち出し申請、クラウドでの共有への切り替え）も話題にしてください。"
+    },
+    {
+      "id": "s-quiz-key", "kind": "quiz", "level": 2, "title": "確認：判断を大きく変えるもの",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-key",
+      "explanation": {
+        "beginner": { "conclusion": "漏れるおそれがどれくらいかの判断を、いちばん大きく変えるものを選んでください。", "mechanism": "拾った人が、中身を見られるかどうかを考えます。", "caution": "なくす前の備えが、なくしたあとの被害を決めます。" },
+        "deep": { "conclusion": "漏えいのおそれの評価に最も影響する要素を選ぶ。", "mechanism": "第三者がデータを読み取れるかどうかを左右する要素を考える。", "caution": "暗号化の鍵を媒体と一緒に保管していれば、暗号化の効果はない。" }
+      }
+    },
+    {
+      "id": "s-quiz-avoid", "kind": "quiz", "level": 2, "title": "確認：してはいけないこと",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-avoid",
+      "explanation": {
+        "beginner": { "conclusion": "USBメモリをなくしたときに、してはいけないことを、すべて選んでください。", "mechanism": "自分だけで片づけようとする行動に注目します。", "caution": "よかれと思った行動が、対応を難しくすることがあります。" },
+        "deep": { "conclusion": "初動で避けるべき行動をすべて選ぶ。", "mechanism": "報告の遅れ、証跡の消失、組織の判断を経ない外部連絡を避ける。", "caution": "これらは責任追及をおそれる心理から起きやすい。" }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first", "type": "single", "level": 1,
+      "question": "USBメモリをなくしたと気づいたとき、最初にすることはどれですか。",
+      "choices": [
+        { "id": "c-report", "text": "すぐに上司とセキュリティ窓口に報告する" },
+        { "id": "c-search", "text": "見つかるまで自分で探し、見つかってから報告する" },
+        { "id": "c-wait", "text": "だれかが届けてくれるのを、数日待つ" },
+        { "id": "c-copy", "text": "同じデータを新しいUSBメモリに入れ直しておく" }
+      ],
+      "answerId": "c-report",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「すぐに上司とセキュリティ窓口に報告する」です。", "mechanism": "会社として探し、届け出て、影響を確かめるために、まず会社に知らせます。", "caution": "報告と並行して、心当たりの場所に問い合わせることはかまいません。" },
+        "deep": { "conclusion": "正解は、速やかな報告である。", "mechanism": "組織としての捜索、届け出、影響評価は、一次報告が起点になる。", "caution": "発見を待っての報告は、対応のすべてを遅らせる。" }
+      }
+    },
+    {
+      "id": "q-key", "type": "single", "level": 2,
+      "question": "漏れるおそれがどれくらいかの判断を、いちばん大きく変えるものはどれですか。",
+      "choices": [
+        { "id": "c-encrypt", "text": "USBメモリの中身を暗号にしていたか（パスワードを別に管理していたか）" },
+        { "id": "c-color", "text": "USBメモリの色や形" },
+        { "id": "c-size", "text": "USBメモリの容量" },
+        { "id": "c-price", "text": "USBメモリの値段" }
+      ],
+      "answerId": "c-encrypt",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「中身を暗号にしていたか」です。", "mechanism": "暗号にしていれば、拾った人がPCに差しても中身を読めません。", "caution": "パスワードを書いた紙を一緒に入れていたら、暗号にした意味がありません。" },
+        "deep": { "conclusion": "正解は、暗号化の有無と鍵の管理状態である。", "mechanism": "適切に暗号化され鍵が別管理なら、第三者による読み取りのおそれは低い。", "caution": "暗号化の強制は、紛失の前にしかできない対策である。" }
+      }
+    },
+    {
+      "id": "q-avoid", "type": "multiple", "level": 2,
+      "question": "USBメモリをなくしたときに、してはいけないことを、すべて選んでください。",
+      "choices": [
+        { "id": "a-hide", "text": "見つかるかもしれないので、しばらく報告しないでおく" },
+        { "id": "a-route", "text": "立ち寄った場所と時間を、思い出せる範囲で書き出す" },
+        { "id": "a-direct", "text": "自分の判断で、データに載っているお客さまに直接お詫びの連絡をする" },
+        { "id": "a-erase", "text": "持ち出しの記録や元のファイルを、怒られないように消しておく" }
+      ],
+      "answerIds": ["a-hide", "a-direct", "a-erase"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「報告しない」「自分の判断でお客さまに連絡する」「記録やファイルを消す」です。", "mechanism": "どれも、会社として正しく対応するための時間や手がかりを失わせます。", "caution": "立ち寄った場所と時間を書き出すのは、探すためにとても役に立ちます。" },
+        "deep": { "conclusion": "報告の遅延、組織判断を経ない連絡、記録の削除が該当する。", "mechanism": "いずれも、事実の確定と一貫した外部対応を妨げる。", "caution": "元のファイルは、漏えいした可能性のある内容を確定する唯一の手がかりになりうる。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "なくしたと気づいたら、見つかるのを待たずに、すぐ報告する。",
+    "立ち寄った場所と時間を書き出して探し、届け出る。",
+    "漏れるおそれは「暗号にしていたか」で大きく変わる。持ち出すデータは、なくす前に暗号にしておく。"
+  ]
+}

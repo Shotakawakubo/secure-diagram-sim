@@ -305,7 +305,12 @@ export interface GlossaryEntry {
   beginner: string;
   /** 深掘り向けの説明 */
   deep: string;
+  /** 用語集ページでの分類 */
+  category: GlossaryCategory;
 }
+
+/** 用語の分類（用語集ページの絞り込みに使う） */
+export type GlossaryCategory = 'attack' | 'auth' | 'network' | 'defense' | 'crypto' | 'mailweb' | 'cloud' | 'ops';
 
 export interface Glossary {
   schemaVersion: 1;

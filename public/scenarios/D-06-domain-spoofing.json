@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "id": "D-06",
+  "theme": "D",
+  "title": "自社のメールアドレスを名乗る偽メールが、お客さまに届く",
+  "summary": "攻撃者が、自社のメールアドレス（送信元ドメイン）をそのまま名乗った偽メールを、会員のお客さまに送る。自社が送信ドメイン認証を「何もしない」設定にしていたため偽メールが受信箱に届き、偽サイトで会員のIDを盗まれる。DMARCを「受け取り拒否」にする設定、偽サイトの早期発見と閉鎖、会員サイトのパスキーで防ぐ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-customer", "label": "お客さま側", "kind": "internet", "x": 290, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-dmz", "label": "自社", "kind": "dmz", "x": 620, "y": 20, "width": 320, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 260, "isAsset": false,
+        "role": { "beginner": "自社のメールアドレスを名乗って、お客さまに偽メールを送る攻撃者です。", "deep": "送信元のドメインを自社のものに詐称したメールを大量に送信する攻撃者。" }
+      },
+      {
+        "id": "n-fake", "label": "偽サイト", "kind": "server", "zoneId": "z-internet", "x": 140, "y": 420, "isAsset": false,
+        "role": { "beginner": "自社の会員サイトにそっくりな、攻撃者の偽のログイン画面です。", "deep": "会員サイトを模した攻撃者のフィッシングサイト。類似のドメインで運用される。" }
+      },
+      {
+        "id": "n-cmail", "label": "お客さまのメールサービス", "kind": "mail", "zoneId": "z-customer", "x": 440, "y": 130, "isAsset": false,
+        "role": { "beginner": "お客さまがメールを受け取るサービスです。届いたメールが本物かを確かめる仕組みがあります。", "deep": "受信側のメールサービス。SPF・DKIM・DMARCを検証し、送信元ドメインのDMARCポリシーに従って処理する。" }
+      },
+      {
+        "id": "n-customer", "label": "会員のお客さま", "kind": "user", "zoneId": "z-customer", "x": 440, "y": 420, "isAsset": false,
+        "role": { "beginner": "自社の会員サイトを使っているお客さまです。自社からのメールを信頼しています。", "deep": "自社ドメインからのメールを正規のものとして信頼する会員。" }
+      },
+      {
+        "id": "n-dns", "label": "自社DNS", "kind": "dns", "zoneId": "z-dmz", "x": 780, "y": 130, "isAsset": false,
+        "role": { "beginner": "自社のメールの「正しい送り方」を、外に向けて公開している場所です。", "deep": "SPF・DKIM・DMARCのレコードを公開する権威DNS。DMARCのポリシーは none（何もしない）になっている。" },
+        "weaknesses": ["なりすましメールを見つけても「何もしない」設定のまま"]
+      },
+      {
+        "id": "n-site", "label": "会員サイト", "kind": "server", "zoneId": "z-dmz", "x": 780, "y": 420, "isAsset": true,
+        "role": { "beginner": "お客さまがIDとパスワードでログインする、本物の会員サイトです。", "deep": "ID/パスワードで認証する会員サイト。会員の個人情報とポイントを保持する。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-cmail", "from": "n-attacker", "to": "n-cmail", "protocol": "SMTP", "port": "25/TCP", "label": "自社を名乗って送信",
+        "description": { "beginner": "攻撃者が、自社のメールアドレスを名乗って、偽メールを送る道です。", "deep": "送信元ドメインを詐称したメールの送信。自社の送信サーバーを経由しない。" }
+      },
+      {
+        "id": "e-cmail-dns", "from": "n-cmail", "to": "n-dns", "protocol": "DNS", "port": "53/UDP", "label": "送り方を確かめる",
+        "description": { "beginner": "お客さまのメールサービスが、自社の「正しい送り方」と照らし合わせる道です。", "deep": "受信側によるSPF・DKIM・DMARCのレコードの参照。" }
+      },
+      {
+        "id": "e-cmail-customer", "from": "n-cmail", "to": "n-customer", "protocol": "受信箱へ", "label": "受信箱に届く",
+        "description": { "beginner": "偽メールが、お客さまの受信箱に届いてしまう道です。", "deep": "認証に失敗したメールが、DMARCのポリシー（none）に従って受信箱に配送される。" }
+      },
+      {
+        "id": "e-customer-fake", "from": "n-customer", "to": "n-fake", "protocol": "HTTPS", "port": "443/TCP", "label": "偽サイトで入力",
+        "description": { "beginner": "お客さまが、メールのリンクから偽サイトを開き、IDとパスワードを入力してしまう道です。", "deep": "フィッシングサイトへの誘導と認証情報の入力。" }
+      },
+      {
+        "id": "e-attacker-site", "from": "n-attacker", "to": "n-site", "protocol": "HTTPS（不正ログイン）", "port": "443/TCP", "label": "盗んだIDで入る",
+        "description": { "beginner": "攻撃者が、盗んだIDとパスワードで本物の会員サイトに入る道です。", "deep": "窃取した認証情報による不正ログイン。ポイントの不正利用や個人情報の閲覧につながる。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 1, "title": "メールの送り主は、名乗るだけなら自由",
+      "highlight": { "nodeIds": ["n-cmail", "n-dns"], "edgeIds": ["e-cmail-dns"] },
+      "explanation": {
+        "beginner": { "conclusion": "メールの送り主の欄は、手紙の差出人と同じで、だれでも好きに書けてしまいます。", "mechanism": "そこで受け取る側は、自社が公開している「正しい送り方」と照らし合わせて確かめます。", "caution": "照らし合わせて「ちがう」と分かったときにどうするかは、自社が決めて公開しています。" },
+        "deep": { "conclusion": "送信元アドレスは詐称可能で、受信側が送信ドメイン認証で検証する。", "mechanism": "受信側は自社DNSのSPF・DKIMで送信元を検証し、失敗時の扱いをDMARCのポリシーで決める。", "caution": "DMARCのポリシーは送信側（自社）が決める。noneでは失敗しても配送される。" }
+      }
+    },
+    {
+      "id": "s-attack-spoof", "kind": "attack", "level": 1, "title": "自社を名乗る偽メールが、受信箱に届く",
+      "highlight": { "nodeIds": ["n-attacker", "n-cmail", "n-dns", "n-customer"], "edgeIds": ["e-attacker-cmail", "e-cmail-dns", "e-cmail-customer"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者が、自社のアドレスを名乗って「会員情報の確認のお願い」という偽メールを送ります。", "mechanism": "攻撃者 → お客さまのメールサービス → お客さま。偽物だと分かっても、自社が「何もしない」設定なので届きます。", "caution": "送り主の欄は本物の自社のアドレスなので、お客さまには見分けられません。" },
+        "deep": { "conclusion": "自社ドメインを詐称したメールが、認証に失敗しながらも受信箱に配送される。", "mechanism": "攻撃者 → 受信側（SPF・DKIM失敗）→ DMARCがnoneのため配送。差出人の表示は正規のドメインになる。", "caution": "送信ドメイン認証を「設定した」ことと、「拒否させている」ことは別である。" }
+      }
+    },
+    {
+      "id": "s-quiz-who", "kind": "quiz", "level": 1, "title": "確認：止められるのはだれ",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-who",
+      "explanation": {
+        "beginner": { "conclusion": "偽メールを受け取り拒否にさせる設定を決めているのは、どこかを構成図から選んでください。", "mechanism": "お客さまのメールサービスは、だれが公開した「ルール」に従っていたかを考えます。", "caution": "お客さまを守るために、自社ができることがあります。" },
+        "deep": { "conclusion": "DMARCのポリシーを公開している箇所を選ぶ。", "mechanism": "受信側は、送信元ドメインの所有者が公開したポリシーに従う。", "caution": "自社のドメインを守る設定は、自社にしかできない。" }
+      }
+    },
+    {
+      "id": "s-attack-phish", "kind": "attack", "level": 2, "title": "偽サイトで、会員のIDを入力してしまう",
+      "highlight": { "nodeIds": ["n-customer", "n-fake"], "edgeIds": ["e-customer-fake"] },
+      "explanation": {
+        "beginner": { "conclusion": "お客さまはメールのリンクから偽サイトを開き、IDとパスワードを入力してしまいます。", "mechanism": "お客さま → 偽サイト。見た目は本物の会員サイトそっくりです。", "caution": "本物の自社のアドレスから届いたので、お客さまは疑いませんでした。" },
+        "deep": { "conclusion": "フィッシングサイトで会員の認証情報を窃取される。", "mechanism": "会員 → 偽サイト（443/TCP）。正規ドメインからのメールという信頼が、誘導の成功率を高める。", "caution": "偽サイトは短期間で作り替えられるため、早期の発見と閉鎖の依頼が重要になる。" }
+      }
+    },
+    {
+      "id": "s-attack-login", "kind": "attack", "level": 2, "title": "盗んだIDで、本物の会員サイトに入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-site"], "edgeIds": ["e-attacker-site"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、盗んだIDで本物の会員サイトに入り、ポイントを使ったり個人情報を見たりします。", "mechanism": "攻撃者 → 会員サイト。正しいIDとパスワードなので、本人と区別できません。", "caution": "お客さまの被害の問い合わせが、自社に寄せられます。" },
+        "deep": { "conclusion": "窃取された認証情報で会員サイトに不正ログインされる。", "mechanism": "攻撃者 → 会員サイト（443/TCP）。パスワードのみの認証では正規の利用者と区別できない。", "caution": "ポイントや保存された決済手段の不正利用は、金銭的な補償の問題にもなる。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 2, "title": "届かせない・偽サイトを早く閉じる・盗まれても入らせない",
+      "highlight": { "nodeIds": ["n-dns", "n-site"], "edgeIds": [] },
+      "countermeasureIds": ["cm-dmarc", "cm-takedown", "cm-passkey"],
+      "explanation": {
+        "beginner": { "conclusion": "偽メールを受け取り拒否にする設定にし、偽サイトを早く見つけて閉じてもらい、会員サイトのログインをパスキーにします。", "mechanism": "3つの対策は、メール、偽サイト、ログインのそれぞれの段階で止めます。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "DMARCのrejectへの移行、レポートと監視による偽サイトの閉鎖依頼、会員サイトのパスキー対応を組み合わせる。", "mechanism": "DMARCは詐称メールの配送を、閉鎖依頼は誘導先を、パスキーは窃取した認証情報の悪用を止める。", "caution": "DMARCは自社ドメインの詐称にしか効かない。似たドメインからのメールは別の対策が要る。" }
+      },
+      "presenterNote": "DMARCだけを選び「自社とよく似た別のドメインから送られたら？」と問いかけ、偽サイト対策とパスキーの意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-order", "kind": "quiz", "level": 2, "title": "確認：受け取り拒否までの進め方",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-order",
+      "explanation": {
+        "beginner": { "conclusion": "DMARCを「受け取り拒否」にするまでの、安全な進め方の順番に並べ替えてください。", "mechanism": "いきなり拒否にすると、自社の本物のメールまで届かなくなることがあります。", "caution": "自社のメールを送っている仕組みを、全部知っておく必要があります。" },
+        "deep": { "conclusion": "DMARCのポリシーを強化する手順を並べる。", "mechanism": "正規の送信元の把握と認証の整備を先に行い、レポートで確認しながら段階的に強化する。", "caution": "外部の配信サービスなど、把握していない正規の送信元が拒否されるおそれがある。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "自社のアドレスを使わない偽メールや、メール以外の手段を考えます。", "caution": "お客さまへの注意の呼びかけも、あわせて続けます。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "類似ドメインからの送信と、SMSなど別の経路を考える。", "caution": "類似ドメインの監視、会員への周知、公式の連絡手段の明示で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-dmarc", "name": "DMARCを「受け取り拒否」にする",
+      "summary": { "beginner": "自社の「正しい送り方」に合わないメールは、受け取らないでほしい、と公開します。", "deep": "正規の送信元をすべてSPF・DKIMで認証できる状態にしたうえで、DMARCのポリシーをquarantineからrejectへ段階的に強化する。" },
+      "targetNodeIds": ["n-dns"], "blocksEdgeIds": ["e-cmail-customer"], "mitigatesStepIds": ["s-attack-spoof"],
+      "businessImpact": { "beginner": "自社のメールを送っている仕組みを全部調べ、設定を直す手間がかかります。", "deep": "外部の配信サービスや業務システムを含む正規の送信元の棚卸しと、認証設定の整備が必要になる。" },
+      "residualRisk": { "beginner": "自社とよく似た別のアドレスから送られた偽メールは、止められません。", "deep": "類似ドメインからの送信や、表示名だけの詐称は防げない。" }
+    },
+    {
+      "id": "cm-takedown", "name": "偽サイトを早く見つけ、閉じてもらう",
+      "summary": { "beginner": "DMARCの報告や監視サービスで偽サイトを早く見つけ、サイトの事業者に閉鎖をお願いします。会員にも注意を呼びかけます。", "deep": "DMARCの集計レポート、類似ドメインの監視、会員からの通報で偽サイトを検知し、ホスティング事業者や関係機関に閉鎖を依頼する。" },
+      "targetNodeIds": ["n-site"], "blocksEdgeIds": ["e-customer-fake"], "mitigatesStepIds": ["s-attack-phish"],
+      "businessImpact": { "beginner": "監視サービスの費用と、見つけたときに連絡する担当が必要です。", "deep": "監視の費用と、閉鎖依頼の運用体制が必要になる。" },
+      "residualRisk": { "beginner": "見つけて閉じるまでの間に、入力してしまうお客さまがいます。", "deep": "検知から閉鎖までの間の被害は防げない。" }
+    },
+    {
+      "id": "cm-passkey", "name": "会員サイトのログインをパスキーにする",
+      "summary": { "beginner": "会員サイトに、スマホの指紋や顔で本人確認するパスキーでのログインを用意し、使うようお願いします。", "deep": "会員サイトにパスキーを導入し、利用を促進する。未移行の会員には多要素認証と不審なログインの通知を適用する。" },
+      "targetNodeIds": ["n-site"], "blocksEdgeIds": ["e-attacker-site"], "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": { "beginner": "サイトの改修と、お客さまへの説明や問い合わせ対応が必要になります。", "deep": "会員サイトの改修費用と、利用者の移行支援・復旧手順の整備が必要になる。" },
+      "residualRisk": { "beginner": "パスキーを使っていないお客さまのIDは、盗まれると使われます。", "deep": "パスキーへ移行していない会員の認証情報は、引き続き悪用されうる。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-who", "type": "node", "level": 1,
+      "question": "偽メールを「受け取り拒否」にさせる設定は、どこで決めて公開していますか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-dns"], "candidateNodeIds": ["n-cmail", "n-dns", "n-site", "n-customer"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは自社DNSです。", "mechanism": "お客さまのメールサービスは、自社DNSに公開された「ちがったらどうするか」のルールに従います。", "caution": "そのルールが「何もしない」だったので、偽メールが届きました。" },
+        "deep": { "conclusion": "DMARCのレコードを公開する自社DNSである。", "mechanism": "受信側は送信元ドメインのDMARCポリシーに従って、認証失敗のメールを処理する。", "caution": "受信側の独自の判断で隔離されることもあるが、確実にするのは送信側のポリシーである。" }
+      }
+    },
+    {
+      "id": "q-order", "type": "order", "level": 2,
+      "question": "DMARCを「受け取り拒否」にするまでの、安全な進め方を順番に並べ替えてください。",
+      "items": [
+        { "id": "o-reject", "text": "「受け取り拒否」の設定にする" },
+        { "id": "o-list", "text": "自社のメールを送っている仕組みを、すべて洗い出す" },
+        { "id": "o-report", "text": "「何もしない」設定のまま報告を受け取り、本物のメールが合格しているか確かめる" },
+        { "id": "o-auth", "text": "それぞれの仕組みに、正しい送り方（SPF・DKIM）を設定する" }
+      ],
+      "answerOrder": ["o-list", "o-auth", "o-report", "o-reject"],
+      "explanation": {
+        "beginner": { "conclusion": "洗い出す → 正しい送り方を設定する → 報告で確かめる → 受け取り拒否、の順です。", "mechanism": "自社の本物のメールが全部合格すると確かめてから、拒否にします。", "caution": "途中に「迷惑メールに入れて」という段階をはさむと、より安全です。" },
+        "deep": { "conclusion": "送信元の棚卸し → 認証の整備 → none でのレポート確認 → reject、の順である。", "mechanism": "正規の送信元がすべて認証に合格することを確認してから、ポリシーを強化する。", "caution": "実務では quarantine を経由し、割合（pct）を段階的に上げる方法もとられる。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-lookalike", "text": "自社とよく似た別のドメインから、偽メールを送られる" },
+        { "id": "r-spoof", "text": "自社のアドレスをそのまま名乗った偽メールが、受信箱に届く" },
+        { "id": "r-sms", "text": "メールではなく、SMSで偽サイトに誘導される" },
+        { "id": "r-passkey", "text": "パスキーを使っている会員のIDが、偽サイトで盗まれて使われる" }
+      ],
+      "answerIds": ["r-lookalike", "r-sms"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「よく似た別のドメイン」と「SMSでの誘導」です。", "mechanism": "どちらも、自社のアドレスを使わずに、お客さまをだます方法です。", "caution": "自社のアドレスを名乗る偽メールと、パスキーの会員のIDの悪用は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、類似ドメインからの送信と、メール以外の誘導経路である。", "mechanism": "DMARCは自社ドメインの詐称にのみ作用する。", "caution": "類似ドメインの取得・監視、公式の連絡手段の周知、パスキーの普及で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "メールの送り主は名乗るだけなら自由。受け取る側は、自社が公開したルールで本物かを確かめる。",
+    "DMARCを「何もしない」のままにしない。自社の送信元を整えてから「受け取り拒否」にする。",
+    "DMARCで守れるのは自社のアドレスだけ。偽サイトの発見とパスキーを組み合わせる。"
+  ]
+}

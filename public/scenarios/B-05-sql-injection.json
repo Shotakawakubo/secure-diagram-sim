@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "id": "B-05",
+  "theme": "B",
+  "title": "検索欄からデータベースへの命令を混ぜられ、会員情報を抜かれる",
+  "summary": "ECサイトの商品検索欄に、データベースへの命令を混ぜた文字を入力される（SQLインジェクション）。Webアプリが入力をそのまま命令の一部として使っていたため、会員情報を丸ごと取り出される流れを、プレースホルダーによる根本対策、WAF、データベースの権限の絞り込みで防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "DMZ", "kind": "dmz", "x": 290, "y": 20, "width": 390, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 710, "y": 20, "width": 230, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 140, "isAsset": false,
+        "role": { "beginner": "Webサイトの入力欄に、特別な記号や命令を入れて弱点を探す攻撃者です。", "deep": "入力値の処理の欠陥を探索し、SQL文を注入してデータベースを操作しようとする攻撃者。" }
+      },
+      {
+        "id": "n-customer", "label": "お客さま", "kind": "user", "zoneId": "z-internet", "x": 140, "y": 390, "isAsset": false,
+        "role": { "beginner": "ECサイトで商品を探して買い物をするお客さまです。", "deep": "ECサイトの正規の利用者。" }
+      },
+      {
+        "id": "n-waf", "label": "WAF", "kind": "firewall", "zoneId": "z-dmz", "x": 375, "y": 260, "isAsset": false,
+        "role": { "beginner": "Webサイトの手前で、怪しい入力がないかを調べる門番です。いまは記録だけしています。", "deep": "Webアプリケーションファイアウォール。導入済みだが、誤検知を避けるため検知のみのモードで運用している。" },
+        "weaknesses": ["記録するだけで、止める設定になっていない"]
+      },
+      {
+        "id": "n-web", "label": "ECサイト", "kind": "server", "zoneId": "z-dmz", "x": 580, "y": 260, "isAsset": false,
+        "role": { "beginner": "商品の検索や注文を受け付けるWebアプリです。", "deep": "ECサイトのWebアプリケーション。検索語を文字列連結でSQL文に組み込んでいる。" },
+        "weaknesses": ["入力された文字を、そのままデータベースへの命令に組み込んでいる", "エラーの詳しい内容を画面に表示する"]
+      },
+      {
+        "id": "n-db", "label": "会員・商品DB", "kind": "database", "zoneId": "z-server", "x": 825, "y": 260, "isAsset": true,
+        "role": { "beginner": "商品の情報と、会員の名前・住所・メールアドレスが入っているデータベースです。", "deep": "商品と会員の情報を保持するDB。Webアプリは全テーブルを読み書きできるアカウントで接続している。本シナリオの資産。" },
+        "weaknesses": ["Webアプリ用のIDで、全部の表を読み書きできる"]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-customer-waf", "from": "n-customer", "to": "n-waf", "protocol": "HTTPS", "port": "443/TCP", "label": "商品を検索",
+        "description": { "beginner": "お客さまが、商品を検索する道です。", "deep": "正規の利用者による検索リクエスト。" }
+      },
+      {
+        "id": "e-attacker-waf", "from": "n-attacker", "to": "n-waf", "protocol": "HTTPS", "port": "443/TCP", "label": "命令を混ぜた入力",
+        "description": { "beginner": "攻撃者が、検索欄にデータベースへの命令を混ぜて送る道です。", "deep": "SQL文の断片を含む検索語の送信。通信はHTTPSで暗号化されており、経路上では区別できない。" }
+      },
+      {
+        "id": "e-waf-web", "from": "n-waf", "to": "n-web", "protocol": "HTTP", "label": "通す",
+        "description": { "beginner": "WAFが、調べた通信をECサイトに渡す道です。", "deep": "WAFを通過した通信。検知のみのモードでは攻撃も転送される。" }
+      },
+      {
+        "id": "e-web-db", "from": "n-web", "to": "n-db", "protocol": "SQL", "port": "5432/TCP", "label": "SQL文",
+        "description": { "beginner": "ECサイトが、データベースに「この商品を探して」と命令する道です。", "deep": "WebアプリからDBへのSQL発行。入力値が命令の一部として解釈される。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "検索語が、データベースへの命令になる",
+      "highlight": { "nodeIds": ["n-customer", "n-waf", "n-web", "n-db"], "edgeIds": ["e-customer-waf", "e-waf-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "お客さまが入れた検索語は、データベースへの命令の一部になって使われます。", "mechanism": "お客さま → WAF → ECサイト → データベース。ECサイトは、検索語を命令の文にそのままつなげています。", "caution": "入力をそのまま命令に混ぜると、入力で命令を書き換えられてしまいます。" },
+        "deep": { "conclusion": "検索語が文字列連結でSQL文に組み込まれている。", "mechanism": "利用者 → WAF → Webアプリ → DB（5432/TCP）。入力値とSQLの構文が区別されていない。", "caution": "入力値がデータではなく構文として解釈される余地が、インジェクションの本質である。" }
+      }
+    },
+    {
+      "id": "s-attack-probe", "kind": "attack", "level": 2, "title": "記号を入れて、弱点を探される",
+      "highlight": { "nodeIds": ["n-attacker", "n-waf", "n-web", "n-db"], "edgeIds": ["e-attacker-waf", "e-waf-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、検索欄に記号を入れて、ECサイトのエラーの出方から弱点を探します。", "mechanism": "攻撃者 → WAF → ECサイト。WAFは怪しいと記録しますが、止めずに通します。", "caution": "画面に出た詳しいエラーが、攻撃者へのヒントになります。" },
+        "deep": { "conclusion": "特殊文字を含む入力への応答から、SQLインジェクションの成立とDBの構造を推定される。", "mechanism": "攻撃者 → WAF（検知のみ）→ Webアプリ。詳細なエラーメッセージがDBの種類や表の構造を漏らす。", "caution": "検知のみのWAFは記録を残すが、攻撃は止めない。記録を誰も見ていなければ効果はない。" }
+      }
+    },
+    {
+      "id": "s-attack-dump", "kind": "attack", "level": 2, "title": "会員情報を丸ごと取り出される",
+      "highlight": { "nodeIds": ["n-attacker", "n-waf", "n-web", "n-db"], "edgeIds": ["e-attacker-waf", "e-waf-web", "e-web-db"] },
+      "explanation": {
+        "beginner": { "conclusion": "命令を書き換えて、「商品」ではなく「会員の一覧」を表示させます。", "mechanism": "攻撃者 → WAF → ECサイト → データベース。ECサイトのIDは、会員の表も読めてしまいます。", "caution": "検索の画面に、会員の名前や住所が並んで表示されてしまいます。" },
+        "deep": { "conclusion": "注入したSQLで会員テーブルを読み出され、個人情報を一括で取得される。", "mechanism": "攻撃者 → WAF → Webアプリ → DB。Webアプリの接続アカウントに全テーブルの読み取り権限がある。", "caution": "パスワードを平文や弱いハッシュで保存していれば、他サービスへの被害にも広がる。" }
+      }
+    },
+    {
+      "id": "s-quiz-root", "kind": "quiz", "level": 2, "title": "確認：問題の根っこ",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-root",
+      "explanation": {
+        "beginner": { "conclusion": "この攻撃の根っこにある弱点が、どこにあるかを構成図から選んでください。", "mechanism": "入力を命令に混ぜていたのはだれかを考えます。", "caution": "門番がいても、建物そのものに穴があれば入られます。" },
+        "deep": { "conclusion": "脆弱性が存在する箇所を選ぶ。", "mechanism": "SQL文を組み立てている箇所を特定する。", "caution": "WAFは緩和策であり、脆弱性そのものはアプリ側にある。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "穴をふさぐ・門番に止めさせる・取られる範囲を狭める",
+      "highlight": { "nodeIds": ["n-web", "n-waf", "n-db"], "edgeIds": [] },
+      "countermeasureIds": ["cm-placeholder", "cm-waf", "cm-least"],
+      "explanation": {
+        "beginner": { "conclusion": "入力と命令をきちんと分ける作りに直し、WAFで止め、ECサイトのIDが読める範囲を絞ります。", "mechanism": "1つめは穴そのものをふさぐ根本対策、あとの2つは穴が残っていたときの備えです。", "caution": "1つずつ選んで、どの攻撃が止まるかを確かめてください。" },
+        "deep": { "conclusion": "プレースホルダーによる根本対策、WAFの遮断モード、DB接続アカウントの最小権限を組み合わせる。", "mechanism": "プレースホルダーは脆弱性を除去し、WAFは既知の攻撃パターンを遮断し、最小権限は成功時の被害を限定する。", "caution": "根本対策を優先し、WAFは修正までの時間稼ぎと未知の欠陥への備えに位置づける。" }
+      },
+      "presenterNote": "WAFだけを選び「WAFが見逃す書き方をされたら？」と問いかけ、アプリの修正が根本対策である理由につなげてください。"
+    },
+    {
+      "id": "s-quiz-fix", "kind": "quiz", "level": 3, "title": "確認：根本対策",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-fix",
+      "explanation": {
+        "beginner": { "conclusion": "SQLインジェクションの根本対策を選んでください。", "mechanism": "入力が命令の一部にならないようにする方法を考えます。", "caution": "危ない記号を消すだけでは、抜け道が残ることがあります。" },
+        "deep": { "conclusion": "SQLインジェクションの根本的な解決策を選ぶ。", "mechanism": "入力値と構文を分離する仕組みに注目する。", "caution": "エスケープ処理の自作は漏れやすく、プレースホルダーを標準とする。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "SQLインジェクション以外の弱点や、ECサイトが本来読める情報を考えます。", "caution": "1つの穴をふさいでも、ほかの穴がないとは限りません。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "別種の脆弱性と、Webアプリに正当に許可された範囲を考える。", "caution": "定期的な脆弱性診断と、DBへのアクセスの監視で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-placeholder", "name": "プレースホルダーで命令と入力を分ける",
+      "summary": { "beginner": "命令の形を先に決めておき、入力は「データ」としてだけ渡す作りに直します。入力で命令が変わりません。", "deep": "SQL文をプレースホルダー（バインド機構）で組み立て、入力値を構文として解釈させない。詳細なエラーは画面に出さず記録のみにする。" },
+      "targetNodeIds": ["n-web"], "blocksEdgeIds": ["e-web-db"], "mitigatesStepIds": ["s-attack-probe", "s-attack-dump"],
+      "businessImpact": { "beginner": "ECサイトのプログラムを直して、テストし直す手間と時間がかかります。", "deep": "該当箇所の全件洗い出しと改修、回帰テストの工数がかかる。外部委託の場合は改修の契約が必要。" },
+      "residualRisk": { "beginner": "直し忘れた場所や、ほかの種類の弱点が残っていることがあります。", "deep": "改修漏れの箇所や、別種の脆弱性（XSSなど）は残る。脆弱性診断で確認する。" }
+    },
+    {
+      "id": "cm-waf", "name": "WAFを「止める」設定で使う",
+      "summary": { "beginner": "WAFを記録するだけでなく、よくある攻撃の形を見つけたら止める設定にします。", "deep": "WAFを遮断モードに切り替え、SQLインジェクションのシグネチャに一致するリクエストを拒否する。誤検知は除外ルールで調整する。" },
+      "targetNodeIds": ["n-waf"], "blocksEdgeIds": ["e-attacker-waf"], "mitigatesStepIds": ["s-attack-probe", "s-attack-dump"],
+      "businessImpact": { "beginner": "まちがって、お客さまのふつうの検索を止めてしまうことがあります。", "deep": "誤検知による正規の利用者の遮断が起こりうる。除外ルールの調整と監視の運用が必要。" },
+      "residualRisk": { "beginner": "WAFが知らない書き方で攻撃されると、すり抜けられます。", "deep": "シグネチャを回避する表現や未知の手法は通過しうる。" }
+    },
+    {
+      "id": "cm-least", "name": "ECサイト用のIDが読める範囲を絞る",
+      "summary": { "beginner": "検索に使うIDでは、商品の表しか読めないようにし、会員の表は読めないようにします。", "deep": "機能ごとにDB接続アカウントを分け、検索機能のアカウントには商品テーブルの参照権限のみを付与する。" },
+      "targetNodeIds": ["n-db"], "blocksEdgeIds": [], "mitigatesStepIds": ["s-attack-dump"],
+      "businessImpact": { "beginner": "機能ごとにIDを分ける設計と、その管理の手間が増えます。", "deep": "アカウントと権限の設計・管理が増える。既存アプリでは接続部分の改修が必要。" },
+      "residualRisk": { "beginner": "会員情報を扱う機能に同じ弱点があれば、そこからは取られます。", "deep": "会員情報を扱う機能に脆弱性があれば、その権限の範囲で取得される。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root", "type": "node", "level": 2,
+      "question": "この攻撃の根っこにある弱点はどこにありますか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-web"], "candidateNodeIds": ["n-waf", "n-web", "n-db"],
+      "explanation": {
+        "beginner": { "conclusion": "答えはECサイトです。", "mechanism": "ECサイトが、入力された文字をそのまま命令に組み込んでいたのが原因です。", "caution": "WAFやデータベースの設定は、被害を小さくする備えです。" },
+        "deep": { "conclusion": "SQL文を組み立てているWebアプリである。", "mechanism": "文字列連結によるSQLの組み立てが脆弱性そのものである。", "caution": "DBやWAFでの対策は緩和策であり、アプリの修正が必要である。" }
+      }
+    },
+    {
+      "id": "q-fix", "type": "single", "level": 3,
+      "question": "SQLインジェクションの根本対策として、最もよいものはどれですか。",
+      "choices": [
+        { "id": "c-placeholder", "text": "プレースホルダーを使い、入力を命令の一部にしない" },
+        { "id": "c-waf", "text": "WAFを導入する" },
+        { "id": "c-hide", "text": "検索欄を目立たない場所に移す" },
+        { "id": "c-https", "text": "サイトをHTTPSにする" }
+      ],
+      "answerId": "c-placeholder",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「プレースホルダーを使い、入力を命令の一部にしない」です。", "mechanism": "入力がただのデータとして扱われれば、入力で命令を書き換えることはできません。", "caution": "HTTPSは通信を守るもので、サイトの作りの弱点は直りません。" },
+        "deep": { "conclusion": "正解は、プレースホルダーによる入力値と構文の分離である。", "mechanism": "SQLの構文が確定した後に値を結びつけるため、入力値が構文として解釈されない。", "caution": "WAFは補助的な緩和策、HTTPSは経路の保護であり、脆弱性は除去しない。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-other", "text": "ECサイトのほかの種類の弱点（XSSなど）を突かれる" },
+        { "id": "r-search", "text": "検索欄から命令を混ぜられ、会員の一覧を表示される" },
+        { "id": "r-member", "text": "会員情報を扱う別の機能に、直し忘れた同じ弱点がある" },
+        { "id": "r-error", "text": "詳しいエラーの表示から、データベースの作りを知られる" }
+      ],
+      "answerIds": ["r-other", "r-member"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「ほかの種類の弱点」と「直し忘れた別の機能」です。", "mechanism": "どちらも、今回直した検索の機能の外にある弱点です。", "caution": "検索欄からの攻撃と、詳しいエラーの表示は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、別種の脆弱性と、改修漏れの箇所である。", "mechanism": "3つの対策は検索機能のSQLインジェクションに作用する。", "caution": "アプリ全体の脆弱性診断と、改修時のコードレビューで受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "入力された文字を、そのまま命令に混ぜない。命令と入力を分けるプレースホルダーが根本対策。",
+    "WAFは門番だが、建物の穴そのものはふさがない。止める設定にして、穴が直るまでの時間を稼ぐ。",
+    "Webアプリのデータベース用IDは、その機能に必要な表だけを読めるようにする。"
+  ]
+}

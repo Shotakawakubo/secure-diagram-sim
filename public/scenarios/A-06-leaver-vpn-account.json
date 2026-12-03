@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "id": "A-06",
+  "theme": "A",
+  "title": "退職した人のVPNアカウントが残っていて、使われる",
+  "summary": "半年前に退職した社員のVPNアカウントが消されずに残っていた。その人がほかのサービスで使い回していたパスワードが流出し、攻撃者がそのアカウントでVPNに入り、共有フォルダの資料を取る。退職時の即時停止、VPNの多要素認証、使われていないはずのIDのログイン検知で防ぐ。",
+  "levels": [2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 20, "y": 20, "width": 240, "height": 480 },
+      { "id": "z-dmz", "label": "境界（DMZ）", "kind": "dmz", "x": 290, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-server", "label": "サーバーセグメント", "kind": "server", "x": 620, "y": 20, "width": 320, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-former", "label": "退職した元社員", "kind": "user", "zoneId": "z-internet", "x": 140, "y": 390, "isAsset": false,
+        "role": { "beginner": "半年前に会社を辞めた人です。会社のVPNのIDは、まだ消されていません。", "deep": "退職済みの元社員。VPNアカウントが無効化されずに残り、同じパスワードを私用のサービスでも使っていた。" },
+        "weaknesses": ["会社と同じパスワードを、ほかのサービスでも使っていた"]
+      },
+      {
+        "id": "n-attacker", "label": "攻撃者", "kind": "attacker", "zoneId": "z-internet", "x": 140, "y": 130, "isAsset": false,
+        "role": { "beginner": "ほかのサービスから漏れたIDとパスワードを手に入れ、会社のVPNで試す攻撃者です。", "deep": "流出した認証情報のリストを入手し、企業のVPNなどで同じ組を試行する攻撃者（パスワードリスト攻撃）。" }
+      },
+      {
+        "id": "n-vpn", "label": "VPN装置", "kind": "vpn", "zoneId": "z-dmz", "x": 440, "y": 260, "isAsset": false,
+        "role": { "beginner": "社外から社内に入るための入口です。IDとパスワードで入れます。", "deep": "リモートアクセス用VPN。ID/パスワードで認証し、ADに問い合わせる。多要素認証は未導入。" },
+        "weaknesses": ["パスワードだけで入れる"]
+      },
+      {
+        "id": "n-ad", "label": "AD（ID管理）", "kind": "directory", "zoneId": "z-server", "x": 780, "y": 120, "isAsset": false,
+        "role": { "beginner": "社員のIDとパスワードを管理する仕組みです。退職した人のIDも残っています。", "deep": "Active Directory。退職時の無効化が人事の手続きと連動しておらず、不要なアカウントが残存している。" },
+        "weaknesses": ["退職者のIDが残っている", "長く使われていないIDを確かめていない"]
+      },
+      {
+        "id": "n-file", "label": "ファイルサーバー", "kind": "server", "zoneId": "z-server", "x": 780, "y": 400, "isAsset": true,
+        "role": { "beginner": "部署の資料が入っている共有フォルダです。守りたい大切なデータです。", "deep": "部署の共有フォルダ。元社員の所属部署の権限がそのまま残っている。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-former-attacker", "from": "n-former", "to": "n-attacker", "protocol": "ほかのサービスからの流出", "label": "パスワードが漏れる",
+        "description": { "beginner": "元社員が使っていたほかのサービスから、IDとパスワードが漏れる流れです。", "deep": "私用サービスの侵害による認証情報の流出。会社の管理外で起きる。" }
+      },
+      {
+        "id": "e-attacker-vpn", "from": "n-attacker", "to": "n-vpn", "protocol": "VPN", "port": "443/TCP", "label": "元社員のIDで入る",
+        "description": { "beginner": "攻撃者が、元社員のIDとパスワードでVPNに入る道です。", "deep": "流出した認証情報によるVPN接続。正規のアカウントのため、ログイン自体は正常に見える。" }
+      },
+      {
+        "id": "e-vpn-ad", "from": "n-vpn", "to": "n-ad", "protocol": "LDAP / RADIUS", "label": "ID確認",
+        "description": { "beginner": "VPN装置が、IDとパスワードが正しいかをADに確かめる道です。", "deep": "VPN装置からADへの認証の問い合わせ。アカウントが有効なら認証は成功する。" }
+      },
+      {
+        "id": "e-vpn-file", "from": "n-vpn", "to": "n-file", "protocol": "SMB", "port": "445/TCP", "label": "共有フォルダ",
+        "description": { "beginner": "VPNで入ったあと、共有フォルダを開く道です。", "deep": "VPN接続後のファイルサーバーへのアクセス。元社員の部署の権限で到達できる。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 2, "title": "辞めた人のIDが、まだ生きている",
+      "highlight": { "nodeIds": ["n-former", "n-ad"], "edgeIds": [] },
+      "explanation": {
+        "beginner": { "conclusion": "半年前に辞めた人のIDが、ADに残っていて、VPNにも入れる状態です。", "mechanism": "退職の手続きと、IDを消す作業が、別々の部署で行われていました。", "caution": "使う人がいないIDは、だれも見ていないIDでもあります。" },
+        "deep": { "conclusion": "退職者のアカウントが無効化されず、VPNの認証に使える状態で残存している。", "mechanism": "人事の退職処理とIDの無効化が連動しておらず、棚卸しも行われていない。", "caution": "不要なアカウントは、侵害されても気づかれにくい攻撃者の格好の入口になる。" }
+      }
+    },
+    {
+      "id": "s-attack-leak", "kind": "attack", "level": 2, "title": "ほかのサービスから、パスワードが漏れる",
+      "highlight": { "nodeIds": ["n-former", "n-attacker"], "edgeIds": ["e-former-attacker"] },
+      "explanation": {
+        "beginner": { "conclusion": "元社員が使っていたほかのサービスから、同じIDとパスワードが漏れました。", "mechanism": "元社員 → 攻撃者。会社の外で起きたことなので、会社は気づけません。", "caution": "パスワードの使い回しは、1か所の流出を全部の流出に変えます。" },
+        "deep": { "conclusion": "私用サービスの侵害により、使い回されていた認証情報が流出する。", "mechanism": "元社員 → 攻撃者。流出リストは売買・公開され、多数の攻撃者に渡る。", "caution": "社外での流出は自社では防げず、流出しても使えない状態にしておく必要がある。" }
+      },
+      "residualRisk": { "beginner": "会社の外でパスワードが漏れるのは止められません。漏れても使えないようにして受け止めます。", "deep": "私用サービスからの流出は自社の管理外である。アカウントの無効化と多要素認証で、流出しても悪用できない状態にする。" }
+    },
+    {
+      "id": "s-attack-login", "kind": "attack", "level": 2, "title": "元社員のIDで、VPNに入られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-ad"], "edgeIds": ["e-attacker-vpn", "e-vpn-ad"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、漏れたIDとパスワードで、会社のVPNに入ります。", "mechanism": "攻撃者 → VPN装置 → AD。IDが残っているので、ADは「正しい」と答えます。", "caution": "本人はもういないので、「自分はログインしていない」と気づく人もいません。" },
+        "deep": { "conclusion": "流出した認証情報で、残存アカウントによりVPN接続に成功される。", "mechanism": "攻撃者 → VPN装置（443/TCP）→ AD（LDAP/RADIUS）。アカウントが有効で、多要素認証もない。", "caution": "退職者のアカウントには、不審なログインを報告する本人がいない。" }
+      }
+    },
+    {
+      "id": "s-attack-file", "kind": "attack", "level": 2, "title": "元社員の権限で、共有フォルダの資料を取られる",
+      "highlight": { "nodeIds": ["n-attacker", "n-vpn", "n-file"], "edgeIds": ["e-attacker-vpn", "e-vpn-file"] },
+      "explanation": {
+        "beginner": { "conclusion": "元社員がいた部署の共有フォルダを開き、資料を取り出します。", "mechanism": "攻撃者 → VPN装置 → ファイルサーバー。辞めた人の権限も、そのまま残っていました。", "caution": "被害に気づくのは、ずっとあとになるかもしれません。" },
+        "deep": { "conclusion": "残存していた部署の権限で、共有フォルダの資料を取得される。", "mechanism": "攻撃者 → VPN装置 → ファイルサーバー（445/TCP）。アカウントとともにアクセス権も残っていた。", "caution": "正規アカウントの通常の操作に見えるため、検知には「使われないはずのID」という観点が必要。" }
+      }
+    },
+    {
+      "id": "s-quiz-root", "kind": "quiz", "level": 2, "title": "確認：問題の根っこ",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-root",
+      "explanation": {
+        "beginner": { "conclusion": "辞めた人のIDが残っていた場所を、構成図から選んでください。", "mechanism": "VPN装置が「正しい」と判断するとき、どこに確かめていたかを思い出します。", "caution": "IDを消す場所は、1か所とは限りません。" },
+        "deep": { "conclusion": "残存アカウントが管理されている箇所を選ぶ。", "mechanism": "VPNの認証の問い合わせ先を特定する。", "caution": "SaaSなどADと連携しないアカウントも、別途無効化が必要になる。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 3, "title": "辞めたらすぐ止める・漏れても入らせない・おかしなログインに気づく",
+      "highlight": { "nodeIds": ["n-ad", "n-vpn"], "edgeIds": [] },
+      "countermeasureIds": ["cm-offboard", "cm-mfa", "cm-alert"],
+      "explanation": {
+        "beginner": { "conclusion": "退職の日にIDを止め、VPNに多要素認証を入れ、使われないはずのIDのログインに気づけるようにします。", "mechanism": "最初の2つは入らせないため、最後の1つは入られたときに早く止めるための対策です。", "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。" },
+        "deep": { "conclusion": "退職処理と連動した無効化、VPNの多要素認証、休眠アカウントの利用検知を組み合わせる。", "mechanism": "無効化と多要素認証は侵入を、検知は侵入後の資産への到達を止める。", "caution": "無効化の漏れは必ず起きる前提で、定期的な棚卸しと検知で補う。" }
+      },
+      "presenterNote": "多要素認証だけを選び「元社員の多要素認証の登録が、本人のスマホに残っていたら？」と問いかけ、無効化そのものの重要性につなげてください。"
+    },
+    {
+      "id": "s-quiz-order", "kind": "quiz", "level": 3, "title": "確認：退職時の手順",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-order",
+      "explanation": {
+        "beginner": { "conclusion": "社員が辞めるときの、IDの片づけの順番に並べ替えてください。", "mechanism": "人事の手続きから、IDの停止と確認までを考えます。", "caution": "手順を決め、毎回同じように行うことが大切です。" },
+        "deep": { "conclusion": "退職時のアカウント処理の順序を並べる。", "mechanism": "通知 → 無効化 → 関連する権限・認証手段の削除 → 確認、の流れに対応づける。", "caution": "削除ではなく無効化から始め、調査に必要な記録は残す。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "ADとは別に管理されているIDや、いまいる社員のIDを考えます。", "caution": "IDの片づけは、会社が使うすべてのサービスで必要です。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "AD非連携のアカウントと、在籍者のアカウント侵害を考える。", "caution": "SSOへの集約と、SaaSを含むアカウントの棚卸しで受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-offboard", "name": "退職の日にIDを止める（人事の手続きと連動）",
+      "summary": { "beginner": "人事の退職手続きと連動して、退職の日に会社のIDを止めます。定期的に残りがないかも確かめます。", "deep": "人事システムの退職情報を起点にアカウントを即日無効化し、四半期ごとに在籍者名簿と突き合わせて棚卸しする。" },
+      "targetNodeIds": ["n-ad"], "blocksEdgeIds": ["e-vpn-ad", "e-attacker-vpn"], "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": { "beginner": "人事と情報システム部の連絡の手順を作る必要があります。引き継ぎ前にIDが止まらないよう調整も要ります。", "deep": "人事とIT部門の連携手順、引き継ぎ期間中の例外、共有メールボックスなどの移管の手順が必要になる。" },
+      "residualRisk": { "beginner": "ADとは別に管理しているサービスのIDは、消し忘れることがあります。", "deep": "AD非連携のSaaSや機器のローカルアカウントは、別途の無効化手順がないと残る。" }
+    },
+    {
+      "id": "cm-mfa", "name": "VPNの多要素認証（例外なし）",
+      "summary": { "beginner": "VPNに入るときは、パスワードに加えて、スマホなどでも本人確認をします。", "deep": "VPNの認証に多要素認証を必須とし、委託先や長期休職者のアカウントも例外にしない。" },
+      "targetNodeIds": ["n-vpn"], "blocksEdgeIds": ["e-attacker-vpn"], "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": { "beginner": "VPNにつなぐたびに、スマホでの操作が1回増えます。", "deep": "認証基盤の導入費用と、端末の紛失・機種変更時の再登録の窓口が必要になる。" },
+      "residualRisk": { "beginner": "辞めた人のスマホに確認アプリが残っていると、本人なら入れてしまいます。", "deep": "退職者本人が認証手段を保持している場合の悪用は防げない。無効化と併用する。" }
+    },
+    {
+      "id": "cm-alert", "name": "使われないはずのIDのログインを検知",
+      "summary": { "beginner": "長く使われていなかったIDや、退職予定者のIDでログインがあったら、すぐ知らせて止めます。", "deep": "休眠アカウントの利用、通常と異なる時間帯・接続元からのVPNログインを検知し、自動でセッションを切断して調査する。" },
+      "targetNodeIds": ["n-vpn"], "blocksEdgeIds": ["e-vpn-file"], "mitigatesStepIds": ["s-attack-file"],
+      "businessImpact": { "beginner": "知らせが来たときに確かめる担当と、誤って止めたときの対応が必要になります。", "deep": "検知ルールの調整と、アラートに即応する運用（SOC）が必要になる。" },
+      "residualRisk": { "beginner": "知らせが来て止めるまでの間に、一部の資料を取られることがあります。", "deep": "検知から遮断までの間の操作は防げない。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root", "type": "node", "level": 2,
+      "question": "辞めた人のIDが残っていた場所はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": ["n-ad"], "candidateNodeIds": ["n-vpn", "n-ad", "n-file", "n-former"],
+      "explanation": {
+        "beginner": { "conclusion": "答えはAD（ID管理）です。", "mechanism": "VPN装置はADに「このIDは正しい？」と聞き、IDが残っていたので通しました。", "caution": "VPN装置そのものではなく、IDの管理の問題です。" },
+        "deep": { "conclusion": "VPNの認証先であるADである。", "mechanism": "VPN装置は認証をADに委ねており、アカウントが有効な限り認証は成功する。", "caution": "認証基盤への集約は、無効化を1か所で効かせられる利点がある。" }
+      }
+    },
+    {
+      "id": "q-order", "type": "order", "level": 3,
+      "question": "社員が辞めるときのIDの片づけを、正しい順番に並べ替えてください。",
+      "items": [
+        { "id": "o-disable", "text": "退職日に会社のIDを止める" },
+        { "id": "o-check", "text": "棚卸しで、止め忘れがないかを確かめる" },
+        { "id": "o-notify", "text": "人事から情報システム部に退職日が伝わる" },
+        { "id": "o-related", "text": "多要素認証の登録や、SaaSのIDなど関連するものも止める" }
+      ],
+      "answerOrder": ["o-notify", "o-disable", "o-related", "o-check"],
+      "explanation": {
+        "beginner": { "conclusion": "人事から連絡 → IDを止める → 関連するものも止める → 確かめる、の順です。", "mechanism": "まず中心のIDを止め、まわりのものを片づけ、最後にもれがないかを確かめます。", "caution": "連絡がなければ、何も始まりません。手続きの連動が出発点です。" },
+        "deep": { "conclusion": "通知 → 無効化 → 関連する認証手段・権限の削除 → 棚卸しでの確認、の順である。", "mechanism": "中核アカウントの無効化で大半の経路を閉じ、残る周辺のアカウントを処理する。", "caution": "棚卸しは個別の処理の漏れを拾う最後の網である。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-saas", "text": "ADと連携していない業務クラウドに、元社員のIDが残っている" },
+        { "id": "r-vpn", "text": "漏れたパスワードだけで、退職者のIDでVPNに入られる" },
+        { "id": "r-current", "text": "在籍中の社員のPCが乗っ取られ、そのVPN接続を悪用される" },
+        { "id": "r-dormant", "text": "半年使われていないIDでのログインに、だれも気づかない" }
+      ],
+      "answerIds": ["r-saas", "r-current"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「ADと連携していないクラウドのID」と「在籍中の社員のPCの乗っ取り」です。", "mechanism": "どちらも、今回の対策の外側にあるIDや、正しく使われているIDが狙われる場合です。", "caution": "パスワードだけでの侵入と、使われないIDのログインは、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、AD非連携のアカウントと、在籍者の端末・セッションの侵害である。", "mechanism": "3つの対策はAD配下のアカウントとVPNの認証に作用する。", "caution": "SSOへの集約、SaaSを含む棚卸し、端末の保護で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "辞めた人のIDは、退職の日に止める。人事の手続きと連動させ、定期的に残りがないかを確かめる。",
+    "パスワードはいつか漏れる前提で、VPNには例外なく多要素認証を入れる。",
+    "使われないはずのIDのログインは、それ自体が異常のサイン。"
+  ]
+}

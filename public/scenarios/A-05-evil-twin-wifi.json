@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "id": "A-05",
+  "theme": "A",
+  "title": "出張先の無料Wi-Fiが偽物で、業務クラウドのIDを盗まれる",
+  "summary": "カフェの無料Wi-Fiと同じ名前の偽アクセスポイントに、出張中の社員のPCがつながる。「接続にはログインが必要」という偽の画面で業務クラウドのIDとパスワードを入力させられ、それを使って業務クラウドに入られる流れを、テザリングの利用、常時VPN、パスキーで防ぐ。",
+  "levels": [1, 2, 3],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      { "id": "z-cafe", "label": "カフェ（無料Wi-Fi）", "kind": "internet", "x": 20, "y": 20, "width": 300, "height": 480 },
+      { "id": "z-internet", "label": "インターネット", "kind": "internet", "x": 350, "y": 20, "width": 260, "height": 480 },
+      { "id": "z-cloud", "label": "クラウド", "kind": "cloud", "x": 640, "y": 20, "width": 300, "height": 480 }
+    ],
+    "nodes": [
+      {
+        "id": "n-real", "label": "本物の無料Wi-Fi", "kind": "router", "zoneId": "z-cafe", "x": 170, "y": 110, "isAsset": false,
+        "role": { "beginner": "カフェが用意している本物の無料Wi-Fiです。", "deep": "店舗が提供する公衆無線LAN。暗号化なし、または全員共通のパスワード。" }
+      },
+      {
+        "id": "n-staff", "label": "出張中の社員のPC", "kind": "pc", "zoneId": "z-cafe", "x": 170, "y": 260, "isAsset": false,
+        "role": { "beginner": "出張先のカフェで仕事をしている社員のPCです。前に使ったWi-Fiには自動でつながります。", "deep": "社外で業務を行う端末。過去に接続したSSIDへ自動接続する設定になっている。" },
+        "weaknesses": ["同じ名前のWi-Fiに自動でつながる", "業務クラウドにパスワードだけでログインできる"]
+      },
+      {
+        "id": "n-fake", "label": "偽アクセスポイント", "kind": "attacker", "zoneId": "z-cafe", "x": 170, "y": 410, "isAsset": false,
+        "role": { "beginner": "攻撃者が持ち込んだ、本物と同じ名前の偽のWi-Fiです。", "deep": "正規と同じSSIDを名乗る不正なアクセスポイント（イービルツイン）。接続した端末の通信を中継・操作できる。" }
+      },
+      {
+        "id": "n-portal", "label": "偽のログイン画面", "kind": "server", "zoneId": "z-internet", "x": 480, "y": 410, "isAsset": false,
+        "role": { "beginner": "「Wi-Fiを使うには会社のIDでログイン」と表示する、攻撃者の偽の画面です。", "deep": "接続時の認証画面（キャプティブポータル）を装い、業務クラウドの認証情報の入力を求める偽ページ。" }
+      },
+      {
+        "id": "n-saas", "label": "業務クラウド", "kind": "saas", "zoneId": "z-cloud", "x": 790, "y": 260, "isAsset": true,
+        "role": { "beginner": "メールや資料を使う会社のクラウドサービスです。守りたい大切なデータがあります。", "deep": "メール・ファイル共有を提供する業務用SaaS。ID/パスワードのみでどこからでもログインできる。本シナリオの資産。" }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-real", "from": "n-staff", "to": "n-real", "protocol": "無線LAN", "label": "本物",
+        "description": { "beginner": "社員のPCが、本物の無料Wi-Fiにつながる道です。", "deep": "正規の公衆無線LANへの接続。" }
+      },
+      {
+        "id": "e-real-saas", "from": "n-real", "to": "n-saas", "protocol": "HTTPS", "port": "443/TCP", "label": "業務クラウドへ",
+        "description": { "beginner": "本物のWi-Fiを通って、業務クラウドを使う道です。", "deep": "正規の経路でのSaaS利用。通信はTLSで保護される。" }
+      },
+      {
+        "id": "e-staff-fake", "from": "n-staff", "to": "n-fake", "protocol": "無線LAN", "label": "同じ名前に接続",
+        "description": { "beginner": "社員のPCが、名前が同じ偽のWi-Fiに、自動でつながってしまう道です。", "deep": "同一SSIDで電波の強い偽アクセスポイントへの自動接続。利用者は気づきにくい。" }
+      },
+      {
+        "id": "e-fake-portal", "from": "n-fake", "to": "n-portal", "protocol": "HTTP", "label": "偽の画面へ誘導",
+        "description": { "beginner": "偽のWi-Fiが、偽のログイン画面を表示させる道です。", "deep": "偽アクセスポイントが接続直後の通信を横取りし、偽のキャプティブポータルを表示する。" }
+      },
+      {
+        "id": "e-fake-saas", "from": "n-fake", "to": "n-saas", "protocol": "HTTPS（不正ログイン）", "port": "443/TCP", "label": "盗んだIDで入る",
+        "description": { "beginner": "攻撃者が、盗んだIDとパスワードで業務クラウドに入る道です。", "deep": "窃取した認証情報による業務クラウドへのログイン。" }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview", "kind": "explain", "level": 1, "title": "出張先で無料Wi-Fiを使う",
+      "highlight": { "nodeIds": ["n-staff", "n-real", "n-saas"], "edgeIds": ["e-staff-real", "e-real-saas"] },
+      "explanation": {
+        "beginner": { "conclusion": "出張中の社員が、カフェの無料Wi-Fiで業務クラウドを使っています。", "mechanism": "社員のPC → 無料Wi-Fi → 業務クラウド。Wi-Fiは名前だけで選ばれます。", "caution": "Wi-Fiの名前は、だれでも同じものを名乗れます。" },
+        "deep": { "conclusion": "社外の公衆無線LANから、業務クラウドを直接利用している。", "mechanism": "端末 → 公衆無線LAN → SaaS（443/TCP）。端末はSSIDだけで接続先を選ぶ。", "caution": "SSIDは接続先の真正性を保証しない。" }
+      }
+    },
+    {
+      "id": "s-attack-connect", "kind": "attack", "level": 1, "title": "同じ名前の偽Wi-Fiにつながる",
+      "highlight": { "nodeIds": ["n-staff", "n-fake"], "edgeIds": ["e-staff-fake"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者が置いた、同じ名前の偽Wi-Fiに、PCが自動でつながります。", "mechanism": "社員のPC → 偽アクセスポイント。電波が強いほうにつながることがあります。", "caution": "画面の見た目は、本物につながったときと変わりません。" },
+        "deep": { "conclusion": "正規と同一SSIDの偽アクセスポイントに端末が接続する。", "mechanism": "端末 → 偽アクセスポイント。自動接続の設定と電波強度により、利用者の操作なしで接続しうる。", "caution": "接続後の通信はすべて攻撃者の機器を経由する。" }
+      }
+    },
+    {
+      "id": "s-attack-portal", "kind": "attack", "level": 1, "title": "偽のログイン画面でIDを入力してしまう",
+      "highlight": { "nodeIds": ["n-staff", "n-fake", "n-portal"], "edgeIds": ["e-staff-fake", "e-fake-portal"] },
+      "explanation": {
+        "beginner": { "conclusion": "「Wi-Fiを使うには会社のIDでログイン」という偽の画面に、IDとパスワードを入れてしまいます。", "mechanism": "社員のPC → 偽Wi-Fi → 偽のログイン画面。会社のロゴまでまねされています。", "caution": "Wi-Fiにつなぐのに、会社のパスワードが必要なことはありません。" },
+        "deep": { "conclusion": "偽のキャプティブポータルで、業務クラウドの認証情報を窃取される。", "mechanism": "端末 → 偽アクセスポイント → 偽ポータル。接続直後の認証画面は利用者が疑いにくい。", "caution": "HTTPSのサイトは保護されても、接続時の画面は攻撃者が自由に表示できる。" }
+      }
+    },
+    {
+      "id": "s-attack-login", "kind": "attack", "level": 1, "title": "盗んだIDで、業務クラウドに入られる",
+      "highlight": { "nodeIds": ["n-fake", "n-saas"], "edgeIds": ["e-fake-saas"] },
+      "explanation": {
+        "beginner": { "conclusion": "攻撃者は、盗んだIDとパスワードで業務クラウドに入り、メールや資料を見ます。", "mechanism": "攻撃者 → 業務クラウド。正しいIDとパスワードなので、本人と区別できません。", "caution": "業務クラウドはどこからでも使えるので、攻撃者もどこからでも入れます。" },
+        "deep": { "conclusion": "窃取した認証情報で、業務クラウドに不正ログインされる。", "mechanism": "攻撃者 → SaaS（443/TCP）。パスワードのみの認証で、接続元の制限もない。", "caution": "メールの閲覧から、取引先へのなりすまし（D-03参照）にも発展しうる。" }
+      }
+    },
+    {
+      "id": "s-quiz-sign", "kind": "quiz", "level": 1, "title": "確認：あやしいサイン",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-sign",
+      "explanation": {
+        "beginner": { "conclusion": "偽Wi-Fiに気づくための、いちばん分かりやすいサインを選んでください。", "mechanism": "見た目ではなく、求められた内容に注目します。", "caution": "あやしいと思ったら、つなぐのをやめましょう。" },
+        "deep": { "conclusion": "偽アクセスポイントを疑うべき兆候を選ぶ。", "mechanism": "接続の過程で要求される情報の妥当性を考える。", "caution": "利用者の注意は補助であり、技術的な対策と組み合わせる。" }
+      }
+    },
+    {
+      "id": "s-countermeasure", "kind": "countermeasure", "level": 2, "title": "あやしいWi-Fiを使わない・通信を包む・盗まれても使えないIDにする",
+      "highlight": { "nodeIds": ["n-staff", "n-saas"], "edgeIds": [] },
+      "countermeasureIds": ["cm-tether", "cm-vpn", "cm-passkey"],
+      "explanation": {
+        "beginner": { "conclusion": "会社のスマホのテザリングを使い、社外では自動でVPNにつなぎ、ログインはパスキーにします。", "mechanism": "3つの対策は、それぞれ別の段階で攻撃を止めます。", "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。" },
+        "deep": { "conclusion": "信頼できる回線の利用、常時VPN、フィッシングに強い認証を組み合わせる。", "mechanism": "テザリングは接続を、常時VPNは通信の横取りを、パスキーは窃取した認証情報の悪用を止める。", "caution": "人の注意に頼らず、だまされても被害にならない仕組みを優先する。" }
+      },
+      "presenterNote": "常時VPNだけを選び「VPNにつながる前に、偽の画面が出たら？」と問いかけ、パスキーの意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-passkey", "kind": "quiz", "level": 2, "title": "確認：パスキーが効く理由",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-passkey",
+      "explanation": {
+        "beginner": { "conclusion": "パスキーにすると偽の画面でだまされにくくなる理由を選んでください。", "mechanism": "パスキーは、どのサイトで使うかが決まっていることに注目します。", "caution": "パスワードと確認コードは、偽の画面にも入力できてしまいます。" },
+        "deep": { "conclusion": "パスキーがフィッシングに強い理由を選ぶ。", "mechanism": "認証情報が正規のドメインに結びつく点に注目する。", "caution": "ワンタイムパスワードは、その場で中継されると防げない。" }
+      }
+    },
+    {
+      "id": "s-quiz-residual", "kind": "quiz", "level": 3, "title": "確認：それでも残るリスク",
+      "highlight": { "nodeIds": [], "edgeIds": [] }, "quizId": "q-residual",
+      "explanation": {
+        "beginner": { "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。", "mechanism": "Wi-Fi以外の場所や、PCそのものが狙われる場合を考えます。", "caution": "画面ののぞき見のように、技術では防ぎにくいものもあります。" },
+        "deep": { "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。", "mechanism": "物理的な情報の窃取と、端末自体の侵害を考える。", "caution": "のぞき見防止フィルターや端末の保護（EDR）で受け止める。" }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-tether", "name": "公衆Wi-Fiを使わず、会社のスマホのテザリングを使う",
+      "summary": { "beginner": "社外では、会社が貸し出したスマホの回線でインターネットにつなぎます。", "deep": "社外での接続は会社支給端末のテザリングやモバイル回線に限り、公衆無線LANへの自動接続を無効にする。" },
+      "targetNodeIds": ["n-staff"], "blocksEdgeIds": ["e-staff-fake", "e-staff-real"], "mitigatesStepIds": ["s-attack-connect"],
+      "businessImpact": { "beginner": "スマホの通信料や、電池の減りが気になることがあります。", "deep": "通信費と端末管理の負担が増える。電波の弱い場所では業務に支障が出る。" },
+      "residualRisk": { "beginner": "つい無料Wi-Fiにつないでしまう人がいると、防げません。", "deep": "規程に反する公衆無線LANの利用は、技術的に制限しない限り残る。" }
+    },
+    {
+      "id": "cm-vpn", "name": "社外では自動でVPNにつなぐ（常時VPN）",
+      "summary": { "beginner": "社外でネットにつながったら、自動で会社のVPNを通るようにします。", "deep": "社外のネットワークに接続した時点でVPNを自動確立し、VPN外への通信を許可しない設定にする。" },
+      "targetNodeIds": ["n-staff"], "blocksEdgeIds": ["e-fake-portal"], "mitigatesStepIds": ["s-attack-portal"],
+      "businessImpact": { "beginner": "VPNがつながるまで、ネットが使えない時間ができます。", "deep": "ホテルなど接続時の認証画面が必要な回線で例外の扱いが要る。VPNの容量の見直しも必要。" },
+      "residualRisk": { "beginner": "VPNにつながる前の画面にIDを入れてしまうと、盗まれることがあります。", "deep": "接続時の認証画面を許可する例外の間は、偽ポータルによる窃取が残る。" }
+    },
+    {
+      "id": "cm-passkey", "name": "業務クラウドのログインをパスキーにする",
+      "summary": { "beginner": "パスワードの代わりに、PCやスマホの指紋・顔で本人確認するパスキーでログインします。", "deep": "業務クラウドの認証をパスキー（FIDO2）に移行し、パスワードのみのログインを無効化する。" },
+      "targetNodeIds": ["n-saas"], "blocksEdgeIds": ["e-fake-saas"], "mitigatesStepIds": ["s-attack-login"],
+      "businessImpact": { "beginner": "最初の登録の手間と、端末をなくしたときの手続きが必要になります。", "deep": "対応端末の準備、登録手順、紛失時の再登録と本人確認の窓口が必要になる。" },
+      "residualRisk": { "beginner": "PC自体が乗っ取られると、ログインしたあとの状態を悪用されることがあります。", "deep": "端末の侵害によるセッションの窃取は防げない。端末の保護と組み合わせる。" }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-sign", "type": "single", "level": 1,
+      "question": "偽のWi-Fiを疑うべき、いちばん分かりやすいサインはどれですか。",
+      "choices": [
+        { "id": "c-pass", "text": "Wi-Fiにつなぐときに、会社のIDとパスワードを求められた" },
+        { "id": "c-name", "text": "Wi-Fiの名前が、お店の名前と同じだった" },
+        { "id": "c-fast", "text": "通信がとても速かった" },
+        { "id": "c-free", "text": "無料で使えた" }
+      ],
+      "answerId": "c-pass",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「会社のIDとパスワードを求められた」です。", "mechanism": "お店のWi-Fiに、あなたの会社のパスワードは必要ありません。", "caution": "名前が同じなのは、偽物でも同じです。名前では見分けられません。" },
+        "deep": { "conclusion": "正解は、接続に無関係な業務用の認証情報を求められることである。", "mechanism": "公衆無線LANの接続に業務アカウントは不要であり、要求自体が不正の兆候になる。", "caution": "SSIDの一致や通信品質は、真正性の判断材料にならない。" }
+      }
+    },
+    {
+      "id": "q-passkey", "type": "single", "level": 2,
+      "question": "パスキーにすると、偽のログイン画面でだまされても被害になりにくいのはなぜですか。",
+      "choices": [
+        { "id": "c-domain", "text": "パスキーは本物のサイトでしか使えず、偽の画面では本人確認が成り立たないから" },
+        { "id": "c-long", "text": "パスキーはパスワードより長いから" },
+        { "id": "c-wifi", "text": "パスキーを使うと、偽のWi-Fiにつながらなくなるから" },
+        { "id": "c-code", "text": "パスキーは確認コードを毎回メールで送るから" }
+      ],
+      "answerId": "c-domain",
+      "explanation": {
+        "beginner": { "conclusion": "答えは「本物のサイトでしか使えないから」です。", "mechanism": "パスキーは、登録したサイトのアドレスと結びついていて、偽のサイトには反応しません。", "caution": "偽のWi-Fiにつながること自体は、パスキーでは防げません。" },
+        "deep": { "conclusion": "正解は、認証が正規のドメインに結びつくことである。", "mechanism": "FIDO2はオリジンを検証して署名するため、偽ドメインでは認証が成立せず、中継もできない。", "caution": "パスキーは認証を守るが、接続経路の安全性は別の対策で確保する。" }
+      }
+    },
+    {
+      "id": "q-residual", "type": "multiple", "level": 3,
+      "question": "3つの対策をすべて導入しても残るリスクを、すべて選んでください。",
+      "choices": [
+        { "id": "r-peek", "text": "隣の席から、画面や入力をのぞき見される" },
+        { "id": "r-fake", "text": "偽のWi-Fiの画面で盗まれたパスワードで、業務クラウドに入られる" },
+        { "id": "r-theft", "text": "席を離れたすきに、PCを盗まれたり操作されたりする" },
+        { "id": "r-auto", "text": "同じ名前の偽Wi-Fiに、PCが自動でつながる" }
+      ],
+      "answerIds": ["r-peek", "r-theft"],
+      "explanation": {
+        "beginner": { "conclusion": "答えは「のぞき見」と「PCの盗難や操作」です。", "mechanism": "どちらも、通信ではなく、その場にいる人に狙われる場合です。", "caution": "盗まれたパスワードでのログインと、偽Wi-Fiへの自動接続は、対策で防げています。" },
+        "deep": { "conclusion": "残るのは、物理的なのぞき見と、端末の窃取・無断操作である。", "mechanism": "3つの対策は通信経路と認証に作用し、物理的な脅威には作用しない。", "caution": "のぞき見防止フィルター、離席時の画面ロック、ディスク暗号化（A-03参照）で受け止める。" }
+      }
+    }
+  ],
+  "keyPoints": [
+    "Wi-Fiの名前はだれでもまねできる。名前が同じでも本物とは限らない。",
+    "Wi-Fiにつなぐのに、会社のIDとパスワードは要らない。求められたら疑う。",
+    "社外ではテザリングや常時VPNを使い、ログインはだまされても使えないパスキーにする。"
+  ]
+}
