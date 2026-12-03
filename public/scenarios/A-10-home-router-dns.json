@@ -1,0 +1,519 @@
+{
+  "schemaVersion": 1,
+  "id": "A-10",
+  "theme": "A",
+  "title": "在宅勤務の自宅ルーターが乗っ取られ、偽のログイン画面に飛ばされる",
+  "summary": "在宅勤務の社員の自宅ルーターは、買ったときのパスワードのまま、更新もされていなかった。攻撃者はルーターに入り、名前を住所に変える設定（DNS）を書き換え、業務クラウドを開こうとした社員を偽のログイン画面に誘導してIDを盗む。ルーターの基本設定、会社指定のDNS、偽サイトで使えない認証で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-home",
+        "label": "社員の自宅",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務クラウド",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "弱い設定の家庭用ルーターを探している攻撃者です。",
+          "deep": "インターネットに管理画面を公開している家庭用ルーターを走査し、初期パスワードや既知の脆弱性で侵入する攻撃者。"
+        }
+      },
+      {
+        "id": "n-fake",
+        "label": "偽のDNS・偽サイト",
+        "kind": "server",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "うその住所を教えるサーバーと、本物そっくりのログイン画面です。",
+          "deep": "攻撃者が運用するDNSサーバーと、業務クラウドを模したフィッシングサイト。"
+        }
+      },
+      {
+        "id": "n-router",
+        "label": "自宅のルーター",
+        "kind": "router",
+        "zoneId": "z-home",
+        "x": 440,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "家のネットにつなぐための機械です。買ったときのままの設定です。",
+          "deep": "家庭用ブロードバンドルーター。初期パスワードのまま、ファームウェア未更新、外部から管理画面に到達できる。"
+        },
+        "weaknesses": [
+          "初期パスワードのまま",
+          "更新していない"
+        ]
+      },
+      {
+        "id": "n-pc",
+        "label": "在宅勤務のPC",
+        "kind": "pc",
+        "zoneId": "z-home",
+        "x": 440,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "家で仕事に使っている会社のPCです。",
+          "deep": "社給PC。名前解決をルーターが配るDNS設定に任せている。"
+        }
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールや資料を置いている業務クラウドです。守りたい大切なデータです。",
+          "deep": "ID/パスワードでログインする業務用SaaS。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-router",
+        "from": "n-attacker",
+        "to": "n-router",
+        "protocol": "HTTP",
+        "label": "管理画面に入る",
+        "description": {
+          "beginner": "攻撃者が、ルーターの管理画面に初期パスワードで入る道です。",
+          "deep": "インターネット側に公開されたルーター管理画面への不正ログイン。"
+        }
+      },
+      {
+        "id": "e-pc-router",
+        "from": "n-pc",
+        "to": "n-router",
+        "protocol": "DNS",
+        "port": "53/UDP",
+        "label": "住所を聞く",
+        "description": {
+          "beginner": "PCが「業務クラウドはどこ？」とルーターに聞く道です。",
+          "deep": "PCからルーターへの名前解決の問い合わせ。ルーターは設定されたDNSサーバーに転送する。"
+        }
+      },
+      {
+        "id": "e-router-fake",
+        "from": "n-router",
+        "to": "n-fake",
+        "protocol": "DNS",
+        "port": "53/UDP",
+        "label": "偽の住所",
+        "description": {
+          "beginner": "書き換えられたルーターが、偽のサーバーに住所を聞いてしまう道です。",
+          "deep": "改ざんされたDNS設定による、攻撃者のDNSサーバーへの問い合わせ。偽のIPアドレスが返る。"
+        }
+      },
+      {
+        "id": "e-pc-fake",
+        "from": "n-pc",
+        "to": "n-fake",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "IDを入力",
+        "description": {
+          "beginner": "PCが偽のログイン画面を開き、IDとパスワードを送ってしまう道です。",
+          "deep": "偽のIPアドレスへの接続。証明書の警告を無視すると、フィッシングサイトに認証情報を送信してしまう。"
+        }
+      },
+      {
+        "id": "e-attacker-saas",
+        "from": "n-attacker",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだIDで",
+        "description": {
+          "beginner": "攻撃者が、盗んだIDとパスワードで業務クラウドに入る道です。",
+          "deep": "詐取した認証情報による業務クラウドへのログイン。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "家のルーターは、買ったときのまま",
+      "highlight": {
+        "nodeIds": [
+          "n-router",
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "在宅勤務の社員の家のルーターは、買ったときのパスワードのままです。",
+          "mechanism": "ルーターは、ネットの「名前」を「住所」に変える案内役も担っています。",
+          "caution": "家のネットも、仕事の通り道の一部です。"
+        },
+        "deep": {
+          "conclusion": "在宅勤務者の家庭用ルーターが、初期設定のまま運用されている。",
+          "mechanism": "ルーターはDHCPでDNSサーバーを配布し、端末の名前解決の経路にもなる。",
+          "caution": "家庭のネットワーク機器は会社の管理外にあり、更新や設定の状態を把握できない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-router",
+      "kind": "attack",
+      "level": 1,
+      "title": "ルーターに入られ、案内の設定を書き換えられる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-router"
+        ],
+        "edgeIds": [
+          "e-attacker-router"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、初期パスワードでルーターの管理画面に入ります。",
+          "mechanism": "攻撃者 → 自宅のルーター。名前を住所に変える案内先（DNS）を、偽物に書き換えます。",
+          "caution": "見た目には何も変わらず、ネットもふつうに使えます。"
+        },
+        "deep": {
+          "conclusion": "初期パスワードまたは既知の脆弱性で管理画面に侵入し、DNS設定を改ざんする。",
+          "mechanism": "攻撃者 → ルーター管理画面。配布するDNSサーバーを攻撃者のものに変更する。",
+          "caution": "通信は通常どおり成立するため、利用者は改ざんに気づかない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-dns",
+      "kind": "attack",
+      "level": 1,
+      "title": "業務クラウドの住所を聞くと、偽の住所が返る",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-router",
+          "n-fake"
+        ],
+        "edgeIds": [
+          "e-pc-router",
+          "e-router-fake"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCが業務クラウドの住所を聞くと、偽のサーバーが偽の住所を返します。",
+          "mechanism": "PC → ルーター → 偽のDNS。URLは本物なのに、着く先が偽物になります。",
+          "caution": "URLを確かめても、見分けられません。"
+        },
+        "deep": {
+          "conclusion": "名前解決の結果が攻撃者のDNSで偽装される。",
+          "mechanism": "PC → ルーター → 攻撃者のDNS（53/UDP）。正しいドメイン名に対し偽のIPアドレスが返る。",
+          "caution": "URL表示は正しいため、利用者による判別は困難になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-root",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：書き換えられた場所",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-root",
+      "explanation": {
+        "beginner": {
+          "conclusion": "偽の住所を教える設定に書き換えられた場所を、構成図から選んでください。",
+          "mechanism": "PCが「どこ？」と聞いた先を思い出します。",
+          "caution": "会社の外の機械が、狙われました。"
+        },
+        "deep": {
+          "conclusion": "改ざんされた機器を選ぶ。",
+          "mechanism": "名前解決の経路上で設定が変更された箇所を特定する。",
+          "caution": "管理外の機器が攻撃経路に入っている点に注目する。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-cred",
+      "kind": "attack",
+      "level": 2,
+      "title": "偽のログイン画面にIDを入れ、盗まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-fake",
+          "n-attacker",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-pc-fake",
+          "e-attacker-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "偽のログイン画面にIDとパスワードを入れると、攻撃者に盗まれます。",
+          "mechanism": "ブラウザに証明書の警告が出ますが、「進む」を押してしまいました。",
+          "caution": "攻撃者は、盗んだIDで本物の業務クラウドに入ります。"
+        },
+        "deep": {
+          "conclusion": "フィッシングサイトに認証情報を入力し、攻撃者に詐取される。",
+          "mechanism": "PC → 偽サイト（443/TCP）。正規の証明書は得られないため警告が出るが、利用者が無視して進む。攻撃者はその情報で正規のSaaSにログインする。",
+          "caution": "証明書の警告は、偽装を見抜く最後の手がかりである。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "家の入口を固め、案内役を選び、盗まれても使わせない",
+      "highlight": {
+        "nodeIds": [
+          "n-router",
+          "n-pc",
+          "n-saas"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-router",
+        "cm-dns",
+        "cm-passkey"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ルーターの基本設定、会社が決めたDNS、偽サイトで使えない認証を組み合わせます。",
+          "mechanism": "1つめは家の対策、2つめと3つめは会社の対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "家庭用ルーターの基本設定の徹底、社給PCの名前解決の固定、フィッシング耐性のある認証を組み合わせる。",
+          "mechanism": "侵入、偽装、認証情報の悪用の各段階を断つ。",
+          "caution": "家庭の機器は会社が直接管理できないため、会社側の対策を厚くする。"
+        }
+      },
+      "presenterNote": "受講者に「自宅のルーターのパスワード、変えましたか？」と聞くと、身近な話題として盛り上がります。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "家にある、ほかの機械や端末を考えます。",
+          "caution": "家のネットは、会社のネットほど守られていません。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "家庭ネットワーク内の他の端末と、私物端末を考える。",
+          "caution": "業務データへの接続を管理端末に限ることで受け止める。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-router",
+      "name": "自宅ルーターの基本設定（パスワード変更・更新・外からの管理を閉じる）",
+      "summary": {
+        "beginner": "ルーターのパスワードを変え、ソフトを最新にし、外から管理画面を開けないようにします。",
+        "deep": "在宅勤務者向けに、初期パスワードの変更、ファームウェアの自動更新、WAN側管理の無効化のチェックリストを配布する。"
+      },
+      "targetNodeIds": [
+        "n-router"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-router"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-router"
+      ],
+      "businessImpact": {
+        "beginner": "社員に家の機械の設定をお願いすることになります。分からない人への手助けも必要です。",
+        "deep": "家庭の機器は会社の管理外のため、周知と支援の工数がかかり、実施状況の確認も難しい。"
+      },
+      "residualRisk": {
+        "beginner": "サポートの終わった古いルーターは、設定しても弱いままです。",
+        "deep": "更新が提供されない旧機種や未知の脆弱性には対応できない。"
+      }
+    },
+    {
+      "id": "cm-dns",
+      "name": "会社のPCは会社が決めたDNSを使う",
+      "summary": {
+        "beginner": "会社のPCは、家のルーターの案内ではなく、会社が決めた案内役に住所を聞くようにします。",
+        "deep": "社給PCで、暗号化DNS（DoH等）で社指定のリゾルバを使う設定や、常時VPN経由の名前解決を強制する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-router-fake"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-dns"
+      ],
+      "businessImpact": {
+        "beginner": "PCの設定変更が必要です。家のプリンターなどが見えなくなることがあります。",
+        "deep": "端末設定の配布が必要で、家庭内機器の名前解決に影響する場合がある。"
+      },
+      "residualRisk": {
+        "beginner": "社員の私物のスマホやPCは、家のルーターの案内を使ったままです。",
+        "deep": "管理外の端末は改ざんされたDNSを使い続ける。"
+      }
+    },
+    {
+      "id": "cm-passkey",
+      "name": "パスキーなど、偽サイトで使えない認証",
+      "summary": {
+        "beginner": "業務クラウドのログインを、偽サイトでは使えないパスキーなどにします。",
+        "deep": "FIDO2/パスキーなど、サイトのドメインに結びつく認証方式を採用し、詐取された認証情報を使えなくする。"
+      },
+      "targetNodeIds": [
+        "n-saas"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-saas"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-cred"
+      ],
+      "businessImpact": {
+        "beginner": "全員の登録作業と、スマホや機器をなくしたときの手順が必要です。",
+        "deep": "登録・再登録の運用と、非対応アプリの例外管理が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "PCそのものを乗っ取られると防げません。",
+        "deep": "端末の侵害やセッションの窃取は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root",
+      "type": "node",
+      "level": 1,
+      "question": "偽の住所を教えるように書き換えられた機械はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-router"
+      ],
+      "candidateNodeIds": [
+        "n-pc",
+        "n-router",
+        "n-saas",
+        "n-fake"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「自宅のルーター」です。",
+          "mechanism": "PCはルーターに住所を聞き、ルーターは書き換えられた偽の案内役に聞いていました。",
+          "caution": "会社のPCに問題がなくても、家の機械から狙われます。"
+        },
+        "deep": {
+          "conclusion": "正解は、家庭用ルーターである。",
+          "mechanism": "ルーターが配布・転送するDNS設定が改ざんされ、名前解決の結果が偽装された。",
+          "caution": "管理外の機器が業務の経路上にある点が、在宅勤務の弱点である。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-phone",
+          "text": "社員の私物スマホで仕事のメールを見て、偽の画面にIDを入れる"
+        },
+        {
+          "id": "r-old",
+          "text": "更新のない古いルーターの、まだ知られていない弱点を突かれる"
+        },
+        {
+          "id": "r-dns",
+          "text": "会社のPCが、家のルーターから偽の住所を教えられる"
+        },
+        {
+          "id": "r-pass",
+          "text": "盗まれたパスワードだけで、業務クラウドに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-phone",
+        "r-old"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「私物スマホでの被害」と「古いルーターの知られていない弱点」です。",
+          "mechanism": "どちらも、会社の対策が届かない場所の話です。",
+          "caution": "会社のPCの住所の問い合わせと、パスワードだけでの侵入は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理外端末の利用と、旧機種の未知の脆弱性である。",
+          "mechanism": "会社側の対策は社給端末と認証方式に作用する。",
+          "caution": "業務データへのアクセスを管理端末に限定し、機器の買い替えを推奨する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "家のルーターも仕事の通り道。初期パスワードの変更と更新は、社員にも頼む。",
+    "会社のPCは、家のルーターの案内ではなく、会社が決めた案内役に住所を聞く。",
+    "証明書の警告が出たら、進まない。偽サイトで使えない認証が根本の対策になる。"
+  ]
+}

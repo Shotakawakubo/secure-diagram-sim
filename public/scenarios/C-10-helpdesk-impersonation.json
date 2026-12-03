@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 1,
+  "id": "C-10",
+  "theme": "C",
+  "title": "社員になりすました電話で、多要素認証をリセットされる",
+  "summary": "ヘルプデスクは「スマホを買い替えた」という電話に、名前と社員番号を聞くだけで多要素認証をリセットしていた。攻撃者はSNSや名刺から調べた情報で社員になりすまして電話し、自分のスマホを登録して、業務クラウドのメールと資料に入る。本人確認の手順の強化と、登録の変更の通知・制限で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内（情報システム部）",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務クラウド",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員になりすまして、ヘルプデスクに電話をかける攻撃者です。",
+          "deep": "SNSや名刺、過去の流出情報から社員の氏名・所属・社員番号を調べ、なりすます攻撃者。"
+        }
+      },
+      {
+        "id": "n-helpdesk",
+        "label": "ヘルプデスク",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員からの「ログインできない」の相談を受ける窓口です。",
+          "deep": "IT部門の問い合わせ窓口。電話での本人確認は氏名と社員番号のみで、多要素認証のリセット権限を持つ。"
+        },
+        "weaknesses": [
+          "名前と社員番号だけで本人と判断する"
+        ]
+      },
+      {
+        "id": "n-employee",
+        "label": "なりすまされた社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "名前を使われた、本物の社員です。まだ何も知りません。",
+          "deep": "なりすましの対象となった正規の利用者。"
+        }
+      },
+      {
+        "id": "n-idp",
+        "label": "認証基盤（多要素認証）",
+        "kind": "idp",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "IDとスマホを結びつけて、本人を確かめる仕組みです。",
+          "deep": "業務クラウドへのSSOを提供するIdP。多要素認証の登録変更時に本人への通知や制限がない。"
+        },
+        "weaknesses": [
+          "スマホの登録を変えても、本人に知らせない"
+        ]
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド（メール・資料）",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 410,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールや資料が入っている業務クラウドです。守りたい大切なデータです。",
+          "deep": "IdP経由でログインする業務用SaaS。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-helpdesk",
+        "from": "n-attacker",
+        "to": "n-helpdesk",
+        "protocol": "電話",
+        "label": "社員を名乗る",
+        "description": {
+          "beginner": "攻撃者が、社員を名乗ってヘルプデスクに電話する流れです。",
+          "deep": "なりすましによるリセット依頼。"
+        }
+      },
+      {
+        "id": "e-helpdesk-idp",
+        "from": "n-helpdesk",
+        "to": "n-idp",
+        "protocol": "管理画面",
+        "label": "登録をリセット",
+        "description": {
+          "beginner": "ヘルプデスクが、多要素認証の登録をリセットする流れです。",
+          "deep": "管理者権限による多要素認証の登録解除と仮パスワードの発行。"
+        }
+      },
+      {
+        "id": "e-attacker-idp",
+        "from": "n-attacker",
+        "to": "n-idp",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "自分のスマホを登録",
+        "description": {
+          "beginner": "攻撃者が、自分のスマホを本人のものとして登録する道です。",
+          "deep": "リセット後の初回ログインで、攻撃者の端末を認証要素として登録する。"
+        }
+      },
+      {
+        "id": "e-idp-saas",
+        "from": "n-idp",
+        "to": "n-saas",
+        "protocol": "SAML / OIDC",
+        "label": "ログイン",
+        "description": {
+          "beginner": "認証基盤を通って、業務クラウドに入る道です。",
+          "deep": "IdPのSSOによる業務クラウドへのログイン。"
+        }
+      },
+      {
+        "id": "e-idp-employee",
+        "from": "n-idp",
+        "to": "n-employee",
+        "protocol": "メール / プッシュ通知",
+        "label": "変更のお知らせ",
+        "description": {
+          "beginner": "スマホの登録が変わったことを、本人に知らせる道です。",
+          "deep": "認証要素の変更時の本人への通知。現状は設定されていない。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "電話1本で、多要素認証をリセットできる",
+      "highlight": {
+        "nodeIds": [
+          "n-helpdesk",
+          "n-idp"
+        ],
+        "edgeIds": [
+          "e-helpdesk-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ヘルプデスクは「スマホを替えた」の電話で、多要素認証の登録をリセットしています。",
+          "mechanism": "本人かどうかは、名前と社員番号を聞いて確かめるだけです。",
+          "caution": "多要素認証が強くても、リセットの手順が弱いと意味が薄れます。"
+        },
+        "deep": {
+          "conclusion": "ヘルプデスクは電話の依頼で多要素認証の登録をリセットしている。",
+          "mechanism": "本人確認は氏名と社員番号のみで、いずれも第三者が入手しうる情報である。",
+          "caution": "認証の回復手順は、認証そのものと同じ強さが必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-call",
+      "kind": "attack",
+      "level": 1,
+      "title": "社員を名乗って電話し、リセットしてもらう",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-helpdesk",
+          "n-idp"
+        ],
+        "edgeIds": [
+          "e-attacker-helpdesk",
+          "e-helpdesk-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、SNSや名刺で調べた名前と社員番号で、社員になりすまして電話します。",
+          "mechanism": "攻撃者 → ヘルプデスク → 認証基盤。「出張先で困っている」と急がせます。",
+          "caution": "親切に早く対応したい気持ちが、狙われます。"
+        },
+        "deep": {
+          "conclusion": "調べた個人情報で社員になりすまし、多要素認証のリセットを依頼する。",
+          "mechanism": "攻撃者 → ヘルプデスク → IdP管理画面。緊急性を装い、確認を省かせる。",
+          "caution": "ヘルプデスクを狙うソーシャルエンジニアリングは、大きな侵害事例でも使われている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-enroll",
+      "kind": "attack",
+      "level": 1,
+      "title": "自分のスマホを、本人のものとして登録する",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-idp"
+        ],
+        "edgeIds": [
+          "e-attacker-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、リセットされたアカウントに、自分のスマホを登録します。",
+          "mechanism": "攻撃者 → 認証基盤。ここからは、攻撃者が「本人」になります。",
+          "caution": "本物の社員には、何の知らせも届きません。"
+        },
+        "deep": {
+          "conclusion": "リセット後の初回ログインで、攻撃者の端末を認証要素として登録する。",
+          "mechanism": "攻撃者 → IdP（443/TCP）。以後の多要素認証は攻撃者の端末で通過する。",
+          "caution": "登録変更の通知がないため、本人が気づく機会もない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-check",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：電話での本人確認",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-check",
+      "explanation": {
+        "beginner": {
+          "conclusion": "電話でリセットを頼まれたとき、本人確認としていちばん確かな方法を選んでください。",
+          "mechanism": "攻撃者が調べられる情報と、調べられない情報を分けて考えます。",
+          "caution": "急いでいると言われたときほど、手順どおりに。"
+        },
+        "deep": {
+          "conclusion": "電話による依頼の本人確認として最も強い方法を選ぶ。",
+          "mechanism": "攻撃者が入手しうる知識情報と、登録済みの連絡経路の違いを考える。",
+          "caution": "緊急性の主張は、確認を省く理由にしない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mail",
+      "kind": "attack",
+      "level": 2,
+      "title": "本人として、メールと資料に入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-idp",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-idp-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、本人として業務クラウドに入り、メールや資料を見ます。",
+          "mechanism": "認証基盤 → 業務クラウド。正しい手順で入っているので、怪しまれません。",
+          "caution": "取引先へのうその請求メールなどに使われます。"
+        },
+        "deep": {
+          "conclusion": "正規の認証を経て業務クラウドにログインし、メールと資料にアクセスする。",
+          "mechanism": "IdP → SaaS。正規の認証フローのため、ログイン自体は正常に見える。",
+          "caution": "侵害したメールアカウントは、取引先を狙うビジネスメール詐欺の足場になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "確かめる・知らせる・すぐには使わせない",
+      "highlight": {
+        "nodeIds": [
+          "n-helpdesk",
+          "n-idp",
+          "n-employee"
+        ],
+        "edgeIds": [
+          "e-idp-employee"
+        ]
+      },
+      "countermeasureIds": [
+        "cm-verify",
+        "cm-notify"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "本人確認の手順の強化と、登録の変更の通知・制限を組み合わせます。",
+          "mechanism": "1つめはリセットさせない対策、2つめはリセットされても気づき、被害を止める対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "ヘルプデスクの本人確認の強化と、認証要素の変更の通知・制限を組み合わせる。",
+          "mechanism": "回復手順の強化で侵入を防ぎ、変更通知と猶予期間で本人の気づきと被害の抑制を図る。",
+          "caution": "手順を守った担当者が責められない運用にすることが、強化の前提になる。"
+        }
+      },
+      "presenterNote": "受講者に「社長を名乗る人から『今すぐリセットして』と言われたら、断れますか？」と聞き、手順を守ることを組織として支える大切さを話してください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "2つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "ヘルプデスク以外の、本人を名乗る方法を考えます。",
+          "caution": "人をだます手口は、形を変えて続きます。"
+        },
+        "deep": {
+          "conclusion": "2つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "本人確認の経路そのものの侵害と、別経路のなりすましを考える。",
+          "caution": "定期的な訓練と、手順の見直しで補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-verify",
+      "name": "本人確認を「登録済みの連絡先への折り返し」と上司の確認にする",
+      "summary": {
+        "beginner": "電話を受けたら、会社に登録されている番号に折り返すか、上司に確かめてからリセットします。",
+        "deep": "多要素認証のリセットは、人事に登録された連絡先への折り返し、上長の承認、ビデオ通話での本人と社員証の確認などを必須とする。"
+      },
+      "targetNodeIds": [
+        "n-helpdesk"
+      ],
+      "blocksEdgeIds": [
+        "e-helpdesk-idp",
+        "e-attacker-idp"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-call",
+        "s-attack-enroll"
+      ],
+      "businessImpact": {
+        "beginner": "リセットに時間がかかり、困っている社員を待たせることがあります。",
+        "deep": "対応時間が延び、ヘルプデスクの工数が増える。緊急時の代替手段も用意する。"
+      },
+      "residualRisk": {
+        "beginner": "登録された連絡先そのものを乗っ取られていると、防げません。",
+        "deep": "登録連絡先の侵害（SIMスワップ等）や上長へのなりすましは残る。"
+      }
+    },
+    {
+      "id": "cm-notify",
+      "name": "登録の変更を本人に知らせ、しばらくは大事な操作を止める",
+      "summary": {
+        "beginner": "スマホの登録が変わったら、本人と上司に知らせます。変わった直後は、大事な操作をできないようにします。",
+        "deep": "認証要素の変更時に本人と上長へ通知し、変更後一定時間はメール転送設定の変更や大量ダウンロードなど高リスクな操作を制限する。"
+      },
+      "targetNodeIds": [
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-idp-saas"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-mail"
+      ],
+      "businessImpact": {
+        "beginner": "本当にスマホを替えた人も、しばらく一部の操作ができません。",
+        "deep": "正規の利用者にも猶予期間中の制限がかかり、例外の手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "知らせを本人が見落とすと、気づくのが遅れます。",
+        "deep": "通知の見落としや、制限の対象外の操作での被害は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-check",
+      "type": "single",
+      "level": 1,
+      "question": "社員を名乗る人から「スマホを替えたので、多要素認証をリセットして」と電話がありました。本人確認としていちばん確かなものはどれですか。",
+      "choices": [
+        {
+          "id": "c-name",
+          "text": "名前と社員番号を言ってもらう"
+        },
+        {
+          "id": "c-dept",
+          "text": "所属と上司の名前を言ってもらう"
+        },
+        {
+          "id": "c-callback",
+          "text": "いったん切って、会社に登録されている本人の番号に折り返す"
+        },
+        {
+          "id": "c-voice",
+          "text": "声の感じが本人らしいかで判断する"
+        }
+      ],
+      "answerId": "c-callback",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社に登録されている番号に折り返す」です。",
+          "mechanism": "名前、社員番号、所属や上司の名前は、SNSや名刺などで調べられます。",
+          "caution": "「急いでいる」と言われても、折り返しは省きません。"
+        },
+        "deep": {
+          "conclusion": "正解は、登録済みの連絡先への折り返しである。",
+          "mechanism": "知識情報は第三者が入手しうるが、登録済みの連絡経路は攻撃者が制御しにくい。",
+          "caution": "声はAIで模倣されうるため、判断の根拠にしない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "2つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-sim",
+          "text": "本人の電話番号を攻撃者に乗っ取られ、折り返しの電話に攻撃者が出る"
+        },
+        {
+          "id": "r-boss",
+          "text": "上司になりすました連絡で、承認したと思わされる"
+        },
+        {
+          "id": "r-name",
+          "text": "名前と社員番号だけで、リセットされてしまう"
+        },
+        {
+          "id": "r-silent",
+          "text": "登録が変わっても、本人がまったく知らないままになる"
+        }
+      ],
+      "answerIds": [
+        "r-sim",
+        "r-boss"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「本人の電話番号の乗っ取り」と「上司へのなりすまし」です。",
+          "mechanism": "確かめる道そのものが乗っ取られたり、別の人になりすまされたりする場合です。",
+          "caution": "名前と社員番号だけのリセットと、知らせがないことは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、登録連絡先の侵害と、承認者へのなりすましである。",
+          "mechanism": "対策は本人確認の経路と変更通知に作用するが、経路そのものの侵害には弱い。",
+          "caution": "対面やビデオでの確認、複数経路の確認を重要な操作に組み合わせる。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "多要素認証が強くても、リセットの手順が弱ければ、そこから破られる。",
+    "名前や社員番号は調べられる。本人確認は、登録済みの連絡先への折り返しで。",
+    "登録の変更は本人に知らせる。急がされたときほど、手順どおりに。"
+  ]
+}

@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 1,
+  "id": "B-09",
+  "theme": "B",
+  "title": "注文番号を書き換えるだけで、ほかの会員の注文が見えてしまう",
+  "summary": "通販のスマホアプリは、注文番号でサーバー（API）に注文の詳細を問い合わせる。APIはログインしているかだけを確かめ、その注文が本人のものかを確かめていなかったため、番号を1つずつ変えるだけで、ほかの会員の住所や電話番号が見えてしまう。本人のものかの確認、大量の問い合わせの制限で防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "公開エリア（DMZ）",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "悪意のある会員",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "ふつうに会員登録をして、アプリの通信を調べている攻撃者です。",
+          "deep": "正規に会員登録し、アプリとAPIの通信を観察・改変する攻撃者。"
+        }
+      },
+      {
+        "id": "n-member",
+        "label": "ほかの会員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "ふつうに買い物をしている、ほかの会員です。",
+          "deep": "正規の利用者。自分の注文履歴をアプリで参照する。"
+        }
+      },
+      {
+        "id": "n-api",
+        "label": "アプリ用のサーバー（API）",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "アプリからの「この注文を見せて」に答えるサーバーです。",
+          "deep": "注文番号を受け取り注文詳細を返すAPI。ログインの有無は確認するが、注文の所有者と要求者の一致を確認していない。"
+        },
+        "weaknesses": [
+          "本人の注文かを確かめない",
+          "連番の注文番号"
+        ]
+      },
+      {
+        "id": "n-db",
+        "label": "注文データベース",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "全会員の注文と、届け先の住所・電話番号が入っています。守りたい大切なデータです。",
+          "deep": "注文と配送先の個人情報を保存するDB。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-member-api",
+        "from": "n-member",
+        "to": "n-api",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "自分の注文",
+        "description": {
+          "beginner": "会員が、自分の注文の詳細をアプリで見る道です。",
+          "deep": "正規利用者による注文詳細の取得要求。"
+        }
+      },
+      {
+        "id": "e-attacker-api",
+        "from": "n-attacker",
+        "to": "n-api",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "番号を変えて要求",
+        "description": {
+          "beginner": "攻撃者が、注文番号を書き換えて問い合わせる道です。",
+          "deep": "注文番号を改変した注文詳細の取得要求。認証済みのセッションを使う。"
+        }
+      },
+      {
+        "id": "e-api-db",
+        "from": "n-api",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "5432/TCP",
+        "label": "注文を取り出す",
+        "description": {
+          "beginner": "サーバーが、データベースから注文を取り出す道です。",
+          "deep": "APIから注文DBへの問い合わせ。番号で該当レコードを取得する。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "アプリは、注文番号で問い合わせている",
+      "highlight": {
+        "nodeIds": [
+          "n-member",
+          "n-api",
+          "n-db"
+        ],
+        "edgeIds": [
+          "e-member-api",
+          "e-api-db"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "アプリは「注文番号1001を見せて」とサーバーに問い合わせ、詳細を表示します。",
+          "mechanism": "サーバーは、ログインしていれば、どの番号でも答えていました。",
+          "caution": "画面に出ていなくても、通信の中身は利用者が書き換えられます。"
+        },
+        "deep": {
+          "conclusion": "クライアントは注文番号を指定してAPIから注文詳細を取得する。",
+          "mechanism": "APIは認証（ログイン済みか）のみを確認し、認可（その注文の所有者か）を確認していない。",
+          "caution": "クライアントから届く値はすべて改ざんされうる前提で、サーバー側で検証する必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-change",
+      "kind": "attack",
+      "level": 2,
+      "title": "番号を1つ変えると、他人の注文が見える",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-api",
+          "n-db"
+        ],
+        "edgeIds": [
+          "e-attacker-api",
+          "e-api-db"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が番号を1002に変えると、ほかの会員の注文が返ってきました。",
+          "mechanism": "悪意のある会員 → サーバー → データベース。名前、住所、電話番号が見えます。",
+          "caution": "特別な道具はいりません。番号を書き換えるだけです。"
+        },
+        "deep": {
+          "conclusion": "注文番号を改変すると、他の利用者の注文詳細が返る（IDOR、認可の不備）。",
+          "mechanism": "攻撃者 → API（443/TCP）→ 注文DB。認証済みのセッションのため、要求は正常として処理される。",
+          "caution": "連番のIDは、他人のデータの番号を容易に推測させる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-root",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：確かめるべきだった場所",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-root",
+      "explanation": {
+        "beginner": {
+          "conclusion": "「本人の注文か」を確かめるべきだった場所を、構成図から選んでください。",
+          "mechanism": "アプリは書き換えられる、という前提で考えます。",
+          "caution": "確かめるのは、利用者の手が届かない場所です。"
+        },
+        "deep": {
+          "conclusion": "所有者の検証を行うべき箇所を選ぶ。",
+          "mechanism": "改ざん可能なクライアントではなく、信頼できる側で認可を行う原則を考える。",
+          "caution": "画面で隠すことは、アクセス制御にならない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mass",
+      "kind": "attack",
+      "level": 3,
+      "title": "自動で番号を変え、数万件を抜き出す",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-api"
+        ],
+        "edgeIds": [
+          "e-attacker-api"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、番号を自動で1つずつ変えて、数万件の注文を集めます。",
+          "mechanism": "悪意のある会員 → サーバー。1秒に何十回も問い合わせます。",
+          "caution": "1件ずつはふつうの問い合わせに見えます。"
+        },
+        "deep": {
+          "conclusion": "番号の列挙を自動化し、大量の注文情報を取得する。",
+          "mechanism": "攻撃者 → API。1つのセッションから短時間に大量の要求が発生する。",
+          "caution": "要求の頻度や、他人のデータへの連続した要求は、検知の手がかりになる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "本人のものか確かめる・大量の問い合わせを止める",
+      "highlight": {
+        "nodeIds": [
+          "n-api"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-authz",
+        "cm-rate"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "サーバーで毎回「本人の注文か」を確かめ、短い時間の大量の問い合わせを止めます。",
+          "mechanism": "1つめが根本の対策、2つめは被害を小さくする対策です。",
+          "caution": "1つずつ選んで、どの攻撃ステップが止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "サーバー側での認可の検証と、要求頻度の制限・検知を組み合わせる。",
+          "mechanism": "認可の検証が根本対策であり、頻度制限は列挙による大量取得を抑える。",
+          "caution": "推測しにくいIDの採用は補助にはなるが、認可の検証の代わりにはならない。"
+        }
+      },
+      "presenterNote": "「注文番号をランダムな長い文字にすれば安全ですか？」と問いかけ、隠すことと確かめることの違いを話してください。"
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：番号を推測しにくくすれば十分？",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "注文番号を推測しにくい長い文字にした場合について、正しいものを選んでください。",
+          "mechanism": "番号がどこかで見えてしまう場面を考えます。",
+          "caution": "隠すことは、確かめることの代わりになりません。"
+        },
+        "deep": {
+          "conclusion": "推測困難なIDの効果と限界について正しいものを選ぶ。",
+          "mechanism": "IDが漏えい・共有される経路を考える。",
+          "caution": "認可の検証は、IDの形式によらず必要である。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-authz",
+      "name": "サーバーで毎回「本人のものか」を確かめる",
+      "summary": {
+        "beginner": "サーバーが、ログインしている人とその注文の持ち主が同じかを、毎回確かめます。",
+        "deep": "APIのすべてのデータ取得で、要求者と対象データの所有者の一致をサーバー側で検証する（オブジェクト単位の認可）。"
+      },
+      "targetNodeIds": [
+        "n-api"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-api"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-change",
+        "s-attack-mass"
+      ],
+      "businessImpact": {
+        "beginner": "すべての問い合わせの処理を見直し、確かめる仕組みを入れる改修が必要です。",
+        "deep": "全APIの認可ロジックの点検・改修と、テストの追加が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "確かめ忘れた機能が1つでもあると、そこから見えてしまいます。",
+        "deep": "新機能の追加時の検証漏れは起こりうる。共通の仕組みと診断で補う。"
+      }
+    },
+    {
+      "id": "cm-rate",
+      "name": "大量の問い合わせを制限して知らせる",
+      "summary": {
+        "beginner": "1人が短い時間にたくさん問い合わせたら、止めて担当者に知らせます。",
+        "deep": "セッションや利用者単位で要求頻度を制限し、異常な列挙や他人のデータへの連続要求を検知・通知する。"
+      },
+      "targetNodeIds": [
+        "n-api"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-api"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-mass"
+      ],
+      "businessImpact": {
+        "beginner": "たくさん使う正しい利用者まで、止まることがあります。",
+        "deep": "閾値の調整と、正規の大量利用（業務連携等）の例外管理が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "ゆっくり少しずつ集められると、気づきにくくなります。",
+        "deep": "低頻度での取得は検知しにくく、少量の漏えいは残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root",
+      "type": "node",
+      "level": 2,
+      "question": "「本人の注文か」を確かめるべきだった場所はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-api"
+      ],
+      "candidateNodeIds": [
+        "n-attacker",
+        "n-member",
+        "n-api",
+        "n-db"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「アプリ用のサーバー（API）」です。",
+          "mechanism": "アプリの中身は利用者が書き換えられるので、確かめるのはサーバーの役目です。",
+          "caution": "データベースは、頼まれたものを返すだけです。"
+        },
+        "deep": {
+          "conclusion": "正解は、APIである。",
+          "mechanism": "要求者の身元とデータの所有者を照合できるのは、認証情報を持つサーバー側である。",
+          "caution": "認可はクライアントやDBではなく、アプリケーション層で一貫して行う。"
+        }
+      }
+    },
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 3,
+      "question": "注文番号を推測しにくい長い文字にした場合について、正しいものはどれですか。",
+      "choices": [
+        {
+          "id": "c-enough",
+          "text": "番号が推測できないので、本人の確認はしなくてよい"
+        },
+        {
+          "id": "c-help",
+          "text": "推測はしにくくなるが、番号が漏れれば見えてしまうので、本人の確認は必要"
+        },
+        {
+          "id": "c-worse",
+          "text": "かえって危険になるので、連番のほうがよい"
+        },
+        {
+          "id": "c-same",
+          "text": "効果はまったくない"
+        }
+      ],
+      "answerId": "c-help",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「推測はしにくくなるが、本人の確認は必要」です。",
+          "mechanism": "番号は、共有された画面やURL、記録などから漏れることがあります。",
+          "caution": "隠すことは助けになりますが、確かめることの代わりにはなりません。"
+        },
+        "deep": {
+          "conclusion": "正解は、補助的な効果はあるが認可の検証は必要、である。",
+          "mechanism": "推測困難なIDは列挙を難しくするが、ログやURLの共有でIDが漏れれば参照される。",
+          "caution": "多層防御の一部として用い、認可の検証を省略しない。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "ログインしているか（だれか）と、本人のものか（見てよいか）は別の確認。",
+    "アプリから届く番号は書き換えられる。確かめるのはサーバーで、毎回。",
+    "番号を推測しにくくすることは、確かめることの代わりにならない。"
+  ]
+}

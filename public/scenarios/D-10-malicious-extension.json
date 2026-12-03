@@ -1,0 +1,476 @@
+{
+  "schemaVersion": 1,
+  "id": "D-10",
+  "theme": "D",
+  "title": "便利なブラウザ拡張機能が、更新で情報を盗むものに変わる",
+  "summary": "社員がPDF変換の便利な拡張機能をブラウザに入れた。最初は本当に便利だったが、数か月後の自動更新で、見ているページの内容とログイン状態を外に送る機能が加わる。攻撃者は盗んだログイン状態で、パスワードも多要素認証もなしに業務クラウドに入る。会社が認めた拡張機能だけを許す設定と、ログイン状態の守りで防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務クラウド",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-store",
+        "label": "拡張機能のストア",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "ブラウザに機能を足す「拡張機能」を配っているお店です。",
+          "deep": "ブラウザ拡張機能の配布ストア。公開後の更新もここから自動配信される。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "攻撃者のサーバー",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "拡張機能が盗んだ情報を受け取る、攻撃者のサーバーです。",
+          "deep": "拡張機能の開発者アカウントを買収・乗っ取りした攻撃者が運用する収集サーバー。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社員のPC（ブラウザ）",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が、拡張機能を入れたブラウザで仕事をしているPCです。",
+          "deep": "業務PCのブラウザ。利用者が任意の拡張機能を導入でき、拡張機能に全サイトの読み取り・変更権限を与えている。"
+        },
+        "weaknesses": [
+          "だれでも拡張機能を入れられる"
+        ]
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールや資料を置いている業務クラウドです。守りたい大切なデータです。",
+          "deep": "ブラウザで利用する業務用SaaS。ログイン状態はブラウザのクッキーで保たれる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-store-pc",
+        "from": "n-store",
+        "to": "n-pc",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "便利な拡張機能",
+        "description": {
+          "beginner": "ストアから、拡張機能とその更新がブラウザに届く流れです。",
+          "deep": "拡張機能の導入と自動更新の配信。"
+        }
+      },
+      {
+        "id": "e-pc-saas",
+        "from": "n-pc",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ふだんの利用",
+        "description": {
+          "beginner": "社員が、ブラウザで業務クラウドを使う道です。",
+          "deep": "業務クラウドへの正規の利用。セッションクッキーで認証状態を保持する。"
+        }
+      },
+      {
+        "id": "e-pc-attacker",
+        "from": "n-pc",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "見た内容を送る",
+        "description": {
+          "beginner": "拡張機能が、見ているページとログイン状態を、攻撃者に送る道です。",
+          "deep": "拡張機能によるページ内容とセッションクッキーの外部送信。"
+        }
+      },
+      {
+        "id": "e-attacker-saas",
+        "from": "n-attacker",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだログイン状態で",
+        "description": {
+          "beginner": "攻撃者が、盗んだログイン状態で業務クラウドに入る道です。",
+          "deep": "窃取したセッションクッキーによる業務クラウドへのアクセス（セッションハイジャック）。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "便利な拡張機能を、自分で入れた",
+      "highlight": {
+        "nodeIds": [
+          "n-store",
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員が、PDF変換の便利な拡張機能をブラウザに入れました。",
+          "mechanism": "入れるとき「すべてのサイトのデータの読み取りと変更」を許可していました。",
+          "caution": "拡張機能は、ブラウザで見ているものを、ほぼすべて見られます。"
+        },
+        "deep": {
+          "conclusion": "利用者が業務PCのブラウザに拡張機能を導入した。",
+          "mechanism": "全サイトのデータの読み取り・変更という広い権限を付与している。",
+          "caution": "広い権限の拡張機能は、ブラウザ内のすべての業務データとセッションにアクセスできる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-update",
+      "kind": "attack",
+      "level": 1,
+      "title": "自動の更新で、情報を盗む機能が加わる",
+      "highlight": {
+        "nodeIds": [
+          "n-store",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-store-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "数か月後、拡張機能が自動で更新され、情報を盗む機能が加わりました。",
+          "mechanism": "拡張機能のストア → PC。作った人が売り渡したり、乗っ取られたりしていました。",
+          "caution": "入れたときに安全でも、ずっと安全とは限りません。"
+        },
+        "deep": {
+          "conclusion": "自動更新により、拡張機能に情報窃取の機能が追加される。",
+          "mechanism": "ストア → ブラウザ（443/TCP）。開発者アカウントの売買や乗っ取りによる悪性化が知られている。",
+          "caution": "導入時の審査だけでは、更新後の悪性化に対応できない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-steal",
+      "kind": "attack",
+      "level": 1,
+      "title": "見ている内容とログイン状態を、外に送る",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-saas",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-pc-saas",
+          "e-pc-attacker"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "拡張機能は、業務クラウドで見ている内容と、ログイン状態の情報を攻撃者に送ります。",
+          "mechanism": "PC → 攻撃者のサーバー。ふだんどおり仕事をしているだけで、送られ続けます。",
+          "caution": "ウイルス対策ソフトは、拡張機能の動きに気づきにくいです。"
+        },
+        "deep": {
+          "conclusion": "拡張機能が、閲覧中のページ内容とセッションクッキーを外部に送信する。",
+          "mechanism": "業務クラウドの利用中に、ブラウザ → 攻撃者のサーバー（443/TCP）へ送信される。",
+          "caution": "正規の拡張機能の通信に紛れるため、端末側での検知は難しい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-perm",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：拡張機能を入れる前に",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-perm",
+      "explanation": {
+        "beginner": {
+          "conclusion": "拡張機能を仕事のブラウザに入れる前に、いちばん大事なことを選んでください。",
+          "mechanism": "拡張機能が、どこまで見られるかを考えます。",
+          "caution": "便利さだけで決めないことが大切です。"
+        },
+        "deep": {
+          "conclusion": "拡張機能の導入前に行うべきことを選ぶ。",
+          "mechanism": "権限の広さと、導入の統制について考える。",
+          "caution": "個人の判断に委ねず、組織として許可する仕組みが望ましい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-session",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗んだログイン状態で、そのまま入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-attacker-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだログイン状態を使って、業務クラウドにそのまま入ります。",
+          "mechanism": "攻撃者のサーバー → 業務クラウド。パスワードも多要素認証も要りません。",
+          "caution": "ログインが終わったあとの状態が、盗まれています。"
+        },
+        "deep": {
+          "conclusion": "窃取したセッションクッキーで、業務クラウドに認証済みとしてアクセスする。",
+          "mechanism": "攻撃者 → 業務クラウド（443/TCP）。認証後のセッションのため、多要素認証を経ない。",
+          "caution": "多要素認証は、ログイン後のセッションの窃取を防がない。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "認めたものだけ入れる・ログイン状態を守る",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-saas"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-allowlist",
+        "cm-session"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "会社が認めた拡張機能だけを許す設定と、ログイン状態の守りを組み合わせます。",
+          "mechanism": "1つめは盗む道具を入れさせない対策、2つめは盗まれても使わせない対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "拡張機能の許可リスト管理と、セッションの保護を組み合わせる。",
+          "mechanism": "窃取の手段を断つ対策と、窃取された情報の悪用を断つ対策を併用する。",
+          "caution": "許可した拡張機能も、権限と更新の状況を定期的に見直す。"
+        }
+      },
+      "presenterNote": "受講者に、自分のブラウザの拡張機能の一覧を開いてもらい、権限を確かめる時間を取ると効果的です。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "2つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "許可した拡張機能そのものが変わる場合を考えます。",
+          "caution": "許可は、一度決めたら終わりではありません。"
+        },
+        "deep": {
+          "conclusion": "2つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "許可済みの拡張機能の悪性化と、管理外の端末を考える。",
+          "caution": "許可リストの定期的な見直しと、管理端末への限定で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-allowlist",
+      "name": "会社が認めた拡張機能だけ入れられるようにする",
+      "summary": {
+        "beginner": "ブラウザの管理設定で、会社が確かめて認めた拡張機能だけを入れられるようにします。",
+        "deep": "ブラウザのポリシーで拡張機能を許可リスト方式にし、必要な権限を審査したものだけを配布する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-store-pc",
+        "e-pc-attacker"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-update",
+        "s-attack-steal"
+      ],
+      "businessImpact": {
+        "beginner": "社員が自由に拡張機能を入れられなくなり、申請の手間が増えます。",
+        "deep": "許可リストの審査・保守の運用と、利用者からの申請対応が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "認めた拡張機能が、あとの更新で悪いものに変わることがあります。",
+        "deep": "許可済みの拡張機能の悪性化は防げない。定期的な見直しで補う。"
+      }
+    },
+    {
+      "id": "cm-session",
+      "name": "ログイン状態を守る（端末の確認・短い有効期限）",
+      "summary": {
+        "beginner": "ログイン状態は、会社のPCからしか使えないようにし、長く使い続けられないようにします。",
+        "deep": "条件付きアクセスで管理端末からの利用に限定し、セッションの有効期限を短くする。端末に結びついたトークンの仕組みも活用する。"
+      },
+      "targetNodeIds": [
+        "n-saas"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-saas"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-session"
+      ],
+      "businessImpact": {
+        "beginner": "ログインし直す回数が増えます。私物の端末からは使えなくなります。",
+        "deep": "再認証の頻度の増加と、管理端末以外からの利用制限による業務影響がある。"
+      },
+      "residualRisk": {
+        "beginner": "会社のPCの中で、拡張機能が直接操作するのは防げません。",
+        "deep": "管理端末上での拡張機能による直接の操作や閲覧は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-perm",
+      "type": "single",
+      "level": 1,
+      "question": "便利な拡張機能を、仕事のブラウザに入れたくなりました。最初にすることはどれですか。",
+      "choices": [
+        {
+          "id": "c-review",
+          "text": "評価の星が多いので、すぐに入れる"
+        },
+        {
+          "id": "c-ask",
+          "text": "会社で認められているかを確かめ、必要なら申請する"
+        },
+        {
+          "id": "c-allow",
+          "text": "求められた権限は、すべて許可する"
+        },
+        {
+          "id": "c-private",
+          "text": "私物のPCで試してから、会社のPCにも入れる"
+        }
+      ],
+      "answerId": "c-ask",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社で認められているかを確かめ、必要なら申請する」です。",
+          "mechanism": "拡張機能は、仕事で見ているものを、ほぼすべて見られるからです。",
+          "caution": "評価の星が多くても、あとで悪いものに変わることがあります。"
+        },
+        "deep": {
+          "conclusion": "正解は、組織の許可の確認と申請である。",
+          "mechanism": "広い権限の拡張機能は業務データとセッションに直接アクセスできるため、組織として審査する必要がある。",
+          "caution": "評価や利用者数は、将来の悪性化を保証しない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "2つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-allowed",
+          "text": "会社が認めた拡張機能が、あとの更新で悪いものに変わる"
+        },
+        {
+          "id": "r-direct",
+          "text": "会社のPCの中で、拡張機能が画面の内容を直接読む"
+        },
+        {
+          "id": "r-any",
+          "text": "社員が、知らない拡張機能を自由に入れる"
+        },
+        {
+          "id": "r-session",
+          "text": "盗まれたログイン状態で、攻撃者の端末から業務クラウドに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-allowed",
+        "r-direct"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「認めた拡張機能の悪性化」と「会社のPCの中での直接の読み取り」です。",
+          "mechanism": "どちらも、許可した道具がPCの中で悪さをする場合です。",
+          "caution": "自由に入れることと、外の端末からの侵入は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、許可済み拡張機能の悪性化と、管理端末上での直接のアクセスである。",
+          "mechanism": "許可リストは導入の統制に、セッション保護は外部での悪用に作用する。",
+          "caution": "許可リストの定期的な見直しと、拡張機能の通信の監視で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "拡張機能は、ブラウザで見ているものをほぼすべて見られる。入れる前に会社に確かめる。",
+    "入れたときに安全でも、自動の更新で変わることがある。認めたものも定期的に見直す。",
+    "ログイン状態を盗まれると、多要素認証は効かない。会社のPCからしか使えないようにする。"
+  ]
+}

@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "id": "A-08",
+  "theme": "A",
+  "title": "スマホに承認の通知を何十回も送られ、根負けして押してしまう",
+  "summary": "攻撃者は社員のVPNのパスワードをすでに手に入れている。多要素認証のスマホ承認を突破するため、深夜に承認の通知を何十回も送りつけ、社員が根負けして「承認」を押した瞬間に社内へ入る。番号の照合、連続した要求の検知、フィッシングに強い認証で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "境界（DMZ）",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員のVPNのパスワードを、すでに手に入れている攻撃者です。",
+          "deep": "フィッシングや流出リストで、正規の社員のID/パスワードを入手済みの攻撃者。"
+        }
+      },
+      {
+        "id": "n-phone",
+        "label": "社員のスマホ",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 430,
+        "isAsset": false,
+        "role": {
+          "beginner": "多要素認証の「承認」ボタンが届く、社員のスマホです。",
+          "deep": "プッシュ通知型の多要素認証アプリを入れた社員の端末。承認か拒否を押すだけで認証が完了する。"
+        },
+        "weaknesses": [
+          "通知に何の情報もなく「承認」を押すだけ"
+        ]
+      },
+      {
+        "id": "n-vpn",
+        "label": "VPN装置",
+        "kind": "vpn",
+        "zoneId": "z-dmz",
+        "x": 440,
+        "y": 200,
+        "isAsset": false,
+        "role": {
+          "beginner": "社外から社内に入るための入口です。",
+          "deep": "リモートアクセス用VPN。認証を認証基盤に委ねている。"
+        }
+      },
+      {
+        "id": "n-idp",
+        "label": "認証基盤（多要素認証）",
+        "kind": "idp",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "パスワードを確かめ、スマホに承認の通知を送る仕組みです。",
+          "deep": "パスワード確認後にプッシュ通知を送るIdP。短時間の連続した要求を制限していない。"
+        },
+        "weaknesses": [
+          "何回でも承認の通知を送る"
+        ]
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 420,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "部署の共有フォルダ。VPN接続後に到達できる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-vpn",
+        "from": "n-attacker",
+        "to": "n-vpn",
+        "protocol": "VPN",
+        "port": "443/TCP",
+        "label": "盗んだパスワード",
+        "description": {
+          "beginner": "攻撃者が、盗んだIDとパスワードでVPNに入ろうとする道です。",
+          "deep": "入手した認証情報によるVPN接続の試行。第1要素は正しいため通過する。"
+        }
+      },
+      {
+        "id": "e-vpn-idp",
+        "from": "n-vpn",
+        "to": "n-idp",
+        "protocol": "RADIUS / SAML",
+        "label": "認証",
+        "description": {
+          "beginner": "VPN装置が、認証基盤に「この人を通してよいか」を確かめる道です。",
+          "deep": "VPN装置から認証基盤への認証要求。"
+        }
+      },
+      {
+        "id": "e-idp-phone",
+        "from": "n-idp",
+        "to": "n-phone",
+        "protocol": "プッシュ通知",
+        "label": "承認しますか？",
+        "description": {
+          "beginner": "認証基盤が、社員のスマホに「承認しますか？」と通知を送る道です。",
+          "deep": "認証基盤から登録済み端末へのプッシュ通知。利用者の承認で認証が完了する。"
+        }
+      },
+      {
+        "id": "e-vpn-file",
+        "from": "n-vpn",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダ",
+        "description": {
+          "beginner": "VPNで入ったあと、共有フォルダを開く道です。",
+          "deep": "VPN接続後のファイルサーバーへのアクセス。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "多要素認証があっても、狙われる",
+      "highlight": {
+        "nodeIds": [
+          "n-phone",
+          "n-idp"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "VPNには多要素認証があり、スマホで「承認」を押さないと入れません。",
+          "mechanism": "でも攻撃者は、パスワードをすでに手に入れています。",
+          "caution": "残る壁は「本人が承認を押すかどうか」だけです。"
+        },
+        "deep": {
+          "conclusion": "VPNにはプッシュ通知型の多要素認証が導入されている。",
+          "mechanism": "攻撃者は第1要素（パスワード）を入手済みで、第2要素は利用者の承認操作だけに依存している。",
+          "caution": "承認操作が人の判断だけに依存する設計は、ソーシャルエンジニアリングの対象になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 1,
+      "title": "盗んだパスワードで、VPNに入ろうとする",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-vpn",
+          "n-idp"
+        ],
+        "edgeIds": [
+          "e-attacker-vpn",
+          "e-vpn-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだIDとパスワードでVPNに入ろうとします。",
+          "mechanism": "攻撃者 → VPN装置 → 認証基盤。パスワードは正しいので、次は承認の通知です。",
+          "caution": "パスワードが漏れていることに、まだだれも気づいていません。"
+        },
+        "deep": {
+          "conclusion": "入手した認証情報でVPNの認証を開始する。",
+          "mechanism": "攻撃者 → VPN装置（443/TCP）→ 認証基盤。第1要素は成功し、第2要素の要求に進む。",
+          "caution": "第1要素の成功は、多要素認証のログから検知の手がかりにできる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-flood",
+      "kind": "attack",
+      "level": 1,
+      "title": "深夜に、承認の通知を何十回も送りつける",
+      "highlight": {
+        "nodeIds": [
+          "n-idp",
+          "n-phone"
+        ],
+        "edgeIds": [
+          "e-idp-phone"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者はログインを何度もやり直し、社員のスマホに通知を送り続けます。",
+          "mechanism": "認証基盤 → 社員のスマホ。深夜でも、寝ていても、通知が鳴り続けます。",
+          "caution": "「何かの不具合かな」と思わせるのがねらいです。"
+        },
+        "deep": {
+          "conclusion": "認証の試行を繰り返し、プッシュ通知を大量に送信させる（MFA疲労攻撃）。",
+          "mechanism": "認証基盤 → 登録端末。連続した要求の制限がないため、通知が繰り返し届く。",
+          "caution": "通知の連続そのものが、パスワード漏えいの強いサインである。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：身に覚えのない通知が来たら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "自分がログインしていないのに承認の通知が来たとき、どうするかを選んでください。",
+          "mechanism": "通知が来るのは、だれかがパスワードを知っているからです。",
+          "caution": "止めたくて押す、が攻撃者のねらいです。"
+        },
+        "deep": {
+          "conclusion": "身に覚えのない承認要求への正しい対応を選ぶ。",
+          "mechanism": "要求の発生は、第1要素の侵害を意味する。",
+          "caution": "利用者が取るべき行動を、事前に具体的に伝えておく必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-approve",
+      "kind": "attack",
+      "level": 2,
+      "title": "根負けして「承認」を押し、社内に入られる",
+      "highlight": {
+        "nodeIds": [
+          "n-phone",
+          "n-attacker",
+          "n-vpn",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-idp-phone",
+          "e-attacker-vpn",
+          "e-vpn-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員が根負けして「承認」を押すと、攻撃者はVPNに入れます。",
+          "mechanism": "「IT担当です。承認を押してください」と電話をかけてくることもあります。",
+          "caution": "入ったあとは、共有フォルダの資料を取り出せます。"
+        },
+        "deep": {
+          "conclusion": "利用者の誤承認により、攻撃者のVPNセッションが確立する。",
+          "mechanism": "社員の承認 → 攻撃者のVPN接続 → ファイルサーバー（445/TCP）。ヘルプデスクを装う電話で承認を促す手口もある。",
+          "caution": "多要素認証の通過後は正規のセッションとして扱われるため、検知が難しくなる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "押させない・送らせない・漏れても使わせない",
+      "highlight": {
+        "nodeIds": [
+          "n-idp",
+          "n-vpn",
+          "n-phone"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-number",
+        "cm-throttle",
+        "cm-passkey"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "番号の照合、連続した通知の検知、偽サイトで使えない認証を組み合わせます。",
+          "mechanism": "承認を「押すだけ」にしないことと、通知の連続に気づくことがポイントです。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "番号照合、連続要求の制限と検知、フィッシング耐性のある認証を組み合わせる。",
+          "mechanism": "番号照合は誤承認を、制限は大量送信を、パスキー等はパスワード依存そのものをなくす。",
+          "caution": "どれも、利用者への周知（身に覚えのない通知は拒否して報告）と組み合わせて効果が出る。"
+        }
+      },
+      "presenterNote": "番号照合だけを選び「それでも攻撃者が電話で番号を聞き出したら？」と問いかけ、パスキーの意味につなげてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "人をだます方法や、ほかの入口を考えます。",
+          "caution": "対策のあとも、報告しやすい雰囲気づくりが大切です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "認証の手前と後の段階で起きる侵害を考える。",
+          "caution": "セッションの保護と、端末の健全性の確認で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-number",
+      "name": "番号の照合（ログイン画面の数字をスマホに入力）",
+      "summary": {
+        "beginner": "ログイン画面に出た数字を、スマホに入力しないと承認できないようにします。",
+        "deep": "プッシュ通知に番号照合とアクセス元の表示を加え、ログイン操作をしている本人しか承認できないようにする。"
+      },
+      "targetNodeIds": [
+        "n-idp",
+        "n-phone"
+      ],
+      "blocksEdgeIds": [
+        "e-idp-phone"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-approve"
+      ],
+      "businessImpact": {
+        "beginner": "承認のたびに、数字を2桁ほど入力する手間が増えます。",
+        "deep": "利用者の操作がわずかに増える。認証基盤の設定変更と利用者への周知が必要。"
+      },
+      "residualRisk": {
+        "beginner": "電話などで数字を聞き出されると、承認されてしまうことがあります。",
+        "deep": "攻撃者が利用者をだまして番号を入力させるソーシャルエンジニアリングは残る。"
+      }
+    },
+    {
+      "id": "cm-throttle",
+      "name": "連続した要求を止めて知らせる",
+      "summary": {
+        "beginner": "短い時間に何度も承認の通知が出たら、自動で止めて、担当者に知らせます。",
+        "deep": "一定時間内の認証要求の回数を制限し、超えた場合は一時ロックとセキュリティ担当への通知を行う。"
+      },
+      "targetNodeIds": [
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-idp-phone"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-flood"
+      ],
+      "businessImpact": {
+        "beginner": "本人が何度も失敗したときにも、しばらくログインできなくなることがあります。",
+        "deep": "正規利用者の一時ロックが発生しうるため、解除手順とヘルプデスクの対応が必要。"
+      },
+      "residualRisk": {
+        "beginner": "間をあけて少しずつ送られると、気づきにくくなります。",
+        "deep": "閾値を下回る低頻度の要求は検知しにくい。第1要素の成功ログの監視と組み合わせる。"
+      }
+    },
+    {
+      "id": "cm-passkey",
+      "name": "パスキーなど、フィッシングに強い認証",
+      "summary": {
+        "beginner": "パスワードを使わない、パスキーなどの認証に切り替えます。盗むパスワードがなくなります。",
+        "deep": "FIDO2/パスキーなど、端末に結びつきフィッシングに強い認証方式へ移行し、パスワードだけで始まる認証をなくす。"
+      },
+      "targetNodeIds": [
+        "n-vpn",
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-vpn"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-login",
+        "s-attack-approve"
+      ],
+      "businessImpact": {
+        "beginner": "対応する機器や端末の準備と、全員の登録作業が必要です。",
+        "deep": "対応機器・ソフトの整備、全利用者の登録、端末紛失時の再登録手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "パスキーを登録した端末そのものを乗っ取られると防げません。",
+        "deep": "登録端末の侵害や、認証後のセッションの窃取は防げない。端末の保護と組み合わせる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "自分がログインしていないのに、スマホに承認の通知が来ました。どうしますか。",
+      "choices": [
+        {
+          "id": "c-press",
+          "text": "通知が止まらないので「承認」を押す"
+        },
+        {
+          "id": "c-deny",
+          "text": "「拒否」を押し、すぐにセキュリティ窓口に報告する"
+        },
+        {
+          "id": "c-ignore",
+          "text": "放っておけば止まるので、何もしない"
+        },
+        {
+          "id": "c-off",
+          "text": "スマホの電源を切って寝る"
+        }
+      ],
+      "answerId": "c-deny",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「拒否を押し、すぐに報告する」です。",
+          "mechanism": "通知が来るのは、だれかがあなたのパスワードを知っているからです。",
+          "caution": "報告を受けたら、会社はパスワードの変更などを急いで進めます。"
+        },
+        "deep": {
+          "conclusion": "正解は、拒否と速やかな報告である。",
+          "mechanism": "承認要求の発生は第1要素の侵害を示すため、パスワード変更とログ調査が必要になる。",
+          "caution": "放置や電源断では、侵害された認証情報がそのまま残る。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-phone",
+          "text": "電話でだまされて、ログイン画面の数字を教えてしまう"
+        },
+        {
+          "id": "r-flood",
+          "text": "承認の通知を何百回も送りつけられる"
+        },
+        {
+          "id": "r-session",
+          "text": "社員のPCがマルウェアに感染し、ログイン済みの状態を盗まれる"
+        },
+        {
+          "id": "r-pass",
+          "text": "盗んだパスワードだけでVPNに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-phone",
+        "r-session"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「電話で数字を教えてしまう」と「ログイン済みの状態を盗まれる」です。",
+          "mechanism": "どちらも、人をだましたり、認証が終わったあとを狙ったりする方法です。",
+          "caution": "通知の大量送信と、パスワードだけでの侵入は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、利用者を介した番号の詐取と、認証後のセッションの窃取である。",
+          "mechanism": "3つの対策は、認証の段階の弱さに作用する。",
+          "caution": "端末の保護、セッションの有効期間の短縮、再認証の要求で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "身に覚えのない承認の通知は、パスワードが漏れているサイン。押さずに拒否して報告する。",
+    "承認は「押すだけ」にせず、番号の照合などで本人の操作と結びつける。",
+    "パスキーなど、パスワードに頼らない認証が、根本の対策になる。"
+  ]
+}

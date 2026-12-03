@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "id": "B-10",
+  "theme": "B",
+  "title": "Webサイトに設定ファイルが残っていて、クラウドの鍵を読まれる",
+  "summary": "Webサイトを更新したとき、開発用の設定ファイル（.env）と変更履歴のフォルダ（.git）まで公開フォルダに上げてしまった。攻撃者は自動の探索でそれを見つけ、中に書かれたクラウドの鍵で顧客ファイルを持ち出し、メール送信サービスの鍵で会社の名前の詐欺メールを送る。公開手順の見直し、鍵の置き場所と管理、鍵の権限の絞り込みで防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "公開エリア（DMZ）",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "クラウドサービス",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "Webサイトに残った設定ファイルを、自動で探して回っている攻撃者です。",
+          "deep": "/.env や /.git/ などのよく知られたパスを多数のサイトで自動探索する攻撃者。"
+        }
+      },
+      {
+        "id": "n-web",
+        "label": "会社のWebサイト",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のWebサイトです。公開フォルダに、設定ファイルが残っています。",
+          "deep": "Webサーバーの公開ディレクトリに、開発用の .env と .git ディレクトリが配置されたままになっている。"
+        },
+        "weaknesses": [
+          "設定ファイルが公開されている",
+          "鍵がファイルに書かれている"
+        ]
+      },
+      {
+        "id": "n-storage",
+        "label": "クラウドストレージ（顧客ファイル）",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 130,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまから受け取ったファイルを保存しているクラウドです。守りたい大切なデータです。",
+          "deep": "顧客の提出書類を保存するオブジェクトストレージ。.env のアクセスキーで全件を読み書きできる。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-mail",
+        "label": "メール送信サービス",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社の名前でお知らせメールを送るサービスです。",
+          "deep": "会員向け通知に使うメール配信SaaS。.env のAPIキーで任意の宛先に送信できる。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-web",
+        "from": "n-attacker",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "/.env を開く",
+        "description": {
+          "beginner": "攻撃者が、Webサイトに残った設定ファイルを開く道です。",
+          "deep": "既知のパスへの直接アクセスによる設定ファイルと変更履歴の取得。"
+        }
+      },
+      {
+        "id": "e-attacker-storage",
+        "from": "n-attacker",
+        "to": "n-storage",
+        "protocol": "HTTPS（API）",
+        "port": "443/TCP",
+        "label": "鍵で読む",
+        "description": {
+          "beginner": "攻撃者が、盗んだ鍵でクラウドの顧客ファイルを読む道です。",
+          "deep": "窃取したアクセスキーによるストレージAPIの呼び出し。"
+        }
+      },
+      {
+        "id": "e-attacker-mail",
+        "from": "n-attacker",
+        "to": "n-mail",
+        "protocol": "HTTPS（API）",
+        "port": "443/TCP",
+        "label": "鍵で送る",
+        "description": {
+          "beginner": "攻撃者が、盗んだ鍵で会社の名前のメールを送る道です。",
+          "deep": "窃取したAPIキーによるメール送信APIの呼び出し。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "公開フォルダに、設定ファイルが残っている",
+      "highlight": {
+        "nodeIds": [
+          "n-web"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "サイトの更新で、開発用の設定ファイルまで、公開フォルダに上げてしまいました。",
+          "mechanism": "設定ファイルには、クラウドやメールサービスの鍵がそのまま書かれています。",
+          "caution": "画面からリンクがなくても、URLが分かれば開けます。"
+        },
+        "deep": {
+          "conclusion": "デプロイ時に、.env と .git ディレクトリが公開ディレクトリに配置された。",
+          "mechanism": ".env にはアクセスキーやAPIキーが平文で記載されている。.git からは過去のソースや削除済みの秘密情報も復元できる。",
+          "caution": "リンクがないことは、アクセス制御にならない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-find",
+      "kind": "attack",
+      "level": 2,
+      "title": "自動の探索で見つけられ、鍵を読まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-attacker-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、たくさんのサイトで「/.env」を自動で開いて回り、見つけて鍵を読みます。",
+          "mechanism": "攻撃者 → Webサイト。会社が狙われたのではなく、たまたま見つかりました。",
+          "caution": "公開して数時間で見つかることもあります。"
+        },
+        "deep": {
+          "conclusion": "既知のパスの自動探索で設定ファイルが発見され、秘密情報が取得される。",
+          "mechanism": "攻撃者 → Webサイト（443/TCP）。探索はインターネット全体に対して常時行われている。",
+          "caution": "公開から悪用までの時間は短く、削除しても取得済みの可能性を前提にする必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-storage",
+      "kind": "attack",
+      "level": 2,
+      "title": "クラウドの鍵で、顧客ファイルを持ち出す",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-storage"
+        ],
+        "edgeIds": [
+          "e-attacker-storage"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだ鍵で、クラウドにある顧客ファイルをまとめて持ち出します。",
+          "mechanism": "攻撃者 → クラウドストレージ。正しい鍵なので、クラウドは止めません。",
+          "caution": "鍵1つで、全部のファイルが読める設定でした。"
+        },
+        "deep": {
+          "conclusion": "窃取したアクセスキーで、ストレージ内の顧客ファイルを取得する。",
+          "mechanism": "攻撃者 → ストレージAPI（443/TCP）。キーの権限が広く、接続元の制限もない。",
+          "caution": "正規のキーによる操作のため、通常の利用と区別するには接続元や量の監視が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-root",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：鍵が漏れた場所",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-root",
+      "explanation": {
+        "beginner": {
+          "conclusion": "鍵が漏れた場所を、構成図から選んでください。",
+          "mechanism": "攻撃者が最初に開いたものを思い出します。",
+          "caution": "鍵は、クラウドではなく、別の場所から漏れました。"
+        },
+        "deep": {
+          "conclusion": "秘密情報の漏えい元を選ぶ。",
+          "mechanism": "クラウド側の設定ではなく、秘密情報の保管場所の問題である点に注目する。",
+          "caution": "被害を受けたサービスと、漏えい元は一致しないことが多い。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mail",
+      "kind": "attack",
+      "level": 3,
+      "title": "メールの鍵で、会社の名前の詐欺メールを送る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-mail"
+        ],
+        "edgeIds": [
+          "e-attacker-mail"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、メール送信サービスの鍵で、会社の名前の詐欺メールを大量に送ります。",
+          "mechanism": "攻撃者 → メール送信サービス。本物の送信元から届くので、受け取った人は信じます。",
+          "caution": "お客さまが被害にあい、会社の信用も傷つきます。"
+        },
+        "deep": {
+          "conclusion": "窃取したAPIキーで、正規の送信基盤からフィッシングメールを大量送信する。",
+          "mechanism": "攻撃者 → メール配信API（443/TCP）。送信ドメイン認証を通過するため、受信側でも止まりにくい。",
+          "caution": "送信量の急増は検知の手がかりになる。送信の停止とキーの無効化を急ぐ。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "上げない・書かない・鍵の力を絞る",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-storage",
+          "n-mail"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-deploy",
+        "cm-secrets",
+        "cm-scope"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "公開の手順の見直し、鍵の置き場所と管理、鍵の権限の絞り込みを組み合わせます。",
+          "mechanism": "1つめは漏らさない対策、2つめと3つめは漏れても被害を小さくする対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "デプロイ手順の是正、秘密情報管理の導入、キーの権限と接続元の制限を組み合わせる。",
+          "mechanism": "公開範囲の統制で漏えいを防ぎ、秘密情報の管理と権限の最小化で漏えい時の影響を限定する。",
+          "caution": "鍵が漏れたと分かったら、ファイルの削除だけでなく、鍵の作り直しと無効化が必須である。"
+        }
+      },
+      "presenterNote": "「ファイルを消せば終わりですか？」と問いかけ、鍵の作り直しが必要な理由を確認してください。"
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：鍵が漏れたと分かったら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "鍵が公開されていたと分かったときの対応を、順番に並べ替えてください。",
+          "mechanism": "まず止める、次に鍵を使えなくする、それから確かめる、の流れです。",
+          "caution": "ファイルを消しただけでは、もう読まれた鍵は使えたままです。"
+        },
+        "deep": {
+          "conclusion": "秘密情報の漏えい判明時の対応を順に並べる。",
+          "mechanism": "公開停止 → 鍵の無効化 → 悪用の調査 → 再発防止、の流れに対応づける。",
+          "caution": "鍵の再発行は、利用中のシステムの切り替えと合わせて計画する。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-deploy",
+      "name": "公開するファイルを決めた手順で上げる",
+      "summary": {
+        "beginner": "公開してよいファイルだけを自動で上げる手順にし、設定ファイルや履歴のフォルダは上げません。",
+        "deep": "ビルド成果物のみを配置するCI/CDに移行し、隠しファイルを除外する。Webサーバーでも .env や .git へのアクセスを拒否する。"
+      },
+      "targetNodeIds": [
+        "n-web"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-web"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-find"
+      ],
+      "businessImpact": {
+        "beginner": "手作業の更新をやめ、決めた手順に切り替える準備が必要です。",
+        "deep": "デプロイパイプラインの整備と、手動更新の運用からの移行が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "ほかの場所（ソースコードの公開や共有）から鍵が漏れることもあります。",
+        "deep": "リポジトリの誤公開やチャットへの貼り付けなど、別経路の漏えいは防げない。"
+      }
+    },
+    {
+      "id": "cm-secrets",
+      "name": "鍵をファイルに書かず、専用の金庫で管理する",
+      "summary": {
+        "beginner": "鍵は設定ファイルに書かず、専用の金庫（シークレット管理）から取り出します。定期的に作り直します。",
+        "deep": "秘密情報をシークレット管理サービスに格納し、実行時に取得する。定期的にローテーションし、漏えい時に即時無効化できるようにする。"
+      },
+      "targetNodeIds": [
+        "n-storage",
+        "n-mail"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-storage",
+        "e-attacker-mail"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-storage",
+        "s-attack-mail"
+      ],
+      "businessImpact": {
+        "beginner": "アプリの改修と、鍵を作り直すときの手順が必要です。",
+        "deep": "アプリ改修、シークレット管理の運用、ローテーション手順の整備が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "サーバーそのものに入られると、取り出した鍵を盗まれることがあります。",
+        "deep": "実行環境の侵害時は、メモリ上の秘密情報を取得されうる。"
+      }
+    },
+    {
+      "id": "cm-scope",
+      "name": "鍵の権限と使える場所を絞る",
+      "summary": {
+        "beginner": "鍵でできることを必要なものだけにし、会社のサーバーからしか使えないようにします。",
+        "deep": "アクセスキーの権限を必要な操作とバケットに限定し、接続元IPやVPCエンドポイントで利用元を制限する。送信量の上限と急増の検知も設定する。"
+      },
+      "targetNodeIds": [
+        "n-storage"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-storage"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-storage"
+      ],
+      "businessImpact": {
+        "beginner": "権限を細かく決める設計と、変更のたびの見直しが必要です。",
+        "deep": "権限設計とポリシー保守の工数がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "許された場所から、許された操作をされると防げません。",
+        "deep": "正規の実行環境が侵害された場合は、許可された権限の範囲で悪用される。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root",
+      "type": "node",
+      "level": 2,
+      "question": "鍵が漏れた場所はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-web"
+      ],
+      "candidateNodeIds": [
+        "n-web",
+        "n-storage",
+        "n-mail"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社のWebサイト」です。",
+          "mechanism": "Webサイトの公開フォルダに残った設定ファイルから、鍵が読まれました。",
+          "caution": "被害にあったクラウドと、漏れた場所は別です。"
+        },
+        "deep": {
+          "conclusion": "正解は、Webサーバーの公開ディレクトリである。",
+          "mechanism": "クラウド側の設定に問題がなくても、秘密情報の保管場所から漏えいした。",
+          "caution": "調査では、被害の発生箇所から漏えい元をさかのぼる必要がある。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 3,
+      "question": "鍵が公開されていたと分かったときの対応を、正しい順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-log",
+          "text": "クラウドとメールサービスの記録で、鍵が使われていないか確かめる"
+        },
+        {
+          "id": "o-remove",
+          "text": "公開されているファイルをすぐに消す"
+        },
+        {
+          "id": "o-prevent",
+          "text": "公開の手順を見直し、再発を防ぐ"
+        },
+        {
+          "id": "o-rotate",
+          "text": "鍵を作り直し、古い鍵を使えなくする"
+        }
+      ],
+      "answerOrder": [
+        "o-remove",
+        "o-rotate",
+        "o-log",
+        "o-prevent"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "消す → 鍵を作り直す → 記録を確かめる → 手順を見直す、の順です。",
+          "mechanism": "まず広がりを止め、次に鍵を使えなくし、それから被害を調べます。",
+          "caution": "記録で悪用が見つかれば、お客さまへの連絡などの判断が必要になります。"
+        },
+        "deep": {
+          "conclusion": "公開停止 → 鍵の再発行と無効化 → 利用記録の調査 → 再発防止、の順である。",
+          "mechanism": "取得済みの鍵は削除後も有効なため、無効化を調査より優先する。",
+          "caution": "調査結果に応じて、影響を受けた顧客や関係先への対応を判断する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "リンクがなくても、公開フォルダにあるファイルは開ける。設定ファイルは上げない。",
+    "鍵は設定ファイルに書かず、専用の金庫で管理し、権限と使える場所を絞る。",
+    "鍵が漏れたら、ファイルを消すだけでなく、鍵を作り直して古い鍵を使えなくする。"
+  ]
+}

@@ -1,0 +1,494 @@
+{
+  "schemaVersion": 1,
+  "id": "E-09",
+  "theme": "E",
+  "title": "「御社のサイトから変なページに飛ばされる」と連絡が来たら",
+  "summary": "お客さまから「御社のWebサイトを開くと、怪しいサイトに飛ばされる」と電話があった。サイトが改ざんされ、見に来た人を偽サイトに誘導しているかもしれない。連絡を正確に受け、窓口につなぎ、公開を止め、記録を残して原因を調べ、直してから再開し、お知らせをするまでの流れを学ぶ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 260,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "公開エリア（DMZ）",
+        "kind": "dmz",
+        "x": 310,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内・委託先",
+        "kind": "lan",
+        "x": 640,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-reporter",
+        "label": "連絡してきたお客さま",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 150,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "サイトがおかしいと、電話で知らせてくれたお客さまです。",
+          "deep": "改ざんの兆候を通報してきた外部の利用者。"
+        }
+      },
+      {
+        "id": "n-visitor",
+        "label": "サイトを見に来た人",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 150,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のサイトを見に来た、お客さまや取引先です。",
+          "deep": "改ざんされたサイトを閲覧した可能性のある不特定の利用者。"
+        }
+      },
+      {
+        "id": "n-web",
+        "label": "会社のWebサイト",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 460,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社のWebサイトです。中身を書き換えられているかもしれません。守りたい大切なものです。",
+          "deep": "CMSで運用している公開Webサイト。不正なスクリプトの埋め込みにより、閲覧者を外部サイトへ転送している疑いがある。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-csirt",
+        "label": "セキュリティ窓口",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 790,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "連絡を受けて、会社としての対応をまとめる担当です。",
+          "deep": "インシデントの受付と初動対応を主導する窓口。"
+        }
+      },
+      {
+        "id": "n-webteam",
+        "label": "Web担当・制作会社",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 790,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "サイトを作ったり更新したりしている担当者や会社です。",
+          "deep": "サイトの運用を担う部署と、保守を委託している制作会社。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-visitor-web",
+        "from": "n-visitor",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "偽サイトへ飛ばされる",
+        "description": {
+          "beginner": "サイトを見に来た人が、書き換えられたページから偽サイトに飛ばされる流れです。",
+          "deep": "改ざんされたページからの外部サイトへのリダイレクト。"
+        }
+      },
+      {
+        "id": "e-reporter-csirt",
+        "from": "n-reporter",
+        "to": "n-csirt",
+        "protocol": "電話",
+        "label": "変なサイトに飛ぶ",
+        "description": {
+          "beginner": "お客さまからの連絡が、受けた人を通じて窓口に届く流れです。",
+          "deep": "外部からの通報の受付と、窓口へのエスカレーション。"
+        }
+      },
+      {
+        "id": "e-csirt-webteam",
+        "from": "n-csirt",
+        "to": "n-webteam",
+        "protocol": "連絡",
+        "label": "止める・調べる",
+        "description": {
+          "beginner": "窓口が、Web担当と制作会社に、公開の停止と調査を頼む流れです。",
+          "deep": "窓口から運用担当・委託先への対応依頼。"
+        }
+      },
+      {
+        "id": "e-webteam-web",
+        "from": "n-webteam",
+        "to": "n-web",
+        "protocol": "管理画面",
+        "label": "公開を止める",
+        "description": {
+          "beginner": "Web担当が、サイトの公開を止め、記録を残して調べる道です。",
+          "deep": "公開停止、ログとファイルの保全、改ざん箇所と侵入経路の調査。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-call",
+      "kind": "explain",
+      "level": 1,
+      "title": "連絡が来る：「御社のサイトがおかしい」",
+      "highlight": {
+        "nodeIds": [
+          "n-reporter",
+          "n-csirt"
+        ],
+        "edgeIds": [
+          "e-reporter-csirt"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "お客さまから「御社のサイトを開くと、怪しいサイトに飛ばされる」と電話がありました。",
+          "mechanism": "いつ、どのページで、どこに飛ばされたかを、メモしながら聞きます。",
+          "caution": "「そんなはずはありません」と答えるのは、やめましょう。"
+        },
+        "deep": {
+          "conclusion": "外部の利用者から、サイトの改ざんを疑わせる通報を受けた。",
+          "mechanism": "通報の日時、対象のURL、転送先、利用環境を聞き取り、記録する。",
+          "caution": "外部からの通報は、改ざんの発見経路として多い。受付の手順を決めておく。"
+        }
+      }
+    },
+    {
+      "id": "s-risk",
+      "kind": "attack",
+      "level": 1,
+      "title": "何が起きているか：見に来た人が、偽サイトに飛ばされている",
+      "highlight": {
+        "nodeIds": [
+          "n-visitor",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-visitor-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "サイトが書き換えられ、見に来た人が偽サイトやウイルスのページに飛ばされているかもしれません。",
+          "mechanism": "サイトを見に来た人 → 会社のWebサイト → 偽サイト。被害を受けるのは、お客さまです。",
+          "caution": "公開している間、被害は増え続けます。"
+        },
+        "deep": {
+          "conclusion": "サイトの改ざんにより、閲覧者が悪性サイトに転送されている可能性がある。",
+          "mechanism": "閲覧者 → 改ざんされたページ（443/TCP）→ 外部の悪性サイト。CMSやプラグインの脆弱性、管理画面の認証情報の漏えいが主な原因になる。",
+          "caution": "特定の条件（スマホのみ、初回のみ等）でだけ転送する手口もあり、再現しないことがある。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：連絡を受けたら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "お客さまからこの連絡を受けた社員が、最初にすることを選んでください。",
+          "mechanism": "連絡を、会社として対応できる人に早く届けることを考えます。",
+          "caution": "自分で何度も開いて確かめるのは、危ないことがあります。"
+        },
+        "deep": {
+          "conclusion": "通報を受けた担当者の初動を選ぶ。",
+          "mechanism": "受付と窓口へのエスカレーションの役割を考える。",
+          "caution": "業務端末での再現試験は、端末の感染リスクを伴う。"
+        }
+      }
+    },
+    {
+      "id": "s-stop",
+      "kind": "explain",
+      "level": 2,
+      "title": "止める：公開を止め、記録を残す",
+      "highlight": {
+        "nodeIds": [
+          "n-csirt",
+          "n-webteam",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-csirt-webteam",
+          "e-webteam-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "窓口は、Web担当と制作会社に連絡し、サイトの公開を止めて、記録を残します。",
+          "mechanism": "メンテナンス中の表示に切り替え、サーバーの記録や書き換えられたファイルを保存します。",
+          "caution": "急いで元に戻すと、原因を調べる手がかりが消えます。"
+        },
+        "deep": {
+          "conclusion": "公開を停止し、閲覧者への被害の拡大を止める。ログと改ざんされたファイルを保全する。",
+          "mechanism": "メンテナンス表示への切り替えや公開停止のうえで、アクセスログ、CMSの操作ログ、ファイルの変更履歴を保存する。",
+          "caution": "保全前の復元や再構築は、侵入経路の特定を困難にする。"
+        }
+      }
+    },
+    {
+      "id": "s-investigate",
+      "kind": "explain",
+      "level": 2,
+      "title": "調べて直す：どこから入られたか",
+      "highlight": {
+        "nodeIds": [
+          "n-webteam",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-webteam-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "書き換えられた場所と、どこから入られたかを調べ、弱点を直してから再開します。",
+          "mechanism": "古いプラグイン、漏れた管理者パスワードなどがよくある原因です。",
+          "caution": "見た目だけ直して再開すると、また書き換えられます。"
+        },
+        "deep": {
+          "conclusion": "改ざん箇所と侵入経路を特定し、原因を是正してから公開を再開する。",
+          "mechanism": "CMSやプラグインの更新、管理者アカウントのパスワード変更と多要素認証、不要なアカウントの削除、裏口ファイルの探索を行う。",
+          "caution": "原因が特定できない場合は、信頼できる状態から再構築することも検討する。"
+        }
+      },
+      "presenterNote": "「元に戻しただけで再開したら、どうなりますか？」と問いかけ、原因の是正が再開の条件であることを確認してください。"
+    },
+    {
+      "id": "s-announce",
+      "kind": "explain",
+      "level": 2,
+      "title": "知らせる：見た人への注意とお知らせ",
+      "highlight": {
+        "nodeIds": [
+          "n-csirt",
+          "n-visitor"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "改ざんされていた期間と影響を確かめ、サイトを見た人への注意を、会社として知らせます。",
+          "mechanism": "連絡をくれたお客さまには、お礼と対応の状況を伝えます。",
+          "caution": "お知らせの内容や時期は、窓口と広報が判断します。"
+        },
+        "deep": {
+          "conclusion": "改ざんの期間と影響範囲を確定し、閲覧者への注意喚起と公表を行う。",
+          "mechanism": "閲覧者が取るべき行動（ウイルス対策ソフトでの確認など）を示す。通報者には謝意と対応状況を伝える。",
+          "caution": "公表の内容と時期は、窓口、広報、法務が連携して判断する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：対応の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "改ざんが分かったあとの対応を、順番に並べ替えてください。",
+          "mechanism": "被害を止める、手がかりを残す、直す、知らせる、の流れです。",
+          "caution": "順番を間違えると、被害が広がったり、原因が分からなくなったりします。"
+        },
+        "deep": {
+          "conclusion": "改ざん判明後の対応を順に並べる。",
+          "mechanism": "封じ込め → 保全 → 根本原因の是正 → 復旧と公表、の流れに対応づける。",
+          "caution": "実際には並行して進む部分もあるが、保全より前に復元しないことが要点になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-avoid",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：してはいけないこと",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-avoid",
+      "explanation": {
+        "beginner": {
+          "conclusion": "改ざんの連絡を受けたときに、してはいけないことを、すべて選んでください。",
+          "mechanism": "急いで片づけようとする行動に注目します。",
+          "caution": "早く直すことと、正しく直すことは違います。"
+        },
+        "deep": {
+          "conclusion": "改ざん対応で避けるべき行動をすべて選ぶ。",
+          "mechanism": "証跡の消失、根本原因の未是正、外部対応の不備を避ける。",
+          "caution": "急ぐべきは封じ込めであり、復旧ではない。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "お客さまから「御社のサイトを開くと、怪しいサイトに飛ばされる」と電話がありました。最初にすることはどれですか。",
+      "choices": [
+        {
+          "id": "c-record",
+          "text": "いつ、どのページで、どこに飛ばされたかを聞き取り、すぐセキュリティ窓口に伝える"
+        },
+        {
+          "id": "c-deny",
+          "text": "「当社のサイトに問題はありません」と答える"
+        },
+        {
+          "id": "c-test",
+          "text": "自分の業務PCで何度もサイトを開いて、飛ばされるか確かめる"
+        },
+        {
+          "id": "c-sns",
+          "text": "SNSで「サイトがおかしいようです」と先に発表する"
+        }
+      ],
+      "answerId": "c-record",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「聞き取って、すぐ窓口に伝える」です。",
+          "mechanism": "窓口が早く動けるよう、何が起きたかを正確に受け取ってつなぎます。",
+          "caution": "自分のPCで開くと、そのPCがウイルスに感染するおそれがあります。"
+        },
+        "deep": {
+          "conclusion": "正解は、通報内容の記録と窓口への速やかなエスカレーションである。",
+          "mechanism": "通報の詳細は、改ざん箇所の特定と再現条件の把握に役立つ。",
+          "caution": "業務端末での再現は感染リスクがあり、検証は窓口が安全な環境で行う。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "改ざんが分かったあとの対応を、正しい順番に並べ替えてください。",
+      "items": [
+        {
+          "id": "o-fix",
+          "text": "侵入された原因を調べて直す"
+        },
+        {
+          "id": "o-stop",
+          "text": "サイトの公開を止める"
+        },
+        {
+          "id": "o-reopen",
+          "text": "再開し、見た人へのお知らせをする"
+        },
+        {
+          "id": "o-keep",
+          "text": "サーバーの記録と書き換えられたファイルを保存する"
+        }
+      ],
+      "answerOrder": [
+        "o-stop",
+        "o-keep",
+        "o-fix",
+        "o-reopen"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "止める → 記録を残す → 原因を直す → 再開して知らせる、の順です。",
+          "mechanism": "まず被害を止め、手がかりを残してから、原因を直します。",
+          "caution": "原因を直す前に再開すると、また書き換えられます。"
+        },
+        "deep": {
+          "conclusion": "公開停止 → 保全 → 原因の是正 → 復旧と公表、の順である。",
+          "mechanism": "封じ込めで被害の拡大を止め、保全で調査を可能にし、是正で再発を防ぐ。",
+          "caution": "公表は事実の確定に合わせて段階的に行うこともある。"
+        }
+      }
+    },
+    {
+      "id": "q-avoid",
+      "type": "multiple",
+      "level": 2,
+      "question": "改ざんの連絡を受けたときに、してはいけないことを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "a-restore",
+          "text": "バックアップから元に戻して、原因を調べずにすぐ再開する"
+        },
+        {
+          "id": "a-erase",
+          "text": "見た目が悪いので、サーバーの記録や書き換えられたファイルを消す"
+        },
+        {
+          "id": "a-ignore",
+          "text": "再現しないので、いたずらだと判断して連絡を放置する"
+        },
+        {
+          "id": "a-thank",
+          "text": "連絡をくれたお客さまに、お礼と対応の状況を伝える"
+        }
+      ],
+      "answerIds": [
+        "a-restore",
+        "a-erase",
+        "a-ignore"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「調べずに再開」「記録を消す」「放置する」です。",
+          "mechanism": "どれも、また書き換えられたり、原因が分からなくなったり、被害が続いたりします。",
+          "caution": "お客さまへのお礼と状況の連絡は、大切な対応です。"
+        },
+        "deep": {
+          "conclusion": "正解は、原因未是正での再開、証跡の削除、通報の放置である。",
+          "mechanism": "条件付きで転送する手口もあり、再現しないことは改ざんがない証拠にならない。",
+          "caution": "通報者への対応は、信頼の維持と追加情報の取得に役立つ。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "「サイトがおかしい」という連絡は、聞き取ってすぐ窓口へ。否定しない。",
+    "まず公開を止め、記録を残す。急いで元に戻すと、原因が分からなくなる。",
+    "原因を直してから再開する。見た目だけ直すと、また書き換えられる。"
+  ]
+}

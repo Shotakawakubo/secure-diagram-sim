@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "id": "B-08",
+  "theme": "B",
+  "title": "応募フォームの添付ファイルにプログラムを混ぜられ、サーバーを操作される",
+  "summary": "採用サイトの応募フォームには履歴書の添付機能がある。ファイルの種類を確かめず、Webで公開されるフォルダにそのまま保存していたため、攻撃者が履歴書のふりをしてプログラム（Webシェル）を送り、そのURLを開いてサーバーを操作し、応募者のデータベースに入る。ファイルの検査、実行できない場所への保存、サーバーの異常の検知で防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-dmz",
+        "label": "公開エリア（DMZ）",
+        "kind": "dmz",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "応募者のふりをして、ファイルを送ってくる攻撃者です。",
+          "deep": "ファイルアップロード機能を探し、サーバー上で実行可能なファイルを送り込む攻撃者。"
+        }
+      },
+      {
+        "id": "n-form",
+        "label": "応募フォーム",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 440,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "履歴書を添付して送れる、採用サイトの応募フォームです。",
+          "deep": "添付ファイルを受け付けるWebアプリ。拡張子や中身を検査せず、元のファイル名のまま保存する。"
+        },
+        "weaknesses": [
+          "ファイルの種類を確かめない"
+        ]
+      },
+      {
+        "id": "n-web",
+        "label": "Webサーバー（公開フォルダ）",
+        "kind": "server",
+        "zoneId": "z-dmz",
+        "x": 440,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "添付ファイルが保存される、Webで公開されたフォルダです。",
+          "deep": "アップロード先がWeb公開ディレクトリ配下にあり、サーバーサイドスクリプトの実行が許可されている。"
+        },
+        "weaknesses": [
+          "保存したプログラムが動いてしまう"
+        ]
+      },
+      {
+        "id": "n-db",
+        "label": "応募者データベース",
+        "kind": "database",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "応募した人の名前や連絡先、経歴が入ったデータベースです。守りたい大切なデータです。",
+          "deep": "応募者の個人情報を保存するDB。Webサーバー上の設定ファイルに接続情報がある。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-form",
+        "from": "n-attacker",
+        "to": "n-form",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ファイルを送る",
+        "description": {
+          "beginner": "攻撃者が、履歴書のふりをしてプログラムを送る道です。",
+          "deep": "応募フォームへのファイル送信。拡張子を偽装したスクリプトを含む。"
+        }
+      },
+      {
+        "id": "e-form-web",
+        "from": "n-form",
+        "to": "n-web",
+        "protocol": "ファイル保存",
+        "label": "保存",
+        "description": {
+          "beginner": "応募フォームが、受け取ったファイルを公開フォルダに保存する流れです。",
+          "deep": "アップロードファイルのWeb公開ディレクトリへの保存。"
+        }
+      },
+      {
+        "id": "e-attacker-web",
+        "from": "n-attacker",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "開いて動かす",
+        "description": {
+          "beginner": "攻撃者が、保存されたファイルのURLを開いてプログラムを動かす道です。",
+          "deep": "保存先URLへの直接アクセスによるスクリプトの実行（Webシェル）。"
+        }
+      },
+      {
+        "id": "e-web-db",
+        "from": "n-web",
+        "to": "n-db",
+        "protocol": "DB接続",
+        "port": "3306/TCP",
+        "label": "DB接続",
+        "description": {
+          "beginner": "Webサーバーから、応募者データベースにつなぐ道です。",
+          "deep": "Webサーバーから応募者DBへの接続。設定ファイルの認証情報が使われる。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "添付ファイルを、そのまま公開フォルダに置いている",
+      "highlight": {
+        "nodeIds": [
+          "n-form",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-form-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "応募フォームは、添付ファイルを確かめずに、Webで公開されたフォルダに保存しています。",
+          "mechanism": "そのフォルダでは、置いたプログラムがWebから動かせる設定です。",
+          "caution": "「ファイルを受け取る機能」は、攻撃者にとって荷物の受付口です。"
+        },
+        "deep": {
+          "conclusion": "アップロードされたファイルを検査せず、実行可能な公開ディレクトリに保存している。",
+          "mechanism": "拡張子・内容の検査がなく、保存先でサーバーサイドスクリプトが解釈される。",
+          "caution": "アップロード機能は、任意のファイルをサーバーに置ける強力な入口になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-upload",
+      "kind": "attack",
+      "level": 2,
+      "title": "履歴書のふりをして、プログラムを送る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-form",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-attacker-form",
+          "e-form-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、履歴書のふりをして、サーバーを操作するプログラムを送ります。",
+          "mechanism": "攻撃者 → 応募フォーム → 公開フォルダ。ファイル名だけ履歴書らしくしています。",
+          "caution": "見た目のファイル名では、中身は分かりません。"
+        },
+        "deep": {
+          "conclusion": "拡張子を偽装したWebシェルをアップロードする。",
+          "mechanism": "攻撃者 → 応募フォーム（443/TCP）→ 公開ディレクトリ。二重拡張子やContent-Typeの偽装で検査をすり抜ける手口もある。",
+          "caution": "クライアント側の検査は容易に回避されるため、サーバー側で検査する必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-exec",
+      "kind": "attack",
+      "level": 2,
+      "title": "置いたファイルを開き、サーバーを操作する",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web"
+        ],
+        "edgeIds": [
+          "e-attacker-web"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が保存先のURLを開くと、プログラムが動き、サーバーを操作できます。",
+          "mechanism": "攻撃者 → Webサーバー。ブラウザからサーバーに命令を出せる「裏口」ができました。",
+          "caution": "Webサイトはふつうに表示されたままです。"
+        },
+        "deep": {
+          "conclusion": "保存先URLにアクセスし、Webシェルを実行する。",
+          "mechanism": "攻撃者 → Webサーバー（443/TCP）。Webサーバーの実行権限で任意のコマンドを実行できる。",
+          "caution": "通常のHTTPSの通信に見えるため、境界のファイアウォールでは止まらない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-root",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：プログラムが動いた場所",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-root",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者のプログラムが動いてしまった場所を、構成図から選んでください。",
+          "mechanism": "ファイルが保存されたあと、攻撃者がどこを開いたかを思い出します。",
+          "caution": "受け取る場所と、置く場所は分けて考えます。"
+        },
+        "deep": {
+          "conclusion": "Webシェルが実行された箇所を選ぶ。",
+          "mechanism": "保存先と実行環境が同一である点に注目する。",
+          "caution": "受付と保管の分離が設計上の要点になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-db",
+      "kind": "attack",
+      "level": 3,
+      "title": "設定ファイルの鍵で、応募者データベースに入る",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-db"
+        ],
+        "edgeIds": [
+          "e-web-db"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、サーバーにある設定ファイルからDBのパスワードを見つけ、応募者の情報を抜き出します。",
+          "mechanism": "Webサーバー → 応募者データベース。サイトが使う正しい鍵なので通ります。",
+          "caution": "名前、連絡先、経歴がまとめて漏れます。"
+        },
+        "deep": {
+          "conclusion": "Webサーバー上の接続情報を読み取り、応募者DBのデータを取得する。",
+          "mechanism": "Webサーバー → DB（3306/TCP）。正規の接続経路と認証情報のため、通信制限では止まらない。",
+          "caution": "侵入後の振る舞い（不審なプロセスやファイル変更）を検知する仕組みが必要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "確かめる・動かさない・気づく",
+      "highlight": {
+        "nodeIds": [
+          "n-form",
+          "n-web"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-validate",
+        "cm-noexec",
+        "cm-detect"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ファイルの検査、実行できない場所への保存、サーバーの異常の検知を組み合わせます。",
+          "mechanism": "最初の2つは裏口を作らせない対策、最後の1つは作られたときに気づく対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "サーバー側でのファイル検査、実行不可の保存先への分離、Webサーバーの侵害検知を組み合わせる。",
+          "mechanism": "受け入れ、実行、侵害後の活動の各段階を断つ。",
+          "caution": "ファイル受付の機能は、外部サービスへの委託も選択肢になる。"
+        }
+      },
+      "presenterNote": "「拡張子のチェックだけで十分ですか？」と問いかけ、中身の検査と保存先の分離の両方が必要なことを確認してください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "ファイルを開く人の側や、ほかの弱点を考えます。",
+          "caution": "受け取ったファイルは、開く側でも注意が必要です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "アップロードされたファイルの利用者側と、別の脆弱性を考える。",
+          "caution": "担当者の端末保護と、アプリの脆弱性診断で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-validate",
+      "name": "ファイルの種類と中身をサーバーで確かめる",
+      "summary": {
+        "beginner": "受け付けるファイルの種類を決め、中身まで確かめます。名前も自動で付け直します。",
+        "deep": "許可リスト方式で拡張子とファイルの中身（マジックバイト）を検査し、ファイル名を推測できない名前に付け替え、ウイルス検査を行う。"
+      },
+      "targetNodeIds": [
+        "n-form"
+      ],
+      "blocksEdgeIds": [
+        "e-form-web"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-upload"
+      ],
+      "businessImpact": {
+        "beginner": "受け付けられるファイルの種類が減ります。応募者への案内も必要です。",
+        "deep": "受け付け形式の制限と、検査処理の実装・保守が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "検査の抜け道を突かれることがあります。",
+        "deep": "画像やPDFに埋め込む手口など、検査の回避は完全には防げない。"
+      }
+    },
+    {
+      "id": "cm-noexec",
+      "name": "公開フォルダの外の、実行できない場所に保存する",
+      "summary": {
+        "beginner": "受け取ったファイルは、Webから直接開けず、プログラムも動かない場所に保存します。",
+        "deep": "アップロード先をWeb公開ディレクトリ外やオブジェクトストレージに分離し、スクリプトの実行を禁止して、取り出しはアプリ経由に限定する。"
+      },
+      "targetNodeIds": [
+        "n-web"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-web"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-exec"
+      ],
+      "businessImpact": {
+        "beginner": "保存場所と取り出し方を作り直す改修が必要です。",
+        "deep": "アプリ改修と保存先の構成変更が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "アプリそのものに別の弱点があれば、そこから入られます。",
+        "deep": "他の脆弱性（SQLインジェクション等）経由の侵害は防げない。"
+      }
+    },
+    {
+      "id": "cm-detect",
+      "name": "Webサーバーの怪しい動きを検知して止める",
+      "summary": {
+        "beginner": "Webサーバーで、見慣れないファイルやプログラムの動きを見張り、見つけたら止めます。",
+        "deep": "ファイル改ざん検知やEDRで、公開ディレクトリへの新規スクリプトやWebサーバーからの不審なプロセス起動を検知・遮断する。"
+      },
+      "targetNodeIds": [
+        "n-web"
+      ],
+      "blocksEdgeIds": [
+        "e-web-db"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-db"
+      ],
+      "businessImpact": {
+        "beginner": "通知を確かめる担当と、止めたときの対応手順が必要です。",
+        "deep": "監視運用と、誤検知時のサービス影響への対応が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "気づくまでの短い間に、データを抜かれることがあります。",
+        "deep": "検知から遮断までの間の被害は残る。DBの権限の最小化と組み合わせる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root",
+      "type": "node",
+      "level": 2,
+      "question": "攻撃者のプログラムが動いてしまった場所はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-web"
+      ],
+      "candidateNodeIds": [
+        "n-form",
+        "n-web",
+        "n-db"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「Webサーバー（公開フォルダ）」です。",
+          "mechanism": "ファイルは公開フォルダに保存され、そこでURLを開くとプログラムが動きました。",
+          "caution": "受け取るのはよくても、動かせる場所に置いたことが問題です。"
+        },
+        "deep": {
+          "conclusion": "正解は、Web公開ディレクトリを持つWebサーバーである。",
+          "mechanism": "保存先でスクリプトが解釈される構成が、受け入れたファイルを実行可能にした。",
+          "caution": "保存先を実行不可にすれば、検査をすり抜けたファイルも無害化できる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-staff",
+          "text": "採用担当者が、ウイルス入りの履歴書を自分のPCで開いてしまう"
+        },
+        {
+          "id": "r-sqli",
+          "text": "応募フォームの別の弱点から、データベースに命令を混ぜられる"
+        },
+        {
+          "id": "r-exec",
+          "text": "公開フォルダに置いたプログラムを、URLから動かされる"
+        },
+        {
+          "id": "r-ext",
+          "text": "履歴書のふりをしたプログラムを、そのまま保存してしまう"
+        }
+      ],
+      "answerIds": [
+        "r-staff",
+        "r-sqli"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「担当者のPCで開いてしまう」と「別の弱点」です。",
+          "mechanism": "今回の対策は、サーバーで動かさないことに効きます。開く人の側や、別の弱点は別の話です。",
+          "caution": "公開フォルダでの実行と、そのままの保存は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、受け取ったファイルを利用者が開く場合と、別の脆弱性である。",
+          "mechanism": "対策はアップロードからサーバー上の実行までの経路に作用する。",
+          "caution": "担当者端末の保護と、定期的な脆弱性診断で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "ファイルを受け取る機能は、攻撃者の荷物の受付口になる。",
+    "受け取ったファイルは、種類と中身を確かめ、プログラムが動かない場所に置く。",
+    "裏口を作られたときに気づけるよう、サーバーの動きも見張る。"
+  ]
+}

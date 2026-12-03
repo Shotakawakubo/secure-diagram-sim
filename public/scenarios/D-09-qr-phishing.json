@@ -1,0 +1,514 @@
+{
+  "schemaVersion": 1,
+  "id": "D-09",
+  "theme": "D",
+  "title": "メールのQRコードをスマホで読み、偽のログイン画面にIDを入れてしまう",
+  "summary": "「多要素認証の再設定が必要です。QRコードを読み取ってください」というメールが届いた。URLが画像の中にあるためメールの検査をすり抜け、私物のスマホで読み取ると、会社のPCの守りの外で偽のログイン画面が開く。入力したIDで攻撃者が業務クラウドに入る。QRコードも調べるメールの検査、「QRコードでログインさせない」という決まりの周知、偽サイトで使えない認証で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-office",
+        "label": "社員の手元",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務クラウド",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "QRコード入りのうそのメールを送る攻撃者です。",
+          "deep": "QRコードにフィッシングURLを埋め込んだメールを大量に送る攻撃者。"
+        }
+      },
+      {
+        "id": "n-fake",
+        "label": "偽のログイン画面",
+        "kind": "server",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "業務クラウドそっくりの、偽のログイン画面です。",
+          "deep": "業務クラウドを模したフィッシングサイト。認証情報と多要素認証のコードを中継して詐取する。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "会社のPC（メール）",
+        "kind": "pc",
+        "zoneId": "z-office",
+        "x": 440,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が、会社のメールを見ているPCです。",
+          "deep": "業務PC。メールの検査とWebフィルタリングで守られているが、QRコードの画像の中のURLは検査していない。"
+        },
+        "weaknesses": [
+          "画像の中のURLは調べていない"
+        ]
+      },
+      {
+        "id": "n-phone",
+        "label": "社員の私物スマホ",
+        "kind": "user",
+        "zoneId": "z-office",
+        "x": 440,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "QRコードを読み取るのに使った、社員の私物のスマホです。",
+          "deep": "会社の管理外の私物端末。Webフィルタリングの対象外で、画面が小さくURLを確認しにくい。"
+        },
+        "weaknesses": [
+          "会社の守りの外にある"
+        ]
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールや資料を置いている業務クラウドです。守りたい大切なデータです。",
+          "deep": "ID/パスワードと多要素認証でログインする業務用SaaS。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-pc",
+        "from": "n-attacker",
+        "to": "n-pc",
+        "protocol": "メール",
+        "label": "QRコード入りメール",
+        "description": {
+          "beginner": "攻撃者から、QRコード入りのうそのメールが届く流れです。",
+          "deep": "フィッシングメールの配送。URLは画像化されたQRコードの中にある。"
+        }
+      },
+      {
+        "id": "e-pc-phone",
+        "from": "n-pc",
+        "to": "n-phone",
+        "protocol": "QRコード",
+        "label": "スマホで読む",
+        "description": {
+          "beginner": "PCの画面のQRコードを、私物のスマホで読み取る流れです。",
+          "deep": "QRコードの読み取りによる、管理外端末へのURLの受け渡し。"
+        }
+      },
+      {
+        "id": "e-phone-fake",
+        "from": "n-phone",
+        "to": "n-fake",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "IDを入力",
+        "description": {
+          "beginner": "スマホで偽のログイン画面を開き、IDとパスワードを入れる道です。",
+          "deep": "管理外端末からフィッシングサイトへの接続と認証情報の入力。"
+        }
+      },
+      {
+        "id": "e-attacker-saas",
+        "from": "n-attacker",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだIDで",
+        "description": {
+          "beginner": "攻撃者が、盗んだIDで業務クラウドに入る道です。",
+          "deep": "詐取した認証情報とセッションによる業務クラウドへのログイン。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "「QRコードを読み取ってください」というメール",
+      "highlight": {
+        "nodeIds": [
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "「多要素認証の再設定が必要です。QRコードを読み取ってください」とメールが届きました。",
+          "mechanism": "期限が「本日中」と書かれていて、急がされます。",
+          "caution": "QRコードの中身は、見ただけでは分かりません。"
+        },
+        "deep": {
+          "conclusion": "多要素認証の再設定を装い、QRコードの読み取りを求めるメールが届く。",
+          "mechanism": "期限を区切って緊急性を演出する、典型的なフィッシングの文面である。",
+          "caution": "QRコードはURLを人の目から隠すため、リンクの確認という習慣が効かない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-mail",
+      "kind": "attack",
+      "level": 1,
+      "title": "URLが画像の中なので、メールの検査をすり抜ける",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-attacker-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールの検査は、文字のURLは調べますが、QRコードの画像の中までは調べていません。",
+          "mechanism": "攻撃者 → 会社のPC。危ないURLが、画像に隠れて届きます。",
+          "caution": "検査をすり抜けたメールは、本物らしく見えます。"
+        },
+        "deep": {
+          "conclusion": "画像化されたURLはメールゲートウェイの検査をすり抜ける。",
+          "mechanism": "攻撃者 → 業務PC。リンクの書き換えやURLの評価は、テキストのURLにしか作用しない。",
+          "caution": "QRコードを使うフィッシング（クイッシング）は、この検査の隙を狙う。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-scan",
+      "kind": "attack",
+      "level": 1,
+      "title": "私物のスマホで読み、偽の画面にIDを入れる",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-phone",
+          "n-fake"
+        ],
+        "edgeIds": [
+          "e-pc-phone",
+          "e-phone-fake"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "私物のスマホでQRコードを読むと、偽のログイン画面が開き、IDを入れてしまいます。",
+          "mechanism": "会社のPC → 私物スマホ → 偽のログイン画面。会社の守りの外に出てしまいます。",
+          "caution": "スマホの小さな画面では、URLの違いに気づきにくいです。"
+        },
+        "deep": {
+          "conclusion": "管理外のスマホで読み取らせ、フィッシングサイトで認証情報を入力させる。",
+          "mechanism": "業務PC → 私物端末 → フィッシングサイト（443/TCP）。業務PCのWebフィルタリングを迂回する。",
+          "caution": "多要素認証のコードもその場で中継され、詐取される。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：このメールが来たら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "「QRコードを読み取って再設定を」というメールが来たとき、どうするかを選んでください。",
+          "mechanism": "本物かどうかを、メールの外で確かめる方法を考えます。",
+          "caution": "QRコードを読む前に、立ち止まります。"
+        },
+        "deep": {
+          "conclusion": "当該メールへの適切な対応を選ぶ。",
+          "mechanism": "メールに含まれる経路を使わず、既知の経路で確認する原則を考える。",
+          "caution": "報告により、同じメールを受け取った他の社員への注意喚起と遮断ができる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗んだIDで、業務クラウドに入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-attacker-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだIDと多要素認証のコードで、業務クラウドに入ります。",
+          "mechanism": "攻撃者 → 業務クラウド。社員が入力したその場で使うので、コードも間に合います。",
+          "caution": "スマホ用の多要素認証のコードも、偽の画面に入れれば盗まれます。"
+        },
+        "deep": {
+          "conclusion": "詐取した認証情報とワンタイムコードをリアルタイムに中継し、ログインする。",
+          "mechanism": "攻撃者 → 業務クラウド（443/TCP）。中継型のフィッシングは、コード型の多要素認証を突破する。",
+          "caution": "ログイン後は、メール転送の設定などで居座りを図る。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "見つける・決まりを伝える・盗まれても使わせない",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-phone",
+          "n-saas"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-mailqr",
+        "cm-rule",
+        "cm-passkey"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "QRコードも調べるメールの検査、決まりの周知、偽サイトで使えない認証を組み合わせます。",
+          "mechanism": "「会社はQRコードでログインさせない」と決めて伝えると、気づきやすくなります。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "QRコードの解析に対応したメール検査、運用ルールの周知、フィッシング耐性のある認証を組み合わせる。",
+          "mechanism": "配送、誘導、悪用の各段階を断つ。",
+          "caution": "決まりは「例外を作らない」ことで、利用者が判断しやすくなる。"
+        }
+      },
+      "presenterNote": "「会社から、QRコードを読んでログインしてください、というメールは来ますか？」と問いかけ、自社の決まりを確認してください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "メール以外でQRコードが届く場面を考えます。",
+          "caution": "QRコードは、紙やポスターでも配られます。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "メール以外の配送経路と、業務以外の被害を考える。",
+          "caution": "決まりの周知を、メール以外の場面にも広げる。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-mailqr",
+      "name": "QRコードの画像も調べるメールの検査",
+      "summary": {
+        "beginner": "メールの中のQRコードを読み取って、行き先のURLが危なくないかを調べます。",
+        "deep": "メールゲートウェイでQRコードを含む画像を解析し、埋め込まれたURLを評価・遮断する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-pc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-mail"
+      ],
+      "businessImpact": {
+        "beginner": "メールの検査の設定変更や、製品の追加が必要になることがあります。",
+        "deep": "対応製品・機能の導入と、誤検知への対応が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "検査をかわす作り方のQRコードや、紙で届くQRコードは調べられません。",
+        "deep": "解析を回避する加工や、メール以外の経路（紙、チャット）は防げない。"
+      }
+    },
+    {
+      "id": "cm-rule",
+      "name": "「QRコードでログインさせない」と決めて伝える",
+      "summary": {
+        "beginner": "会社は、メールのQRコードでログインや再設定をさせない、と決めて全員に伝えます。",
+        "deep": "認証の再設定やログインをQRコードで求めないことを運用ルールとして定め、例外なく周知する。疑わしいメールの報告手順も示す。"
+      },
+      "targetNodeIds": [
+        "n-phone"
+      ],
+      "blocksEdgeIds": [
+        "e-phone-fake"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-scan"
+      ],
+      "businessImpact": {
+        "beginner": "会社からのお知らせのやり方を、決まりに合わせて見直す必要があります。",
+        "deep": "社内の正規の案内の方法をルールに合わせる必要がある。"
+      },
+      "residualRisk": {
+        "beginner": "あわてていると、決まりを知っていても読んでしまうことがあります。",
+        "deep": "周知は確実ではないため、技術的な対策と組み合わせる。"
+      }
+    },
+    {
+      "id": "cm-passkey",
+      "name": "パスキーなど、偽サイトで使えない認証",
+      "summary": {
+        "beginner": "業務クラウドのログインを、偽サイトでは使えないパスキーなどにします。",
+        "deep": "FIDO2/パスキーなど、サイトのドメインに結びつき中継できない認証方式に移行する。"
+      },
+      "targetNodeIds": [
+        "n-saas"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-saas"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-login"
+      ],
+      "businessImpact": {
+        "beginner": "全員の登録作業と、機器をなくしたときの手順が必要です。",
+        "deep": "登録・再登録の運用と、非対応アプリの例外管理が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "パスキーを使わないサービスや、私物の大事なアカウントは守れません。",
+        "deep": "非対応サービスや、業務外の個人アカウントの被害は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "「本日中にQRコードを読み取り、多要素認証を再設定してください」というメールが来ました。どうしますか。",
+      "choices": [
+        {
+          "id": "c-scan",
+          "text": "期限が今日なので、すぐにスマホで読み取る"
+        },
+        {
+          "id": "c-report",
+          "text": "読み取らずに、セキュリティ窓口に報告し、本物かを確かめる"
+        },
+        {
+          "id": "c-forward",
+          "text": "同じ部署の人に転送して、みんなで再設定する"
+        },
+        {
+          "id": "c-pc",
+          "text": "会社のPCのカメラで読み取れば安全なので、PCで読む"
+        }
+      ],
+      "answerId": "c-report",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「読み取らずに、窓口に報告して確かめる」です。",
+          "mechanism": "本物かどうかは、メールの中ではなく、会社の窓口に確かめます。",
+          "caution": "報告があれば、ほかの社員に注意を呼びかけられます。"
+        },
+        "deep": {
+          "conclusion": "正解は、読み取らずに報告し、既知の経路で真偽を確認することである。",
+          "mechanism": "メールが示す経路を使わないことが、フィッシングへの基本的な対処である。",
+          "caution": "報告により、同一メールの削除や遮断を組織として行える。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-paper",
+          "text": "駐車場の料金案内などに貼られた、偽のQRコードを読んでしまう"
+        },
+        {
+          "id": "r-personal",
+          "text": "私物のスマホで、個人のネットバンキングのIDを偽の画面に入れる"
+        },
+        {
+          "id": "r-mail",
+          "text": "QRコード入りのうそのメールが、検査をすり抜けて届く"
+        },
+        {
+          "id": "r-login",
+          "text": "盗まれたIDで、業務クラウドに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-paper",
+        "r-personal"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「貼り紙の偽QRコード」と「個人のアカウントの被害」です。",
+          "mechanism": "どちらも、会社のメールや業務クラウドの外で起きることです。",
+          "caution": "メールの検査のすり抜けと、業務クラウドへの侵入は、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、メール以外の配送経路と、業務外の個人アカウントの被害である。",
+          "mechanism": "対策は、業務メールと業務クラウドの認証に作用する。",
+          "caution": "QRコード全般への注意喚起を、教育に含める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "QRコードは、URLを人の目から隠す。読む前に立ち止まる。",
+    "会社は「QRコードでログインさせない」と決めて伝えると、見分けやすくなる。",
+    "スマホのコード入力型の多要素認証も、偽の画面では盗まれる。パスキーが根本の対策。"
+  ]
+}

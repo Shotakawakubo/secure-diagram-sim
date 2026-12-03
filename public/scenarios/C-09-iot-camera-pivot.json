@@ -1,0 +1,425 @@
+{
+  "schemaVersion": 1,
+  "id": "C-09",
+  "theme": "C",
+  "title": "防犯カメラの録画機が乗っ取られ、社内ネットワークへの足場にされる",
+  "summary": "防犯カメラの映像を外から見られるよう、設置業者が録画機をインターネットに公開していた。録画機は初期パスワードのままで、更新もされず、社員のPCと同じネットワークにつながっていた。攻撃者は録画機を乗っ取り、そこを足場に社内を探り、共有フォルダに入る。外から見る方法の見直しと、機器のネットワークの分離で防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネットに公開された機器を探して、乗っ取る攻撃者です。",
+          "deep": "インターネット上の公開機器を検索サービスやスキャンで探し、初期認証情報や既知の脆弱性で侵入する攻撃者。"
+        }
+      },
+      {
+        "id": "n-camera",
+        "label": "防犯カメラの録画機",
+        "kind": "other",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 110,
+        "isAsset": false,
+        "role": {
+          "beginner": "防犯カメラの映像を記録する機械です。外から映像を見られるようにしてあります。",
+          "deep": "ネットワーク録画機（NVR）。外部閲覧のためポート転送で公開され、初期パスワード、ファームウェア未更新のまま運用されている。"
+        },
+        "weaknesses": [
+          "初期パスワードのまま",
+          "更新していない",
+          "社員のPCと同じネットワーク"
+        ]
+      },
+      {
+        "id": "n-pc",
+        "label": "社員のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 410,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員がふだん使っているPCです。",
+          "deep": "業務PC。録画機と同一セグメントにある。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "部署の共有フォルダ。社内LANのどこからでも到達できる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-camera",
+        "from": "n-attacker",
+        "to": "n-camera",
+        "protocol": "HTTP",
+        "port": "8080/TCP",
+        "label": "外から見る機能",
+        "description": {
+          "beginner": "外から映像を見るための入口です。攻撃者もここから入れます。",
+          "deep": "ルーターのポート転送で公開された録画機の管理・閲覧画面。"
+        }
+      },
+      {
+        "id": "e-camera-pc",
+        "from": "n-camera",
+        "to": "n-pc",
+        "protocol": "社内LAN",
+        "label": "社内を探る",
+        "description": {
+          "beginner": "乗っ取られた録画機から、社内のPCを探す道です。",
+          "deep": "侵害した録画機を起点とした同一セグメント内の探索。"
+        }
+      },
+      {
+        "id": "e-camera-file",
+        "from": "n-camera",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダ",
+        "description": {
+          "beginner": "乗っ取られた録画機から、共有フォルダに入る道です。",
+          "deep": "録画機を踏み台にしたファイルサーバーへのアクセス。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "外から見られる防犯カメラ",
+      "highlight": {
+        "nodeIds": [
+          "n-camera"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "防犯カメラの映像をスマホで外から見られるよう、業者が録画機を公開しました。",
+          "mechanism": "録画機は初期パスワードのままで、社員のPCと同じネットワークにつながっています。",
+          "caution": "カメラや録画機も、小さなコンピューターです。"
+        },
+        "deep": {
+          "conclusion": "防犯カメラの録画機が、外部閲覧のためにインターネットへ公開されている。",
+          "mechanism": "初期認証情報、ファームウェア未更新のまま、業務端末と同じセグメントに接続されている。",
+          "caution": "IoT機器は資産台帳から漏れやすく、更新や監視の対象外になりやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-camera",
+      "kind": "attack",
+      "level": 2,
+      "title": "録画機を乗っ取られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-camera"
+        ],
+        "edgeIds": [
+          "e-attacker-camera"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、公開された録画機を見つけ、初期パスワードで乗っ取ります。",
+          "mechanism": "攻撃者 → 録画機。こうした機器を探すサービスや道具があります。",
+          "caution": "映像を見られるだけでは終わりません。"
+        },
+        "deep": {
+          "conclusion": "公開された録画機に、初期認証情報または既知の脆弱性で侵入する。",
+          "mechanism": "攻撃者 → 録画機（8080/TCP）。公開機器は検索サービスで容易に発見される。",
+          "caution": "侵入後は、録画機を社内への足場として常駐させられる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-pivot",
+      "kind": "attack",
+      "level": 2,
+      "title": "録画機を足場に、社内を探り共有フォルダに入る",
+      "highlight": {
+        "nodeIds": [
+          "n-camera",
+          "n-pc",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-camera-pc",
+          "e-camera-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は録画機を足場にして社内を探り、PCや共有フォルダに入ります。",
+          "mechanism": "録画機 → 社員のPC、録画機 → ファイルサーバー。同じネットワークなので届きます。",
+          "caution": "録画機にはウイルス対策ソフトがなく、気づかれにくい足場です。"
+        },
+        "deep": {
+          "conclusion": "侵害した録画機を踏み台に、社内LANを探索し、ファイルサーバーへ到達する。",
+          "mechanism": "録画機 → 社内端末／ファイルサーバー（445/TCP）。セグメントが分かれていないため通信が制限されない。",
+          "caution": "EDRを導入できない機器は、ネットワーク側で封じ込める必要がある。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-root",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：足場にされた機器",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-root",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者の足場にされた機器を、構成図から選んでください。",
+          "mechanism": "インターネットから最初に入られた場所を思い出します。",
+          "caution": "PCやサーバーだけが、狙われるわけではありません。"
+        },
+        "deep": {
+          "conclusion": "踏み台にされた機器を選ぶ。",
+          "mechanism": "外部公開されていた機器と、社内への到達経路に注目する。",
+          "caution": "管理の薄い機器が、侵入の起点として好まれる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "外に出さない・社内とつなげない",
+      "highlight": {
+        "nodeIds": [
+          "n-camera"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-remote",
+        "cm-segment"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "外から見る方法の見直しと、機器のネットワークの分離を組み合わせます。",
+          "mechanism": "1つめは入られないため、2つめは入られても社内に広げないための対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "外部公開の廃止と基本設定の是正、IoT機器のネットワーク分離を組み合わせる。",
+          "mechanism": "侵入の防止と、侵入された場合の横展開の防止を分けて考える。",
+          "caution": "どちらも、社内にどんな機器がつながっているかを把握していることが前提になる。"
+        }
+      },
+      "presenterNote": "受講者に「会社のネットワークにつながっている、PC以外の機器を挙げてください」と聞き、複合機、空調、入退室管理などに気づいてもらってください。"
+    },
+    {
+      "id": "s-quiz-which",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：見落とされやすい機器",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-which",
+      "explanation": {
+        "beginner": {
+          "conclusion": "社内のネットワークにつながっていて、同じように見落とされやすい機器を、すべて選んでください。",
+          "mechanism": "ネットにつながる「パソコンではない機械」を思い浮かべます。",
+          "caution": "まずは、何がつながっているかを書き出すことから始めます。"
+        },
+        "deep": {
+          "conclusion": "管理対象から漏れやすいネットワーク機器をすべて選ぶ。",
+          "mechanism": "ITの部門以外が導入・管理している機器を考える。",
+          "caution": "資産台帳とネットワークの検出の両面で把握する。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-remote",
+      "name": "外から見る方法を見直し、基本設定を直す",
+      "summary": {
+        "beginner": "録画機を直接公開するのをやめ、メーカーの安全な仕組みやVPNで見るようにします。パスワードも変え、更新します。",
+        "deep": "ポート転送による直接公開を廃止し、メーカーのクラウド中継やVPN経由に切り替える。初期パスワードの変更、ファームウェア更新を導入時の必須手順にする。"
+      },
+      "targetNodeIds": [
+        "n-camera"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-camera"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-camera"
+      ],
+      "businessImpact": {
+        "beginner": "設置業者との相談と、見る方法の変更の案内が必要です。",
+        "deep": "設置業者との契約・手順の見直しと、閲覧方法の変更が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "メーカーのクラウドや機器そのものの弱点は、残ります。",
+        "deep": "メーカーのサービス側の侵害や、サポートの終わった機器の脆弱性は残る。"
+      }
+    },
+    {
+      "id": "cm-segment",
+      "name": "カメラなどの機器を、別のネットワークに分ける",
+      "summary": {
+        "beginner": "カメラや録画機を、社員のPCやサーバーとは別のネットワークに分け、行き来を止めます。",
+        "deep": "IoT機器を専用のVLANに分離し、ファイアウォールで業務セグメントとの通信を必要最小限に制限する。"
+      },
+      "targetNodeIds": [
+        "n-camera"
+      ],
+      "blocksEdgeIds": [
+        "e-camera-pc",
+        "e-camera-file"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-pivot"
+      ],
+      "businessImpact": {
+        "beginner": "ネットワークの設定変更と、機器の配線や設定の見直しが必要です。",
+        "deep": "ネットワーク機器の設定変更、通信要件の洗い出し、保守の工数がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "乗っ取られた録画機の映像は、見られてしまいます。",
+        "deep": "機器そのものの侵害（映像の窃視や録画の改ざん）は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-root",
+      "type": "node",
+      "level": 2,
+      "question": "攻撃者の足場にされた機器はどれですか。構成図のノードをクリックしてください。",
+      "answerNodeIds": [
+        "n-camera"
+      ],
+      "candidateNodeIds": [
+        "n-camera",
+        "n-pc",
+        "n-file"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「防犯カメラの録画機」です。",
+          "mechanism": "インターネットに公開され、初期パスワードのままで、社内とつながっていました。",
+          "caution": "セキュリティの対象から外れていた機械が、入口になりました。"
+        },
+        "deep": {
+          "conclusion": "正解は、防犯カメラの録画機である。",
+          "mechanism": "外部公開、初期設定、セグメント未分離の3点が重なり、踏み台として悪用された。",
+          "caution": "IoT機器も、資産管理と脆弱性管理の対象に含める必要がある。"
+        }
+      }
+    },
+    {
+      "id": "q-which",
+      "type": "multiple",
+      "level": 3,
+      "question": "社内のネットワークにつながっていて、見落とされやすい機器を、すべて選んでください。",
+      "choices": [
+        {
+          "id": "w-mfp",
+          "text": "複合機（コピー・FAX）"
+        },
+        {
+          "id": "w-ac",
+          "text": "空調や照明の管理装置"
+        },
+        {
+          "id": "w-door",
+          "text": "入退室管理の装置"
+        },
+        {
+          "id": "w-board",
+          "text": "紙のホワイトボード"
+        }
+      ],
+      "answerIds": [
+        "w-mfp",
+        "w-ac",
+        "w-door"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「複合機」「空調や照明の管理装置」「入退室管理の装置」です。",
+          "mechanism": "どれもネットにつながる小さなコンピューターで、総務や業者が管理していることが多い機器です。",
+          "caution": "紙のホワイトボードは、ネットにはつながりません。"
+        },
+        "deep": {
+          "conclusion": "正解は、複合機、ビル設備の管理装置、入退室管理装置である。",
+          "mechanism": "IT部門以外が導入・保守する機器は、更新と監視の対象から漏れやすい。",
+          "caution": "台帳化し、専用セグメントへの分離と更新の責任者を決める。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "防犯カメラや複合機も、ネットにつながる小さなコンピューター。管理の対象に入れる。",
+    "機器をインターネットに直接公開しない。初期パスワードは必ず変える。",
+    "PC以外の機器は、社員のPCやサーバーと別のネットワークに分ける。"
+  ]
+}

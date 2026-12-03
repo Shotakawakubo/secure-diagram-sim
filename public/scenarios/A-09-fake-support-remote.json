@@ -1,0 +1,514 @@
+{
+  "schemaVersion": 1,
+  "id": "A-09",
+  "theme": "A",
+  "title": "「ウイルスに感染」の偽警告から電話をかけ、遠隔操作ソフトを入れてしまう",
+  "summary": "Webを見ていたら、大きな警告音とともに「ウイルスに感染しました。今すぐお電話を」という画面が出た。電話すると「遠隔で直します」と言われ、遠隔操作ソフトを入れてしまい、攻撃者に社内PCを操作されて共有フォルダの資料を取られる。危険なサイトのブロック、許可のないソフトの禁止、相談先の周知で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-site",
+        "label": "偽の警告サイト",
+        "kind": "server",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "「ウイルスに感染しました」とうその警告を出すWebサイトです。",
+          "deep": "広告や誤入力のURLから誘導される詐欺サイト。全画面表示や警告音で利用者を焦らせる。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "偽のサポート窓口",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "警告画面にのっている電話番号の先にいる、うその窓口です。",
+          "deep": "大手ソフト会社のサポートを名乗る詐欺グループ。遠隔操作ソフトを導入させて端末を操作する。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社員のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員がふだん使っているPCです。",
+          "deep": "業務用PC。利用者がソフトを自由に導入でき、Webフィルタリングもない。"
+        },
+        "weaknesses": [
+          "だれでもソフトを入れられる"
+        ]
+      },
+      {
+        "id": "n-staff",
+        "label": "社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "警告画面を見て、あわててしまった社員です。",
+          "deep": "偽警告を本物と信じた利用者。社内の相談先を知らなかった。"
+        },
+        "weaknesses": [
+          "困ったときの相談先を知らない"
+        ]
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "部署の共有フォルダ。社員のPCから到達できる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-site-pc",
+        "from": "n-site",
+        "to": "n-pc",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "偽の警告",
+        "description": {
+          "beginner": "偽のサイトが、PCの画面にうその警告を出す流れです。",
+          "deep": "詐欺サイトからブラウザへの偽警告の表示。"
+        }
+      },
+      {
+        "id": "e-staff-attacker",
+        "from": "n-staff",
+        "to": "n-attacker",
+        "protocol": "電話",
+        "label": "電話する",
+        "description": {
+          "beginner": "あわてた社員が、警告画面の番号に電話をかける流れです。",
+          "deep": "利用者から詐欺グループへの架電。ここで遠隔操作ソフトの導入を指示される。"
+        }
+      },
+      {
+        "id": "e-attacker-pc",
+        "from": "n-attacker",
+        "to": "n-pc",
+        "protocol": "遠隔操作ソフト",
+        "label": "遠隔操作",
+        "description": {
+          "beginner": "攻撃者が、遠隔操作ソフトで社員のPCを動かす道です。",
+          "deep": "正規の遠隔操作ソフトを悪用した外部からの操作。通信はソフトの中継サーバー経由の443/TCPで、境界では止まりにくい。"
+        }
+      },
+      {
+        "id": "e-pc-file",
+        "from": "n-pc",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダ",
+        "description": {
+          "beginner": "PCから共有フォルダを開く道です。",
+          "deep": "業務PCからファイルサーバーへのアクセス。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "画面いっぱいの警告と、大きな警告音",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-staff"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "Webを見ていたら、突然「ウイルスに感染」という画面と警告音が出ました。",
+          "mechanism": "画面には「今すぐお電話ください」と電話番号が出ています。",
+          "caution": "本物のウイルス対策ソフトは、電話番号を出して電話させません。"
+        },
+        "deep": {
+          "conclusion": "閲覧中のブラウザに、全画面の偽警告と警告音が表示される。",
+          "mechanism": "サポート詐欺は、恐怖と緊急性で利用者に電話をかけさせる手口である。",
+          "caution": "OSやウイルス対策ソフトの正規の警告が、電話を求めることはない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-popup",
+      "kind": "attack",
+      "level": 1,
+      "title": "偽のサイトが、うその警告を出す",
+      "highlight": {
+        "nodeIds": [
+          "n-site",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-site-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "偽のサイトが、ブラウザの画面いっぱいにうその警告を出します。",
+          "mechanism": "偽の警告サイト → PC。広告やURLの打ち間違いから飛ばされます。",
+          "caution": "画面が閉じられないように見せかけることもあります。"
+        },
+        "deep": {
+          "conclusion": "詐欺サイトがブラウザに偽警告を表示する。",
+          "mechanism": "偽の警告サイト → PC（443/TCP）。悪性広告やタイポドメインから誘導される。",
+          "caution": "全画面表示でも、ブラウザやタブを閉じれば止められることが多い。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-call",
+      "kind": "attack",
+      "level": 1,
+      "title": "電話をかけると、ソフトを入れるよう言われる",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-staff-attacker"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "電話をかけると「遠隔で直します」と言われ、ソフトを入れるよう指示されます。",
+          "mechanism": "社員 → 偽のサポート窓口。相手は落ち着いた声で、本物らしく話します。",
+          "caution": "「修理代」として、電子マネーを買わせることもあります。"
+        },
+        "deep": {
+          "conclusion": "架電した利用者に、遠隔操作ソフトの導入を指示する。",
+          "mechanism": "社員 → 詐欺グループ。正規の遠隔操作ソフトを使わせるため、ウイルス対策ソフトでは検知されにくい。",
+          "caution": "修理費の名目で電子マネーやカード情報を要求する例も多い。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：警告画面が出たら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "警告画面が出たときに、最初にすることを選んでください。",
+          "mechanism": "本物の警告かどうかを、どう確かめるかを考えます。",
+          "caution": "迷ったら、画面の番号ではなく社内の窓口に連絡します。"
+        },
+        "deep": {
+          "conclusion": "偽警告の表示時に取るべき行動を選ぶ。",
+          "mechanism": "表示された連絡先を使わず、既知の窓口で確認する原則を考える。",
+          "caution": "相談先を平時から周知しておくことが前提になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-remote",
+      "kind": "attack",
+      "level": 2,
+      "title": "遠隔操作で、共有フォルダの資料を取られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pc",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-attacker-pc",
+          "e-pc-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は遠隔操作でPCを動かし、共有フォルダの資料を取り出します。",
+          "mechanism": "偽のサポート窓口 → PC → ファイルサーバー。社員の権限で何でもできます。",
+          "caution": "電話を切ったあとも、ソフトが残っていれば何度でも入れます。"
+        },
+        "deep": {
+          "conclusion": "遠隔操作で端末を操作し、利用者の権限で資料を取得する。",
+          "mechanism": "攻撃者 → PC → ファイルサーバー（445/TCP）。遠隔操作ソフトが常駐すれば、再接続も可能になる。",
+          "caution": "通信は正規サービス経由のため、境界のファイアウォールでは止まりにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "見せない・入れさせない・相談させる",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-staff"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-filter",
+        "cm-appctl",
+        "cm-helpdesk"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "危険なサイトのブロック、許可のないソフトの禁止、相談先の周知を組み合わせます。",
+          "mechanism": "最初の2つは仕組みで、最後の1つは人の行動で止める対策です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "Webフィルタリング、アプリケーション制御、相談窓口の周知を組み合わせる。",
+          "mechanism": "誘導、架電、遠隔操作の各段階をそれぞれ断つ。",
+          "caution": "業務で使う正規の遠隔サポートの手段を決め、それ以外を禁止する。"
+        }
+      },
+      "presenterNote": "受講者に「警告画面が出たら、だれに連絡しますか？」と聞き、社内の窓口の番号を答えられるか確かめてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策をすべて入れても残る危険を、すべて選んでください。",
+          "mechanism": "会社の外の端末や、だまし方の変化を考えます。",
+          "caution": "手口は変わっても、「相談する」はいつも有効です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "管理外の端末と、未知の誘導経路を考える。",
+          "caution": "私物端末での被害も相談できる窓口にする。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-filter",
+      "name": "危険なサイトをブロック（Webフィルタリング）",
+      "summary": {
+        "beginner": "詐欺サイトとして知られているサイトを、会社のPCでは開けないようにします。",
+        "deep": "URLフィルタリングやDNSフィルタリングで、既知の詐欺サイトや悪性広告の配信先への接続を遮断する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-site-pc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-popup"
+      ],
+      "businessImpact": {
+        "beginner": "必要なサイトまで止まることがあり、解除の申請が必要になります。",
+        "deep": "誤遮断への対応手順と、カテゴリ設定の運用が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "新しく作られたばかりの詐欺サイトは、止められないことがあります。",
+        "deep": "未登録の新規ドメインは遮断できない場合がある。"
+      }
+    },
+    {
+      "id": "cm-appctl",
+      "name": "許可していないソフトを入れられないようにする",
+      "summary": {
+        "beginner": "社員が自分でソフトを入れられないようにし、遠隔操作ソフトは会社が決めたものだけにします。",
+        "deep": "利用者の管理者権限をなくし、アプリケーション制御で未承認の遠隔操作ソフトの実行を禁止する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-pc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-remote"
+      ],
+      "businessImpact": {
+        "beginner": "仕事でソフトが必要なときは、申請して入れてもらう手間が増えます。",
+        "deep": "ソフト導入の申請・承認の運用と、許可リストの保守が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "ブラウザだけで動く遠隔操作や、電子マネーをだまし取る手口は止められません。",
+        "deep": "インストール不要のツールや、金銭の詐取そのものは防げない。"
+      }
+    },
+    {
+      "id": "cm-helpdesk",
+      "name": "「画面の番号に電話しない」と相談先の周知",
+      "summary": {
+        "beginner": "警告画面の番号には電話せず、社内の窓口に連絡するよう、ふだんから伝えておきます。",
+        "deep": "偽警告の見分け方と、表示された連絡先を使わない原則、社内窓口の連絡先を定期的に周知する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-attacker"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-call"
+      ],
+      "businessImpact": {
+        "beginner": "研修や周知の時間がかかります。窓口に相談が増えます。",
+        "deep": "教育の工数と、ヘルプデスクの問い合わせ対応の増加を見込む必要がある。"
+      },
+      "residualRisk": {
+        "beginner": "あわてると、知っていても電話してしまうことがあります。",
+        "deep": "教育は確実ではないため、技術的な対策と組み合わせる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "「ウイルスに感染しました。今すぐお電話を」という画面が出ました。最初にすることはどれですか。",
+      "choices": [
+        {
+          "id": "c-call",
+          "text": "画面の番号に電話して、直し方を聞く"
+        },
+        {
+          "id": "c-close",
+          "text": "画面の番号には電話せず、ブラウザを閉じて社内の窓口に連絡する"
+        },
+        {
+          "id": "c-install",
+          "text": "画面の指示どおりにソフトを入れる"
+        },
+        {
+          "id": "c-pay",
+          "text": "修理代を払って直してもらう"
+        }
+      ],
+      "answerId": "c-close",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「画面の番号には電話せず、ブラウザを閉じて社内の窓口に連絡する」です。",
+          "mechanism": "本物の警告は電話をさせません。番号の先は、だます人です。",
+          "caution": "閉じられないときは、窓口に連絡して指示を受けます。"
+        },
+        "deep": {
+          "conclusion": "正解は、表示された連絡先を使わず、ブラウザを閉じて社内窓口に連絡することである。",
+          "mechanism": "偽警告は架電させることが目的であり、ブラウザを閉じれば多くは止まる。",
+          "caution": "既に電話やソフト導入をしてしまった場合も、隠さず報告させる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策をすべて入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-home",
+          "text": "自宅の私物PCで同じ詐欺にあい、そこから仕事のメールを見られる"
+        },
+        {
+          "id": "r-new",
+          "text": "できたばかりの詐欺サイトに誘導される"
+        },
+        {
+          "id": "r-install",
+          "text": "社員が会社のPCに、遠隔操作ソフトを自分で入れる"
+        },
+        {
+          "id": "r-known",
+          "text": "よく知られた詐欺サイトを、会社のPCで開いてしまう"
+        }
+      ],
+      "answerIds": [
+        "r-home",
+        "r-new"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「私物PCでの被害」と「できたばかりの詐欺サイト」です。",
+          "mechanism": "会社の管理の外の端末や、まだ知られていないサイトは、仕組みでは止めにくいからです。",
+          "caution": "ソフトの導入と、知られたサイトは、対策で防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理外端末での被害と、未登録の新規サイトへの誘導である。",
+          "mechanism": "技術的対策は管理下の端末と既知の脅威に作用する。",
+          "caution": "業務データへのアクセスを管理端末に限定し、教育で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "本物の警告は、電話番号を出して電話させない。画面の番号にはかけない。",
+    "社員が自由にソフトを入れられない設定が、遠隔操作の被害を防ぐ。",
+    "困ったときの社内の相談先を、ふだんから全員が知っている状態にする。"
+  ]
+}
