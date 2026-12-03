@@ -1,0 +1,465 @@
+{
+  "schemaVersion": 1,
+  "id": "E-11",
+  "theme": "E",
+  "title": "SNSに載せた職場の写真に、社内の情報が写り込んでいたら",
+  "summary": "社員が、職場の様子をSNSに投稿した。数時間後、写真の奥のホワイトボードに顧客名や社内システムのURL、付せんに書いたパスワードが写っていると、知人から指摘される。投稿を非公開にし、隠さず報告し、窓口が写り込んだ情報の無効化と拡散の確認を進めるまでの初動を学ぶ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-lan",
+        "label": "社内",
+        "kind": "lan",
+        "x": 20,
+        "y": 20,
+        "width": 260,
+        "height": 480
+      },
+      {
+        "id": "z-team",
+        "label": "セキュリティ窓口",
+        "kind": "lan",
+        "x": 310,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 640,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-staff",
+        "label": "投稿した社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 150,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "職場の写真をSNSに載せた社員です。",
+          "deep": "業務と無関係のつもりで、職場の写真を公開SNSに投稿した社員。"
+        }
+      },
+      {
+        "id": "n-board",
+        "label": "写り込んだ情報",
+        "kind": "other",
+        "zoneId": "z-lan",
+        "x": 150,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "ホワイトボードの顧客名や、付せんに書いたパスワードです。守りたい大切な情報です。",
+          "deep": "ホワイトボードの顧客名、社内システムのURL、付せんの認証情報。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-sns",
+        "label": "SNS",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 790,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "だれでも見られるSNSです。",
+          "deep": "公開範囲の広いSNS。画像は拡大や保存が容易。"
+        }
+      },
+      {
+        "id": "n-viewer",
+        "label": "写真を見た第三者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 790,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "写真を拡大して、情報を読み取る人です。",
+          "deep": "公開画像から情報を収集する第三者。悪用目的の者を含む。"
+        }
+      },
+      {
+        "id": "n-csirt",
+        "label": "セキュリティ窓口",
+        "kind": "user",
+        "zoneId": "z-team",
+        "x": 460,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "報告を受けて、パスワードの変更や影響の確認を進める担当です。",
+          "deep": "インシデントの一次受付と初動対応を担う窓口（CSIRT・情報システム部）。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-sns",
+        "from": "n-staff",
+        "to": "n-sns",
+        "protocol": "投稿",
+        "label": "職場の写真",
+        "description": {
+          "beginner": "社員が、職場の写真をSNSに載せる流れです。",
+          "deep": "情報が写り込んだ画像の公開投稿。"
+        }
+      },
+      {
+        "id": "e-sns-viewer",
+        "from": "n-sns",
+        "to": "n-viewer",
+        "protocol": "閲覧",
+        "label": "拡大・保存",
+        "description": {
+          "beginner": "写真を見た人が、拡大したり保存したりする流れです。",
+          "deep": "第三者による画像の拡大、保存、転載。"
+        }
+      },
+      {
+        "id": "e-staff-csirt",
+        "from": "n-staff",
+        "to": "n-csirt",
+        "protocol": "報告",
+        "label": "すぐ報告",
+        "description": {
+          "beginner": "気づいたらすぐに、セキュリティ窓口に報告する道です。",
+          "deep": "当事者から窓口への一次報告。"
+        }
+      },
+      {
+        "id": "e-csirt-board",
+        "from": "n-csirt",
+        "to": "n-board",
+        "protocol": "対応",
+        "label": "無効にする",
+        "description": {
+          "beginner": "窓口が、写ったパスワードを変えるなど、情報を使えなくする流れです。",
+          "deep": "写り込んだ認証情報の無効化と、影響範囲の確認。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice",
+      "kind": "explain",
+      "level": 1,
+      "title": "気づく：写真の奥に、何か写っている",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-board"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "職場の写真をSNSに載せたら、知人から「奥のボード、大丈夫？」と連絡が来ました。",
+          "mechanism": "拡大すると、顧客名やシステムのURL、付せんのパスワードが読めます。",
+          "caution": "気づいた今が、いちばん大事な時間です。"
+        },
+        "deep": {
+          "conclusion": "公開した写真に、顧客名、社内システムのURL、認証情報が写り込んでいたことが判明した。",
+          "mechanism": "高解像度の画像は拡大で細部まで判読できる。",
+          "caution": "投稿から発覚までの間に、すでに保存・転載されている可能性がある。"
+        }
+      }
+    },
+    {
+      "id": "s-risk",
+      "kind": "attack",
+      "level": 1,
+      "title": "何が起きているか：写真は保存され、広がる",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-sns",
+          "n-viewer"
+        ],
+        "edgeIds": [
+          "e-staff-sns",
+          "e-sns-viewer"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "写真は、だれでも拡大したり保存したりできます。",
+          "mechanism": "投稿した社員 → SNS → 写真を見た第三者。消しても、保存された写真は残ります。",
+          "caution": "写ったパスワードやURLは、悪用されるおそれがあります。"
+        },
+        "deep": {
+          "conclusion": "公開画像は第三者に保存・転載され、削除後も残りうる。",
+          "mechanism": "社員 → SNS → 第三者。URLと認証情報の組み合わせは、不正ログインに直結する。",
+          "caution": "顧客名の露出は、顧客との信頼関係や契約上の義務にも関わる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：最初にすること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "写り込みに気づいたとき、最初にすることを選んでください。",
+          "mechanism": "これ以上広がらないようにすることと、伝えることを考えます。",
+          "caution": "1人で片づけようとしないことが大切です。"
+        },
+        "deep": {
+          "conclusion": "写り込みに気づいた直後の行動を選ぶ。",
+          "mechanism": "拡散の抑止と、組織としての対応開始を両立させる。",
+          "caution": "削除だけで済ませると、写り込んだ情報の無効化が行われない。"
+        }
+      }
+    },
+    {
+      "id": "s-report",
+      "kind": "explain",
+      "level": 1,
+      "title": "つなぐ：何が写っていたかを伝える",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-csirt"
+        ],
+        "edgeIds": [
+          "e-staff-csirt"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "投稿を非公開にし、すぐに窓口へ報告します。",
+          "mechanism": "いつ投稿したか、何が写っていたか、何人くらいが見たかを伝えます。",
+          "caution": "写真そのものは、消さずに手元に残して窓口に渡します。"
+        },
+        "deep": {
+          "conclusion": "投稿を非公開にし、窓口に速やかに報告する。",
+          "mechanism": "投稿日時、写り込んだ情報の内容、閲覧数や転載の有無を伝える。",
+          "caution": "元画像は、影響範囲の確認のため保全して窓口に提出する。"
+        }
+      }
+    },
+    {
+      "id": "s-contain",
+      "kind": "explain",
+      "level": 2,
+      "title": "窓口が止める：写った情報を使えなくする",
+      "highlight": {
+        "nodeIds": [
+          "n-csirt",
+          "n-board"
+        ],
+        "edgeIds": [
+          "e-csirt-board"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "窓口は、写ったパスワードを変え、システムに不審なログインがないかを確かめます。",
+          "mechanism": "顧客名が写っていれば、お客さまへの連絡が必要かを会社として判断します。",
+          "caution": "転載されていないかも確かめ、必要ならSNSの運営に削除を求めます。"
+        },
+        "deep": {
+          "conclusion": "写り込んだ認証情報を無効化し、該当システムのログインログを確認する。",
+          "mechanism": "顧客情報の露出について、契約と法令に照らして通知の要否を判断する。",
+          "caution": "転載の有無を調べ、必要に応じてプラットフォームに削除を依頼する。"
+        }
+      },
+      "presenterNote": "「パスワードを付せんに書く」こと自体の問題にも触れ、写真に写らない職場づくりにつなげてください。"
+    },
+    {
+      "id": "s-quiz-tell",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：報告で伝えること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-tell",
+      "explanation": {
+        "beginner": {
+          "conclusion": "窓口に報告するときに伝えることを、すべて選んでください。",
+          "mechanism": "窓口が、何を止めて、だれに知らせるかを考えます。",
+          "caution": "分からないことは「分からない」と伝えて大丈夫です。"
+        },
+        "deep": {
+          "conclusion": "一次報告に含めるべき情報をすべて選ぶ。",
+          "mechanism": "無効化の対象と、影響範囲の判断に必要な情報を考える。",
+          "caution": "不確かな情報は、不確かであると明示して伝える。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-avoid",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：してはいけないこと",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-avoid",
+      "explanation": {
+        "beginner": {
+          "conclusion": "写り込みに気づいたときに、してはいけないことを、すべて選んでください。",
+          "mechanism": "自分だけで片づけようとする行動に注目します。",
+          "caution": "なかったことにしても、写った情報は残っています。"
+        },
+        "deep": {
+          "conclusion": "初動で避けるべき行動をすべて選ぶ。",
+          "mechanism": "報告の遅れと、無効化の漏れにつながる行動を避ける。",
+          "caution": "責任追及をおそれる心理から起きやすい行動である。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "SNSの写真に、社内の情報が写り込んでいると気づきました。最初にすることはどれですか。",
+      "choices": [
+        {
+          "id": "c-hide",
+          "text": "投稿を非公開にし、すぐに窓口へ報告する"
+        },
+        {
+          "id": "c-delete",
+          "text": "投稿を消して、だれにも言わない"
+        },
+        {
+          "id": "c-comment",
+          "text": "「見なかったことにしてください」とコメントする"
+        },
+        {
+          "id": "c-wait",
+          "text": "だれも気づいていないと思うので、様子を見る"
+        }
+      ],
+      "answerId": "c-hide",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「投稿を非公開にし、すぐに窓口へ報告する」です。",
+          "mechanism": "消すだけでは、写ったパスワードは使えるままです。",
+          "caution": "パスワードの変更などは、報告を受けた窓口が進めます。"
+        },
+        "deep": {
+          "conclusion": "正解は、拡散の抑止と速やかな報告である。",
+          "mechanism": "削除だけでは、写り込んだ認証情報は有効なまま残る。",
+          "caution": "コメントでの呼びかけは、かえって注目を集めるおそれがある。"
+        }
+      }
+    },
+    {
+      "id": "q-tell",
+      "type": "multiple",
+      "level": 2,
+      "question": "窓口に報告するときに伝えることを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "t-what",
+          "text": "写っていたもの（顧客名、URL、パスワードなど）"
+        },
+        {
+          "id": "t-when",
+          "text": "投稿した日時と、非公開にした日時"
+        },
+        {
+          "id": "t-spread",
+          "text": "いいねや転載の数など、広がり具合"
+        },
+        {
+          "id": "t-excuse",
+          "text": "投稿した理由の長い説明"
+        }
+      ],
+      "answerIds": [
+        "t-what",
+        "t-when",
+        "t-spread"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「写っていたもの」「投稿と非公開の日時」「広がり具合」です。",
+          "mechanism": "窓口は、これをもとに何を止め、だれに知らせるかを決めます。",
+          "caution": "理由の説明より、早く正確に伝えることが大切です。"
+        },
+        "deep": {
+          "conclusion": "正解は、写り込んだ情報、公開期間、拡散の状況である。",
+          "mechanism": "無効化の対象と、通知の要否の判断材料になる。",
+          "caution": "経緯の詳細は、初動のあとに確認すれば足りる。"
+        }
+      }
+    },
+    {
+      "id": "q-avoid",
+      "type": "multiple",
+      "level": 2,
+      "question": "写り込みに気づいたときに、してはいけないことを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "a-silent",
+          "text": "投稿を消して、なかったことにする"
+        },
+        {
+          "id": "a-self",
+          "text": "自分で、写ったシステムにログインして確かめる"
+        },
+        {
+          "id": "a-repost",
+          "text": "写り込みを隠した写真を、すぐに投稿し直す"
+        },
+        {
+          "id": "a-report",
+          "text": "窓口に報告する"
+        }
+      ],
+      "answerIds": [
+        "a-silent",
+        "a-self",
+        "a-repost"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「なかったことにする」「自分でログインして確かめる」「すぐ投稿し直す」です。",
+          "mechanism": "自分で確かめると、記録が混ざって調べにくくなります。",
+          "caution": "投稿し直すと、元の写真に注目が集まることがあります。"
+        },
+        "deep": {
+          "conclusion": "避けるべきは、隠蔽、独自の確認、再投稿である。",
+          "mechanism": "当事者のログインは、不正アクセスの痕跡と区別しにくくなる。",
+          "caution": "再投稿は、差分から元の情報への関心を引くおそれがある。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "写真は拡大できる。ホワイトボードや画面、付せんに注意する。",
+    "気づいたら非公開にして、すぐ報告する。消すだけでは終わらない。",
+    "写ったパスワードは、窓口が変更して使えなくする。"
+  ]
+}

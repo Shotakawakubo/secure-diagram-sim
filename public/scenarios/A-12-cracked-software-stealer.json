@@ -1,0 +1,519 @@
+{
+  "schemaVersion": 1,
+  "id": "A-12",
+  "theme": "A",
+  "title": "無料で手に入れた有料ソフトにマルウェアが入っていて、ログイン状態を盗まれる",
+  "summary": "社員が業務PCに、無料配布サイトから有料ソフトの不正なコピーを入れた。中に入っていた情報窃取型マルウェアが、ブラウザに保存されたログイン状態（Cookie）を攻撃者に送り、攻撃者は多要素認証を通らずに業務クラウドへ入る。ソフトの導入制限、端末の監視、ログイン状態の悪用への対策で防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "業務PC",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務クラウド",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-site",
+        "label": "無料配布サイト",
+        "kind": "server",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "有料ソフトを「無料」で配っている、あやしいサイトです。",
+          "deep": "不正コピーのソフトを配布するサイト。マルウェアの配布に使われることが多い。"
+        }
+      },
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "盗んだログイン状態を集めて、使ったり売ったりする攻撃者です。",
+          "deep": "情報窃取型マルウェアの運用者。盗んだCookieを利用、または転売する。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社員の業務PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "ブラウザで業務クラウドにログインしたままのPCです。",
+          "deep": "業務クラウドのログイン状態がブラウザに保存された業務PC。"
+        },
+        "weaknesses": [
+          "社員が自由にソフトを入れられる",
+          "ログイン状態がブラウザに長く残る"
+        ]
+      },
+      {
+        "id": "n-idp",
+        "label": "認証基盤（多要素認証）",
+        "kind": "idp",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "ログインのときに、パスワードとスマホで本人を確かめる仕組みです。",
+          "deep": "業務クラウドのログインを担うIdP。認証後にセッション用のトークンを発行する。"
+        }
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールや資料が入った業務クラウドです。守りたい大切なデータです。",
+          "deep": "メールとファイル共有を含む業務クラウド。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-pc-site",
+        "from": "n-pc",
+        "to": "n-site",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "不正コピーを入手",
+        "description": {
+          "beginner": "社員が、あやしいサイトからソフトをダウンロードする流れです。",
+          "deep": "不正コピーのソフト（マルウェア同梱）のダウンロードと実行。"
+        }
+      },
+      {
+        "id": "e-pc-attacker",
+        "from": "n-pc",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ログイン状態を送信",
+        "description": {
+          "beginner": "マルウェアが、ブラウザのログイン状態を攻撃者に送る流れです。",
+          "deep": "情報窃取型マルウェアによるCookieや保存パスワードの外部送信。"
+        }
+      },
+      {
+        "id": "e-attacker-saas",
+        "from": "n-attacker",
+        "to": "n-saas",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだ状態で接続",
+        "description": {
+          "beginner": "攻撃者が、盗んだログイン状態で業務クラウドに入る道です。",
+          "deep": "窃取したセッションCookieの再利用。認証を経ずにセッションが成立する。"
+        }
+      },
+      {
+        "id": "e-pc-idp",
+        "from": "n-pc",
+        "to": "n-idp",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ふだんのログイン",
+        "description": {
+          "beginner": "社員が、パスワードとスマホでふだんログインする道です。",
+          "deep": "正規の多要素認証フロー。成功後にセッションが発行される。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "多要素認証のあとに残る「ログイン状態」",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-idp",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-pc-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員は、パスワードとスマホでログインしています。",
+          "mechanism": "一度ログインすると、ブラウザに「ログイン済み」の印が残ります。",
+          "caution": "この印があれば、次からはパスワードなしで使えます。"
+        },
+        "deep": {
+          "conclusion": "業務クラウドには多要素認証が導入されている。",
+          "mechanism": "認証後、ブラウザにセッションCookieが保存され、有効期間中は再認証なしで利用できる。",
+          "caution": "Cookieは、認証の結果そのものを表す。盗まれれば認証を飛ばされる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-install",
+      "kind": "attack",
+      "level": 2,
+      "title": "「無料」の有料ソフトを入れてしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-site"
+        ],
+        "edgeIds": [
+          "e-pc-site"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員が、有料ソフトを無料配布サイトから入れてしまいました。",
+          "mechanism": "社員の業務PC → 無料配布サイト。ソフトの中に、マルウェアが入っています。",
+          "caution": "ソフトは普通に動くので、感染に気づきません。"
+        },
+        "deep": {
+          "conclusion": "利用者が不正コピーのソフトを業務PCに導入する。",
+          "mechanism": "業務PC → 配布サイト（443/TCP）。インストーラにマルウェアが同梱されている。",
+          "caution": "ソフト自体は正常に動作するため、利用者は異常に気づきにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-steal",
+      "kind": "attack",
+      "level": 2,
+      "title": "ログイン状態を、まとめて盗まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-pc-attacker"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "マルウェアは、ブラウザのログイン状態や保存したパスワードを送ります。",
+          "mechanism": "社員の業務PC → 攻撃者。数秒で、まとめて送られてしまいます。",
+          "caution": "送ったあと、マルウェアは自分を消すこともあります。"
+        },
+        "deep": {
+          "conclusion": "情報窃取型マルウェアが、Cookie、保存パスワード、ブラウザ情報を外部に送信する。",
+          "mechanism": "業務PC → 攻撃者（443/TCP）。実行後すぐに送信し、痕跡を消す種類もある。",
+          "caution": "通常のHTTPS通信に紛れるため、通信だけでの検知は難しい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：なぜ多要素認証を通らないのか",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "多要素認証があるのに入られる理由を選んでください。",
+          "mechanism": "攻撃者が盗んだものが何かを考えます。",
+          "caution": "認証の「あと」が狙われています。"
+        },
+        "deep": {
+          "conclusion": "多要素認証を経ずに侵入される理由を選ぶ。",
+          "mechanism": "窃取されたものが、認証の前の情報か後の情報かを考える。",
+          "caution": "認証の強化だけでは、セッションの窃取に対応できない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-replay",
+      "kind": "attack",
+      "level": 3,
+      "title": "盗んだログイン状態で、業務クラウドに入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-attacker-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、盗んだログイン状態を自分のブラウザに入れて業務クラウドを開きます。",
+          "mechanism": "攻撃者 → 業務クラウド。パスワードもスマホも聞かれません。",
+          "caution": "メールを読んだり、資料を持ち出したりできます。"
+        },
+        "deep": {
+          "conclusion": "攻撃者がセッションCookieを再利用し、業務クラウドにアクセスする。",
+          "mechanism": "攻撃者 → 業務クラウド（443/TCP）。認証基盤を経由しないため多要素認証は求められない。",
+          "caution": "セッションの有効期間が長いほど、悪用できる時間が長くなる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "入れさせない・送らせない・使わせない",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-idp",
+          "n-saas"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-allowlist",
+        "cm-edr",
+        "cm-device"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ソフトの導入制限、PCの見張り、盗まれた状態を使わせない設定を組み合わせます。",
+          "mechanism": "入口、PCの中、クラウドの3か所で止めます。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "ソフトの導入制限、EDR、セッションを端末と結びつける条件付きアクセスを組み合わせる。",
+          "mechanism": "導入制限は感染を、EDRは窃取を、条件付きアクセスは盗まれたCookieの再利用を抑える。",
+          "caution": "感染が分かったら、パスワードの変更だけでなく、すべてのセッションの無効化が必要になる。"
+        }
+      },
+      "presenterNote": "感染が分かったときに「パスワード変更だけで足りるか？」と問い、セッション無効化の必要性を確かめてください。"
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：感染が分かったときの順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCの感染が分かったときの対応を、正しい順に並べてください。",
+          "mechanism": "まず広がりを止め、次に盗まれたものを使えなくします。",
+          "caution": "パスワードの変更は、安全な別の端末から行います。"
+        },
+        "deep": {
+          "conclusion": "感染発覚時の初動を、正しい順序に並べる。",
+          "mechanism": "隔離、セッション無効化、認証情報の変更、ログ調査の順で考える。",
+          "caution": "感染端末上でのパスワード変更は、新しいパスワードも盗まれるおそれがある。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-allowlist",
+      "name": "許可したソフトだけを入れられるようにする",
+      "summary": {
+        "beginner": "会社が認めたソフトだけを入れられるようにし、それ以外は申請してもらいます。",
+        "deep": "管理者権限を外し、許可リストや配布ツールで承認済みのソフトだけを導入できるようにする。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-site"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-install"
+      ],
+      "businessImpact": {
+        "beginner": "新しいソフトを使いたいとき、申請と確認の時間がかかります。",
+        "deep": "申請・審査の運用が必要。業務に必要なソフトの棚卸しを先に行う。"
+      },
+      "residualRisk": {
+        "beginner": "許可したソフトそのものに、弱点があることもあります。",
+        "deep": "許可済みソフトの脆弱性や、ブラウザ上で完結する攻撃は残る。"
+      }
+    },
+    {
+      "id": "cm-edr",
+      "name": "PCのあやしい動きを見張る（EDR）",
+      "summary": {
+        "beginner": "PCの中のあやしい動きを見つけて止め、担当者に知らせる仕組みを入れます。",
+        "deep": "EDRでブラウザの認証情報への不審なアクセスや外部送信を検知・遮断し、担当者に通知する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-attacker"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-steal"
+      ],
+      "businessImpact": {
+        "beginner": "導入と、通知を見て判断する担当者が必要です。",
+        "deep": "製品の導入費用と、アラートを確認する運用体制が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "新しい種類のマルウェアは、見逃すことがあります。",
+        "deep": "未知の手口や、検知前の短時間での送信は防げない場合がある。"
+      }
+    },
+    {
+      "id": "cm-device",
+      "name": "会社のPCからしか使えないようにする",
+      "summary": {
+        "beginner": "業務クラウドは、会社が管理するPCからしか使えないように設定します。",
+        "deep": "条件付きアクセスで管理端末からの利用に限定し、セッションを端末と結びつけ、有効期間を短くする。"
+      },
+      "targetNodeIds": [
+        "n-idp",
+        "n-saas"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-saas"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-replay"
+      ],
+      "businessImpact": {
+        "beginner": "私物のPCやスマホからは、業務クラウドが使えなくなります。",
+        "deep": "私物端末での利用ができなくなる。対応する認証基盤の機能と端末管理が必要。"
+      },
+      "residualRisk": {
+        "beginner": "会社のPCそのものを遠隔操作されると、防げません。",
+        "deep": "感染した管理端末上で直接操作される場合は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 2,
+      "question": "多要素認証があるのに、攻撃者が業務クラウドに入れたのはなぜですか。",
+      "choices": [
+        {
+          "id": "c-pass",
+          "text": "パスワードが簡単だったから"
+        },
+        {
+          "id": "c-cookie",
+          "text": "ログインが終わったあとの「ログイン状態」を盗まれたから"
+        },
+        {
+          "id": "c-phone",
+          "text": "スマホを盗まれたから"
+        },
+        {
+          "id": "c-bug",
+          "text": "業務クラウドに弱点があったから"
+        }
+      ],
+      "answerId": "c-cookie",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「ログイン状態を盗まれたから」です。",
+          "mechanism": "ログイン状態は、多要素認証に合格した「あと」の印です。",
+          "caution": "印を持っていれば、もう一度確かめられることはありません。"
+        },
+        "deep": {
+          "conclusion": "正解は、認証後のセッションCookieの窃取である。",
+          "mechanism": "Cookieは認証済みであることの証明であり、提示するだけでセッションが成立する。",
+          "caution": "認証の強化に加え、セッションの保護と端末の健全性の確認が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 3,
+      "question": "業務PCの感染が分かりました。対応を正しい順に並べてください。",
+      "items": [
+        {
+          "id": "o-pass",
+          "text": "安全な別の端末から、パスワードを変える"
+        },
+        {
+          "id": "o-isolate",
+          "text": "感染したPCを、ネットワークから切り離す"
+        },
+        {
+          "id": "o-log",
+          "text": "業務クラウドの記録で、不審な操作がないか調べる"
+        },
+        {
+          "id": "o-session",
+          "text": "業務クラウドのログイン状態を、すべて無効にする"
+        }
+      ],
+      "answerOrder": [
+        "o-isolate",
+        "o-session",
+        "o-pass",
+        "o-log"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「切り離す → ログイン状態を無効 → パスワード変更 → 記録を調べる」です。",
+          "mechanism": "まず広がりを止め、盗まれた印を使えなくし、それから鍵を変えます。",
+          "caution": "感染したPCでパスワードを変えると、新しいパスワードも盗まれます。"
+        },
+        "deep": {
+          "conclusion": "正解は、隔離、全セッション無効化、認証情報の変更、ログ調査の順である。",
+          "mechanism": "盗まれたCookieはパスワード変更後も有効な場合があるため、セッションの無効化を先に行う。",
+          "caution": "ログ調査では、メール転送設定などの改ざんも確認する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "多要素認証の「あと」の、ログイン状態（Cookie）も狙われる。",
+    "業務PCには、会社が認めたソフトだけを入れる。",
+    "感染したら、パスワード変更だけでなくログイン状態の無効化まで行う。"
+  ]
+}

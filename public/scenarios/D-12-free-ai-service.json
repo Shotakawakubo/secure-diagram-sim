@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "id": "D-12",
+  "theme": "D",
+  "title": "無料のAI・翻訳サービスに、顧客の情報を貼り付けてしまう",
+  "summary": "急ぎの翻訳と要約のため、社員が会社で認められていない無料のAI・翻訳サービスに、顧客とのメールや契約書をそのまま貼り付けた。入力した内容はサービス側に保存され、サービス改善に使われたり、アカウントの乗っ取りで第三者に見られたりするおそれがある。会社が契約したサービスの用意、入力してよい情報のルール、未許可サービスへの接続の制限で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-lan",
+        "label": "社内",
+        "kind": "lan",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-internet",
+        "label": "インターネット（会社の管理外）",
+        "kind": "internet",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "会社が契約したサービス",
+        "kind": "cloud",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-staff",
+        "label": "急いでいる社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "英語のメールを、急いで訳して要約したい社員です。",
+          "deep": "業務効率化のため、外部の生成AIや翻訳サービスを使いたい社員。"
+        }
+      },
+      {
+        "id": "n-data",
+        "label": "顧客のメール・契約書",
+        "kind": "database",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまの名前や取引の条件が書かれた資料です。守りたい大切な情報です。",
+          "deep": "個人情報と取引条件を含む業務文書。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-free",
+        "label": "無料のAI・翻訳サービス",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "だれでも無料で使える、AIや翻訳のサービスです。",
+          "deep": "利用規約上、入力内容を保存・学習に使う場合がある無料サービス。"
+        },
+        "weaknesses": [
+          "入力した内容を保存し、改善に使う場合がある",
+          "会社が契約・管理していない"
+        ]
+      },
+      {
+        "id": "n-third",
+        "label": "サービスの運営者・第三者",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 440,
+        "y": 440,
+        "isAsset": false,
+        "role": {
+          "beginner": "サービスの運営会社や、アカウントを乗っ取った人などです。",
+          "deep": "入力内容にアクセスしうる運営者、委託先、侵害時の第三者。"
+        }
+      },
+      {
+        "id": "n-approved",
+        "label": "会社が契約したAIサービス",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 780,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "入力した内容を学習に使わない約束をして、会社が契約したサービスです。",
+          "deep": "入力データを学習に使わない契約と、管理機能を備えた法人向けサービス。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-free",
+        "from": "n-staff",
+        "to": "n-free",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "そのまま貼り付け",
+        "description": {
+          "beginner": "社員が、顧客の情報をそのまま無料サービスに貼り付ける流れです。",
+          "deep": "未許可の外部サービスへの業務データの入力。"
+        }
+      },
+      {
+        "id": "e-free-third",
+        "from": "n-free",
+        "to": "n-third",
+        "protocol": "保存・利用",
+        "label": "保存・学習・流出",
+        "description": {
+          "beginner": "入力した内容が保存され、ほかの人の目にふれるおそれがある流れです。",
+          "deep": "サービス側での保存、学習への利用、侵害時の第三者への露出。"
+        }
+      },
+      {
+        "id": "e-staff-approved",
+        "from": "n-staff",
+        "to": "n-approved",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "認められた使い方",
+        "description": {
+          "beginner": "会社が契約したサービスを、決まりに沿って使う道です。",
+          "deep": "管理された法人向けサービスの利用。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "便利なサービスに、何を入れていいか",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-free",
+          "n-approved"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "AIや翻訳のサービスは、仕事をとても楽にしてくれます。",
+          "mechanism": "ただし、無料のサービスには、入れた内容を保存して使うものがあります。",
+          "caution": "どのサービスに、何を入れてよいかを知っておくことが大切です。"
+        },
+        "deep": {
+          "conclusion": "生成AIや翻訳サービスは業務効率化に有効である。",
+          "mechanism": "無料サービスの多くは、入力内容の保存や学習への利用を利用規約で定めている。",
+          "caution": "サービスごとの取り扱いの違いを理解せずに使うと、情報の持ち出しになる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-paste",
+      "kind": "attack",
+      "level": 1,
+      "title": "顧客のメールを、そのまま貼り付ける",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-data",
+          "n-free"
+        ],
+        "edgeIds": [
+          "e-staff-free"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "急いでいた社員が、顧客のメールと契約書を、無料サービスにそのまま貼り付けました。",
+          "mechanism": "急いでいる社員 → 無料のAI・翻訳サービス。名前も金額も、そのまま入っています。",
+          "caution": "本人は「翻訳しただけ」と思っています。"
+        },
+        "deep": {
+          "conclusion": "社員が未許可の外部サービスに、個人情報と取引条件を含む文書を入力する。",
+          "mechanism": "社員 → 無料サービス（443/TCP）。社外への送信にあたる。",
+          "caution": "利用者に持ち出しの自覚がないため、報告もされにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：貼り付ける前に",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "無料のAIサービスで翻訳したいとき、正しい対応を選んでください。",
+          "mechanism": "入れた内容がどこへ行くかを考えます。",
+          "caution": "使ってはいけない、ではなく使い方の問題です。"
+        },
+        "deep": {
+          "conclusion": "外部サービスを使う際の適切な行動を選ぶ。",
+          "mechanism": "入力内容の保存先と利用目的を考える。",
+          "caution": "組織が許可したサービスと、入力してよい情報の範囲を確認する。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-stored",
+      "kind": "attack",
+      "level": 2,
+      "title": "入れた内容は、取り消せない",
+      "highlight": {
+        "nodeIds": [
+          "n-free",
+          "n-third"
+        ],
+        "edgeIds": [
+          "e-free-third"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "入れた内容は、サービス側に保存され、改善のために使われることがあります。",
+          "mechanism": "無料のAI・翻訳サービス → 運営者・第三者。アカウントを乗っ取られると、履歴も見られます。",
+          "caution": "一度送った内容は、自分では取り消せません。"
+        },
+        "deep": {
+          "conclusion": "入力内容はサービス側に保存され、学習や品質改善に利用される場合がある。",
+          "mechanism": "無料サービス → 運営者・第三者。利用者アカウントの侵害時には、入力履歴が第三者に露出する。",
+          "caution": "送信後の削除は、サービス側の対応に依存する。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "一度入れてしまった内容は、会社の対策では取り戻せません。",
+        "deep": "外部サービスに送信済みのデータは、組織の管理下に戻せない。"
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "使える道を用意する・ルールを決める・止める",
+      "highlight": {
+        "nodeIds": [
+          "n-approved",
+          "n-staff",
+          "n-free"
+        ],
+        "edgeIds": [
+          "e-staff-approved"
+        ]
+      },
+      "countermeasureIds": [
+        "cm-approved",
+        "cm-rule",
+        "cm-filter"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "会社が契約したサービスの用意、入れてよい情報のルール、未許可サービスの制限を組み合わせます。",
+          "mechanism": "禁止するだけでなく、安全に使える道を用意することが大切です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "法人向けサービスの導入、入力情報のルール策定、未許可サービスへの接続制限を組み合わせる。",
+          "mechanism": "安全な代替手段がないと、禁止は守られにくい。三つを一緒に進める。",
+          "caution": "情報の取り扱いルールは、既存の情報分類と結びつけて決める。"
+        }
+      },
+      "presenterNote": "「AIを使うな」という結論にならないよう、会社が用意した道を使えば安全に便利になる、という順で話してください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "会社のPC以外での使い方や、出てきた答えの扱いを考えます。",
+          "caution": "ルールの理由まで伝えることが、守られる近道です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "管理外の端末での利用と、出力の正確さを考える。",
+          "caution": "出力内容の確認責任は、利用者にあることも伝える。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-approved",
+      "name": "会社が契約したサービスを用意する",
+      "summary": {
+        "beginner": "入れた内容を学習に使わない約束をした、会社が契約したサービスを用意します。",
+        "deep": "入力データを学習に使わない契約と管理機能を持つ法人向けサービスを導入し、利用を案内する。"
+      },
+      "targetNodeIds": [
+        "n-approved"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-free"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-paste"
+      ],
+      "businessImpact": {
+        "beginner": "サービスの契約に費用がかかります。",
+        "deep": "ライセンス費用と、利用者の管理、利用ルールの整備が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "契約したサービスでも、入れてはいけない情報はあります。",
+        "deep": "法人向けサービスでも、取り扱いの区分を超える情報の入力は別途制限が必要である。"
+      }
+    },
+    {
+      "id": "cm-rule",
+      "name": "入れてよい情報のルールを決める",
+      "summary": {
+        "beginner": "個人の名前や顧客の情報など、入れてはいけない情報を決めて伝えます。",
+        "deep": "情報の分類ごとに、外部サービスに入力してよい範囲を定め、研修で周知する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-free"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-paste"
+      ],
+      "businessImpact": {
+        "beginner": "ルール作りと、社員への説明が必要です。",
+        "deep": "ルールの策定、周知、定期的な見直しが必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "急いでいると、ルールを忘れてしまうことがあります。",
+        "deep": "人の判断に依存するため、誤入力はゼロにならない。"
+      }
+    },
+    {
+      "id": "cm-filter",
+      "name": "未許可のサービスへの接続を止める",
+      "summary": {
+        "beginner": "会社が認めていないAIサービスには、会社のPCからつながらないようにします。",
+        "deep": "プロキシやCASBで未許可の生成AI・翻訳サービスへの接続を制限し、許可サービスへ誘導する。"
+      },
+      "targetNodeIds": [
+        "n-free"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-free"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-paste"
+      ],
+      "businessImpact": {
+        "beginner": "業務で使いたいサービスが、すぐには使えないことがあります。",
+        "deep": "新しいサービスの審査と許可の手順が必要。誤遮断の対応も要る。"
+      },
+      "residualRisk": {
+        "beginner": "私物のスマホなど、会社の管理外の端末からは使えてしまいます。",
+        "deep": "管理外の端末やネットワークからの利用は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "英語の顧客メールを、急いで翻訳したいです。どうしますか。",
+      "choices": [
+        {
+          "id": "c-free",
+          "text": "無料の翻訳サービスに、メールをそのまま貼り付ける"
+        },
+        {
+          "id": "c-approved",
+          "text": "会社が認めたサービスを使い、ルールで禁じられた情報は入れない"
+        },
+        {
+          "id": "c-phone",
+          "text": "私物スマホのAIアプリに貼り付ける"
+        },
+        {
+          "id": "c-photo",
+          "text": "画面を写真に撮って、無料の画像翻訳アプリに読み込ませる"
+        }
+      ],
+      "answerId": "c-approved",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社が認めたサービスを使い、禁じられた情報は入れない」です。",
+          "mechanism": "私物のスマホや画像翻訳でも、社外に送っていることに変わりはありません。",
+          "caution": "分からないときは、使う前に担当者に聞きましょう。"
+        },
+        "deep": {
+          "conclusion": "正解は、許可されたサービスをルールの範囲内で使うことである。",
+          "mechanism": "私物端末や画像での入力も、外部サービスへの送信である点は同じである。",
+          "caution": "許可の有無が不明なサービスは、利用前に管理部門に確認する。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-phone",
+          "text": "私物のスマホから、無料サービスに入れてしまう"
+        },
+        {
+          "id": "r-wrong",
+          "text": "AIの答えのまちがいに気づかず、お客さまに送ってしまう"
+        },
+        {
+          "id": "r-forget",
+          "text": "急いでいて、入れてはいけない情報を入れてしまう"
+        },
+        {
+          "id": "r-pc",
+          "text": "会社のPCから、未許可のサービスにつないで使う"
+        }
+      ],
+      "answerIds": [
+        "r-phone",
+        "r-wrong",
+        "r-forget"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「私物のスマホ」「答えのまちがい」「急いでいてのうっかり」です。",
+          "mechanism": "AIの答えは、正しいとは限りません。使う人が確かめます。",
+          "caution": "会社のPCからの未許可サービスは、接続の制限で止めています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理外の端末での利用、出力の誤り、ルールの誤適用である。",
+          "mechanism": "接続の制限は会社の端末からの利用を抑えるが、管理外の端末には及ばない。",
+          "caution": "出力の確認責任を含めた利用ルールの周知で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "無料のサービスは、入れた内容を保存して使うことがある。入れる前に考える。",
+    "会社が認めたサービスを、入れてよい情報のルールの範囲で使う。",
+    "禁止だけでなく、安全に使える道を用意する。"
+  ]
+}

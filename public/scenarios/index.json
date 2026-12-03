@@ -11,6 +11,8 @@
     { "id": "A-08", "file": "A-08-mfa-fatigue.json", "theme": "A", "title": "スマホに承認の通知を何十回も送られ、根負けして押してしまう", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "A-09", "file": "A-09-fake-support-remote.json", "theme": "A", "title": "「ウイルスに感染」の偽警告から電話をかけ、遠隔操作ソフトを入れてしまう", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "A-10", "file": "A-10-home-router-dns.json", "theme": "A", "title": "在宅勤務の自宅ルーターが乗っ取られ、偽のログイン画面に飛ばされる", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "A-11", "file": "A-11-meeting-url-leak.json", "theme": "A", "title": "Web会議のURLがSNSに出回り、知らない人が社内会議に入ってくる", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "A-12", "file": "A-12-cracked-software-stealer.json", "theme": "A", "title": "無料で手に入れた有料ソフトにマルウェアが入っていて、ログイン状態を盗まれる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "B-01", "file": "B-01-dmz-web-to-db.json", "theme": "B", "title": "公開Webサーバーから社内DBへ届いてしまう", "levels": [1,  2,  3], "estimatedMinutes": 15 },
     { "id": "B-02", "file": "B-02-tls-mitm.json", "theme": "B", "title": "証明書検証の不備で通信が盗み見られる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "B-03", "file": "B-03-exposed-admin.json", "theme": "B", "title": "Webサイトの管理画面がだれでも開ける", "levels": [2,  3], "estimatedMinutes": 15 },
@@ -21,6 +23,8 @@
     { "id": "B-08", "file": "B-08-upload-webshell.json", "theme": "B", "title": "応募フォームの添付ファイルにプログラムを混ぜられ、サーバーを操作される", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "B-09", "file": "B-09-api-idor.json", "theme": "B", "title": "注文番号を書き換えるだけで、ほかの会員の注文が見えてしまう", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "B-10", "file": "B-10-exposed-env-file.json", "theme": "B", "title": "Webサイトに設定ファイルが残っていて、クラウドの鍵を読まれる", "levels": [2,  3], "estimatedMinutes": 15 },
+    { "id": "B-11", "file": "B-11-credential-stuffing.json", "theme": "B", "title": "ほかのサイトから漏れたパスワードで、会員サイトに次々ログインされる", "levels": [2,  3], "estimatedMinutes": 15 },
+    { "id": "B-12", "file": "B-12-exposed-test-site.json", "theme": "B", "title": "本番のデータを入れたテスト用サイトが、だれでも見られる状態で残っている", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "C-01", "file": "C-01-infected-pc-domain-admin.json", "theme": "C", "title": "1台の感染PCから管理者権限が奪われる", "levels": [1,  2,  3], "estimatedMinutes": 20 },
     { "id": "C-02", "file": "C-02-idp-misconfig.json", "theme": "C", "title": "IdP連携の設定ミスで他システムに入られる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "C-03", "file": "C-03-insider-excess-access.json", "theme": "C", "title": "退職予定の社員が、広すぎる権限で情報を持ち出す", "levels": [2,  3], "estimatedMinutes": 15 },
@@ -31,6 +35,8 @@
     { "id": "C-08", "file": "C-08-ransomware-backup.json", "theme": "C", "title": "ランサムウェアにバックアップまで消され、元に戻せなくなる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "C-09", "file": "C-09-iot-camera-pivot.json", "theme": "C", "title": "防犯カメラの録画機が乗っ取られ、社内ネットワークへの足場にされる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "C-10", "file": "C-10-helpdesk-impersonation.json", "theme": "C", "title": "社員になりすました電話で、多要素認証をリセットされる", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "C-11", "file": "C-11-shared-local-admin.json", "theme": "C", "title": "全部のPCで管理者パスワードが同じで、1台の感染から次々に乗っ取られる", "levels": [2,  3], "estimatedMinutes": 15 },
+    { "id": "C-12", "file": "C-12-rogue-wifi-router.json", "theme": "C", "title": "社員が持ち込んだ無線ルーターから、建物の外の攻撃者に社内へ入られる", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "D-01", "file": "D-01-phishing-fake-login.json", "theme": "D", "title": "なりすましメールから偽ログイン画面へ誘導される", "levels": [1,  2,  3], "estimatedMinutes": 15 },
     { "id": "D-02", "file": "D-02-vendor-api-key.json", "theme": "D", "title": "委託先のAPIキー漏えいで顧客データが抜かれる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "D-03", "file": "D-03-bec-invoice.json", "theme": "D", "title": "取引先を名乗るメールで振込先を変えられる", "levels": [1,  2,  3], "estimatedMinutes": 15 },
@@ -41,6 +47,8 @@
     { "id": "D-08", "file": "D-08-vendor-remote-maintenance.json", "theme": "D", "title": "保守業者の常時開いた接続口から入られ、社内に広がる", "levels": [2,  3], "estimatedMinutes": 15 },
     { "id": "D-09", "file": "D-09-qr-phishing.json", "theme": "D", "title": "メールのQRコードをスマホで読み、偽のログイン画面にIDを入れてしまう", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "D-10", "file": "D-10-malicious-extension.json", "theme": "D", "title": "便利なブラウザ拡張機能が、更新で情報を盗むものに変わる", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "D-11", "file": "D-11-fake-recruiter.json", "theme": "D", "title": "転職のスカウトを装ったメッセージで、課題ファイルを開かされる", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "D-12", "file": "D-12-free-ai-service.json", "theme": "D", "title": "無料のAI・翻訳サービスに、顧客の情報を貼り付けてしまう", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "E-01", "file": "E-01-night-bulk-upload.json", "theme": "E", "title": "深夜の不審な大量通信に気づいたら", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "E-02", "file": "E-02-log-investigation.json", "theme": "E", "title": "ログからどこまで侵入されたかを追う", "levels": [2,  3], "estimatedMinutes": 20 },
     { "id": "E-03", "file": "E-03-ransomware-first-response.json", "theme": "E", "title": "画面に脅迫文が出たら（ランサムウェアの初動）", "levels": [1,  2], "estimatedMinutes": 15 },
@@ -50,6 +58,8 @@
     { "id": "E-07", "file": "E-07-urgent-vulnerability.json", "theme": "E", "title": "使っている機器に「緊急の脆弱性」が公表されたら", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "E-08", "file": "E-08-clicked-phishing-link.json", "theme": "E", "title": "怪しいメールのリンクを押して、IDを入れてしまったら", "levels": [1,  2], "estimatedMinutes": 15 },
     { "id": "E-09", "file": "E-09-website-defaced.json", "theme": "E", "title": "「御社のサイトから変なページに飛ばされる」と連絡が来たら", "levels": [1,  2], "estimatedMinutes": 15 },
-    { "id": "E-10", "file": "E-10-extortion-email.json", "theme": "E", "title": "「御社のデータを盗んだ。払わなければ公開する」とメールが来たら", "levels": [1,  2], "estimatedMinutes": 15 }
+    { "id": "E-10", "file": "E-10-extortion-email.json", "theme": "E", "title": "「御社のデータを盗んだ。払わなければ公開する」とメールが来たら", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "E-11", "file": "E-11-sns-photo-leak.json", "theme": "E", "title": "SNSに載せた職場の写真に、社内の情報が写り込んでいたら", "levels": [1,  2], "estimatedMinutes": 15 },
+    { "id": "E-12", "file": "E-12-partner-malware-report.json", "theme": "E", "title": "取引先から「御社の名前でウイルス付きのメールが届いた」と連絡が来たら", "levels": [1,  2], "estimatedMinutes": 15 }
   ]
 }

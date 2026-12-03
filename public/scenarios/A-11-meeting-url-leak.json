@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 1,
+  "id": "A-11",
+  "theme": "A",
+  "title": "Web会議のURLがSNSに出回り、知らない人が社内会議に入ってくる",
+  "summary": "参加者が、Web会議の画面をURLが写ったままSNSに投稿した。パスコードも待機室もない会議だったため、URLを拾った部外者がそのまま入り込み、共有された資料を録画していく。会議の入口の設定、組織のアカウントでの参加、URLの扱い方のルールで防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "Web会議サービス",
+        "kind": "cloud",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内・在宅勤務",
+        "kind": "lan",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "部外者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "SNSで会議のURLを見つけて、勝手に入ってくる人です。",
+          "deep": "公開された会議URLを収集し、無断で参加する第三者。荒らしや情報収集が目的。"
+        }
+      },
+      {
+        "id": "n-sns",
+        "label": "SNS",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "だれでも見られるSNSです。",
+          "deep": "公開範囲の広いSNS。投稿された画像は第三者に保存・拡散されうる。"
+        }
+      },
+      {
+        "id": "n-meeting",
+        "label": "社内の会議",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 440,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "新製品の打ち合わせをしているWeb会議です。守りたい大切な情報です。",
+          "deep": "社外秘の資料を画面共有するWeb会議。本シナリオの資産。"
+        },
+        "weaknesses": [
+          "パスコードも待機室もない",
+          "URLを知っていればだれでも入れる"
+        ]
+      },
+      {
+        "id": "n-host",
+        "label": "会議の主催者",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 780,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "会議を開いた社員です。",
+          "deep": "会議を作成し、参加者を管理する権限を持つ社員。"
+        }
+      },
+      {
+        "id": "n-staff",
+        "label": "参加した社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 780,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "在宅で会議に参加し、画面の写真をSNSに載せた社員です。",
+          "deep": "在宅勤務の参加者。会議画面のスクリーンショットをSNSに投稿した。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-sns",
+        "from": "n-staff",
+        "to": "n-sns",
+        "protocol": "投稿",
+        "label": "画面の写真",
+        "description": {
+          "beginner": "参加者が、URLが写った会議の画面をSNSに載せてしまう流れです。",
+          "deep": "会議URLを含む画面のスクリーンショットの公開投稿。"
+        }
+      },
+      {
+        "id": "e-attacker-sns",
+        "from": "n-attacker",
+        "to": "n-sns",
+        "protocol": "閲覧",
+        "label": "URLを拾う",
+        "description": {
+          "beginner": "部外者が、SNSの写真から会議のURLを読み取る流れです。",
+          "deep": "公開投稿の画像から会議IDとURLを収集する。"
+        }
+      },
+      {
+        "id": "e-attacker-meeting",
+        "from": "n-attacker",
+        "to": "n-meeting",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "そのまま参加",
+        "description": {
+          "beginner": "部外者が、URLだけで会議に入ってくる道です。",
+          "deep": "認証も承認もなしでの会議への参加。"
+        }
+      },
+      {
+        "id": "e-host-meeting",
+        "from": "n-host",
+        "to": "n-meeting",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "会議を開く",
+        "description": {
+          "beginner": "主催者が会議を開き、参加者を管理する道です。",
+          "deep": "主催者による会議の作成と参加者の管理。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "URLだけで入れる会議",
+      "highlight": {
+        "nodeIds": [
+          "n-meeting",
+          "n-host"
+        ],
+        "edgeIds": [
+          "e-host-meeting"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社内の会議を、Web会議サービスで開いています。",
+          "mechanism": "この会議は、URLを知っていればだれでも入れる設定です。",
+          "caution": "URLは「会議室の鍵」と同じだと考えてください。"
+        },
+        "deep": {
+          "conclusion": "社外秘の資料を扱う会議を、Web会議サービスで開催している。",
+          "mechanism": "会議にパスコード、待機室、参加者の認証が設定されておらず、URLが唯一の鍵になっている。",
+          "caution": "URLは転送やスクリーンショットで、意図せず広がりやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-leak",
+      "kind": "attack",
+      "level": 1,
+      "title": "画面の写真をSNSに投稿してしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-sns"
+        ],
+        "edgeIds": [
+          "e-staff-sns"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "参加者が「在宅で会議中」と、画面の写真をSNSに載せました。",
+          "mechanism": "参加した社員 → SNS。写真の端に、会議のURLが写っています。",
+          "caution": "本人は、URLが写っていることに気づいていません。"
+        },
+        "deep": {
+          "conclusion": "参加者が会議画面のスクリーンショットを公開SNSに投稿する。",
+          "mechanism": "参加者 → SNS。画像内に会議IDやURLが含まれていた。",
+          "caution": "削除しても、すでに保存・転載された画像は消せない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-join",
+      "kind": "attack",
+      "level": 1,
+      "title": "URLを拾った部外者が、会議に入ってくる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-sns",
+          "n-meeting"
+        ],
+        "edgeIds": [
+          "e-attacker-sns",
+          "e-attacker-meeting"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "部外者が写真からURLを読み取り、会議に入ってきます。",
+          "mechanism": "部外者 → SNS → 社内の会議。名前を社員っぽく変えて入ってきます。",
+          "caution": "参加者が多い会議では、知らない人が混じっても気づきにくいです。"
+        },
+        "deep": {
+          "conclusion": "第三者が公開画像からURLを取得し、会議に参加する。",
+          "mechanism": "部外者 → SNS → 会議（443/TCP）。表示名は自由に変えられるため、なりすましも容易。",
+          "caution": "参加者一覧を確認しない運用では、侵入に気づけない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：知らない人がいたら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "会議の参加者に、知らない名前を見つけたときの対応を選んでください。",
+          "mechanism": "だれが入っているかを確かめられるのは、主催者です。",
+          "caution": "気まずくても、確かめることが大切です。"
+        },
+        "deep": {
+          "conclusion": "参加者一覧に不明な参加者を見つけたときの対応を選ぶ。",
+          "mechanism": "主催者は参加者の確認と退出の権限を持つ。",
+          "caution": "確認を遠慮する雰囲気が、侵入を見逃す原因になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-record",
+      "kind": "attack",
+      "level": 2,
+      "title": "共有した資料を、録画されて持ち出される",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-meeting"
+        ],
+        "edgeIds": [
+          "e-attacker-meeting"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "部外者は、画面に映った資料を録画して持ち帰ります。",
+          "mechanism": "社内の会議 → 部外者。発売前の製品の情報が、外に出てしまいます。",
+          "caution": "画面に変な画像を流して、会議を荒らすこともあります。"
+        },
+        "deep": {
+          "conclusion": "部外者が、画面共有された資料を録画・撮影して持ち出す。",
+          "mechanism": "参加者の端末での録画は、会議サービス側では止められない。",
+          "caution": "情報の持ち出しに加え、不適切な画面共有による業務妨害も起きる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "入口を閉める・名乗らせる・URLを広げない",
+      "highlight": {
+        "nodeIds": [
+          "n-meeting",
+          "n-host",
+          "n-staff"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-lobby",
+        "cm-auth",
+        "cm-rule"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "パスコードと待機室、組織のアカウントでの参加、URLの扱いのルールを組み合わせます。",
+          "mechanism": "会議の入口に、もう1つ鍵をかけるイメージです。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "会議の入口制御、参加者の認証、URLの取り扱いルールを組み合わせる。",
+          "mechanism": "入口制御と認証はURL流出後の参加を、ルールは流出そのものを抑える。",
+          "caution": "社外の人を招く会議では、待機室で主催者が1人ずつ確認する運用が要になる。"
+        }
+      },
+      "presenterNote": "「社外のお客さまを招く会議ではどうする？」と問いかけ、待機室で主催者が確認する運用につなげてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "正しく参加した人が、どう行動するかに注目します。",
+          "caution": "最後は、参加者一人ひとりの注意が支えます。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "正規の参加者による持ち出しと、認証を経た侵入を考える。",
+          "caution": "資料の共有範囲を絞ることで、被害を小さくできる。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-lobby",
+      "name": "パスコードと待機室",
+      "summary": {
+        "beginner": "会議にパスコードをかけ、入る人は主催者が確認してから通します。",
+        "deep": "会議にパスコードを設定し、待機室で主催者が参加者を確認してから入室させる。"
+      },
+      "targetNodeIds": [
+        "n-meeting",
+        "n-host"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-meeting"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-join",
+        "s-attack-record"
+      ],
+      "businessImpact": {
+        "beginner": "主催者が、入ってくる人を1人ずつ確認する手間が増えます。",
+        "deep": "主催者の操作が増え、開始が遅れることがある。代理の主催者を決めておく。"
+      },
+      "residualRisk": {
+        "beginner": "パスコードもURLと一緒に漏れると、効果が弱まります。",
+        "deep": "パスコードを併記した招待文の流出や、待機室での見落としは残る。"
+      }
+    },
+    {
+      "id": "cm-auth",
+      "name": "社内の会議は、会社のアカウントだけ参加できる",
+      "summary": {
+        "beginner": "会社のアカウントでログインした人だけが、社内の会議に入れるようにします。",
+        "deep": "社内会議は組織のアカウントによる認証を必須にし、外部ユーザーの参加を既定で禁止する。"
+      },
+      "targetNodeIds": [
+        "n-meeting"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-meeting"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-join",
+        "s-attack-record"
+      ],
+      "businessImpact": {
+        "beginner": "社外の人を招くときは、別の設定の会議を用意する必要があります。",
+        "deep": "外部参加者を含む会議の運用ルールと、設定の切り替え手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "社員のアカウントが乗っ取られていると防げません。",
+        "deep": "侵害された正規アカウントによる参加は防げない。"
+      }
+    },
+    {
+      "id": "cm-rule",
+      "name": "URLを公開の場に出さないルール",
+      "summary": {
+        "beginner": "会議のURLや画面の写真を、SNSなど公開の場に載せないと決め、伝えます。",
+        "deep": "会議URLと会議画面の公開を禁止するルールを定め、研修と注意喚起で周知する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-sns"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-leak"
+      ],
+      "businessImpact": {
+        "beginner": "社員への周知と、定期的な呼びかけが必要です。",
+        "deep": "周知の継続が必要。私物端末やSNSの利用ルールとあわせて整理する。"
+      },
+      "residualRisk": {
+        "beginner": "うっかりの投稿は、ルールだけではなくなりません。",
+        "deep": "人の注意に頼る対策であり、誤投稿はゼロにならない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "会議の参加者一覧に、知らない名前の人がいました。どうしますか。",
+      "choices": [
+        {
+          "id": "c-ignore",
+          "text": "だれかが呼んだのだろうと考え、そのまま続ける"
+        },
+        {
+          "id": "c-check",
+          "text": "主催者が名乗ってもらい、分からなければ退出させる"
+        },
+        {
+          "id": "c-chat",
+          "text": "チャットに資料のファイルを送って、反応を見る"
+        },
+        {
+          "id": "c-end",
+          "text": "何も言わずに自分だけ退出する"
+        }
+      ],
+      "answerId": "c-check",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「名乗ってもらい、分からなければ退出させる」です。",
+          "mechanism": "知らない人がいる間は、大切な資料を画面に出さないようにします。",
+          "caution": "あとで、URLがどこから漏れたかも確かめます。"
+        },
+        "deep": {
+          "conclusion": "正解は、主催者による本人確認と、不明な参加者の退出である。",
+          "mechanism": "確認できるまで、画面共有と資料の送付を止める。",
+          "caution": "退出させたあとは、会議を作り直してURLを無効化することも検討する。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-insider",
+          "text": "正しく参加した人が、資料を録画して社外に持ち出す"
+        },
+        {
+          "id": "r-account",
+          "text": "乗っ取られた社員のアカウントで会議に入られる"
+        },
+        {
+          "id": "r-url",
+          "text": "URLだけで、だれでも会議に入られる"
+        },
+        {
+          "id": "r-photo",
+          "text": "URLの写った写真をSNSに投稿するルール違反が、まったく起きなくなる"
+        }
+      ],
+      "answerIds": [
+        "r-insider",
+        "r-account"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「正しい参加者の持ち出し」と「乗っ取られたアカウント」です。",
+          "mechanism": "どちらも、会議の入口を正しく通ってくる人の問題です。",
+          "caution": "画面に出す資料は、必要な分だけにしておくと安心です。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規参加者による持ち出しと、侵害アカウントによる参加である。",
+          "mechanism": "入口の制御は、正しく認証された参加者の行動までは制御できない。",
+          "caution": "共有資料の最小化や、透かしの表示で被害を抑える。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "会議のURLは「会議室の鍵」。SNSや公開の場に出さない。",
+    "パスコード・待機室・会社のアカウントでの参加で、入口を二重にする。",
+    "知らない参加者に気づいたら、資料を出す前に確かめる。"
+  ]
+}

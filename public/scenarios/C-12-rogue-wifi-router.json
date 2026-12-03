@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "id": "C-12",
+  "theme": "C",
+  "title": "社員が持ち込んだ無線ルーターから、建物の外の攻撃者に社内へ入られる",
+  "summary": "席の電波が弱いため、社員が家電量販店で買った無線ルーターを社内LANにつないだ。パスワードは初期設定のままで、建物の外にいる攻撃者がその電波から社内LANに入り、ファイルサーバーにたどり着く。登録した機器だけをつなぐ仕組み、無線の見回り、困ったときの相談先で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-outside",
+        "label": "建物の外",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "近くにいる攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-outside",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "駐車場などから、社内の電波を探している攻撃者です。",
+          "deep": "建物の近くで無線LANを探索し、弱い設定のアクセスポイントを探す攻撃者。"
+        }
+      },
+      {
+        "id": "n-rogue",
+        "label": "持ち込んだ無線ルーター",
+        "kind": "router",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員が自分で買って、社内LANにつないだ無線ルーターです。",
+          "deep": "管理部門が把握していない無許可のアクセスポイント。"
+        },
+        "weaknesses": [
+          "パスワードが初期設定のまま",
+          "社内LANに直接つながっている"
+        ]
+      },
+      {
+        "id": "n-staff",
+        "label": "持ち込んだ社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "「電波が弱いから」と、よかれと思ってルーターを置いた社員です。",
+          "deep": "業務の不便を自力で解決しようとした社員。悪意はない。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "社内LANから到達できる共有フォルダ。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-staff-rogue",
+        "from": "n-staff",
+        "to": "n-rogue",
+        "protocol": "LANケーブル",
+        "label": "社内LANにつなぐ",
+        "description": {
+          "beginner": "社員が、買ってきたルーターを社内LANにつなぐ流れです。",
+          "deep": "無許可のアクセスポイントを社内LANのポートに接続する。"
+        }
+      },
+      {
+        "id": "e-attacker-rogue",
+        "from": "n-attacker",
+        "to": "n-rogue",
+        "protocol": "Wi-Fi",
+        "label": "外から電波で接続",
+        "description": {
+          "beginner": "攻撃者が、建物の外からルーターの電波につなぐ道です。",
+          "deep": "初期パスワードのアクセスポイントへの無線接続。"
+        }
+      },
+      {
+        "id": "e-rogue-file",
+        "from": "n-rogue",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "社内に入る",
+        "description": {
+          "beginner": "ルーターを通って、社内の共有フォルダへ行く道です。",
+          "deep": "アクセスポイント経由での社内LAN、ファイルサーバーへの到達。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "社内LANは、つながった人を信じている",
+      "highlight": {
+        "nodeIds": [
+          "n-file",
+          "n-rogue"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社内LANにつながった機器は、共有フォルダなどを使えます。",
+          "mechanism": "社内LANは、建物の中の人しかつながれない前提で作られています。",
+          "caution": "その前提が崩れると、外からでも入れてしまいます。"
+        },
+        "deep": {
+          "conclusion": "社内LANは、接続した端末を一定程度信頼する設計になっている。",
+          "mechanism": "物理的に建物内にいることが、接続の前提条件として扱われている。",
+          "caution": "無線の経路が加わると、物理的な境界は意味を失う。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-plug",
+      "kind": "attack",
+      "level": 1,
+      "title": "電波が弱いので、自分でルーターを置く",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-rogue"
+        ],
+        "edgeIds": [
+          "e-staff-rogue"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "席の電波が弱いので、社員が自分で買ったルーターを社内LANにつなぎました。",
+          "mechanism": "持ち込んだ社員 → 無線ルーター。パスワードは箱に書いてある初期のままです。",
+          "caution": "社員に悪気はありません。仕事を楽にしたかっただけです。"
+        },
+        "deep": {
+          "conclusion": "社員が無許可のアクセスポイントを社内LANに接続する。",
+          "mechanism": "社員 → アクセスポイント。初期設定の認証情報のまま稼働している。",
+          "caution": "善意による無許可機器の設置は、気づかれにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-connect",
+      "kind": "attack",
+      "level": 1,
+      "title": "建物の外から、電波につながれる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-rogue"
+        ],
+        "edgeIds": [
+          "e-attacker-rogue"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、駐車場から電波を探し、初期のパスワードでつなぎます。",
+          "mechanism": "近くにいる攻撃者 → 無線ルーター。電波は壁を越えて外まで届きます。",
+          "caution": "初期のパスワードは、機種ごとに調べればすぐ分かることがあります。"
+        },
+        "deep": {
+          "conclusion": "攻撃者が建物外から、初期パスワードのアクセスポイントに接続する。",
+          "mechanism": "攻撃者 → アクセスポイント。電波は建物外まで届く。",
+          "caution": "初期設定の認証情報は、機種の情報から推測される場合がある。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：電波が弱いときは",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "席の電波が弱くて困ったときの、正しい対応を選んでください。",
+          "mechanism": "会社のネットワークにつなぐ機器を、だれが決めるかを考えます。",
+          "caution": "困りごとを伝えること自体が大切です。"
+        },
+        "deep": {
+          "conclusion": "業務環境の不便に対する適切な対応を選ぶ。",
+          "mechanism": "社内ネットワークに接続する機器は、管理部門が把握している必要がある。",
+          "caution": "相談しやすい窓口がないと、無許可の機器が増える。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-reach",
+      "kind": "attack",
+      "level": 2,
+      "title": "ルーターを通って、共有フォルダへ",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-rogue",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-attacker-rogue",
+          "e-rogue-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、ルーターを通って社内LANに入り、共有フォルダを開きます。",
+          "mechanism": "攻撃者 → 無線ルーター → ファイルサーバー。社員と同じように見えます。",
+          "caution": "建物の外にいるので、だれも気づきません。"
+        },
+        "deep": {
+          "conclusion": "攻撃者がアクセスポイント経由で社内LANに入り、ファイルサーバーに到達する。",
+          "mechanism": "攻撃者 → アクセスポイント → ファイルサーバー（445/TCP）。",
+          "caution": "通信は社内の端末と区別しにくく、入口の記録も残りにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "勝手につながせない・見回る・相談先を作る",
+      "highlight": {
+        "nodeIds": [
+          "n-rogue",
+          "n-staff"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-nac",
+        "cm-wids",
+        "cm-desk"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "登録した機器だけをつなぐ仕組み、無線の見回り、相談先を組み合わせます。",
+          "mechanism": "仕組みで止めることと、持ち込みたくならない工夫の両方が大切です。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "ネットワーク接続の認証、不正アクセスポイントの検知、相談窓口の整備を組み合わせる。",
+          "mechanism": "接続認証は無許可機器の接続を、検知は電波の悪用を、相談窓口は持ち込みの動機を抑える。",
+          "caution": "禁止だけでは、隠れて持ち込まれる。困りごとを解決する窓口が要になる。"
+        }
+      },
+      "presenterNote": "持ち込んだ社員を責める流れにならないよう、「なぜ持ち込みたくなったのか」から話を始めてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "会社が用意した無線や、ほかの持ち込み方を考えます。",
+          "caution": "仕組みと声かけの両方で補います。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "正規の無線LANの弱点と、検知や認証をすり抜ける機器を考える。",
+          "caution": "正規の無線LANの設定と、物理的なポートの管理で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-nac",
+      "name": "登録した機器だけが、社内LANにつながる",
+      "summary": {
+        "beginner": "会社が登録した機器以外は、社内LANにつないでも使えないようにします。",
+        "deep": "ネットワーク接続の認証（IEEE 802.1Xなど）で、登録済みの端末だけを社内LANに接続させる。"
+      },
+      "targetNodeIds": [
+        "n-rogue"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-rogue",
+        "e-rogue-file"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-plug",
+        "s-attack-reach"
+      ],
+      "businessImpact": {
+        "beginner": "新しい機器を使うとき、登録の手続きが必要になります。",
+        "deep": "対応するスイッチと認証の仕組みが必要。プリンタなど認証できない機器の例外管理も要る。"
+      },
+      "residualRisk": {
+        "beginner": "登録された機器のふりをされると、すり抜けられることがあります。",
+        "deep": "認証に対応しない機器向けの例外や、正規端末のなりすましは残る。"
+      }
+    },
+    {
+      "id": "cm-wids",
+      "name": "あやしい電波を見回る",
+      "summary": {
+        "beginner": "社内に、会社が置いていない無線の電波がないかを、定期的に見回ります。",
+        "deep": "無線の侵入検知や定期的な電波調査で、無許可のアクセスポイントを見つけて撤去する。"
+      },
+      "targetNodeIds": [
+        "n-rogue"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-rogue"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-connect"
+      ],
+      "businessImpact": {
+        "beginner": "見回りの道具と、見つけたときに対応する人が必要です。",
+        "deep": "検知の仕組みや調査の運用が必要。近隣の電波との区別も必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "見回りの合間に置かれた機器は、しばらく気づけません。",
+        "deep": "検知までの時間差があり、その間の悪用は防げない。"
+      }
+    },
+    {
+      "id": "cm-desk",
+      "name": "困ったときの相談先を作る",
+      "summary": {
+        "beginner": "電波が弱いなどの困りごとを、気軽に相談できる窓口を作り、すぐに対応します。",
+        "deep": "業務環境の不便を受け付ける窓口を整備し、正規の機器の増設などで速やかに解決する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-rogue"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-plug"
+      ],
+      "businessImpact": {
+        "beginner": "相談を受け付けて対応する担当者と、機器の予算が必要です。",
+        "deep": "対応の人員と、正規の無線LANの増設費用が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "相談せずに、こっそり持ち込む人はいなくなりません。",
+        "deep": "窓口を使わない利用者による持ち込みは残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "席の無線LANの電波が弱くて、仕事に困っています。どうしますか。",
+      "choices": [
+        {
+          "id": "c-buy",
+          "text": "家電量販店で無線ルーターを買って、社内LANにつなぐ"
+        },
+        {
+          "id": "c-ask",
+          "text": "情報システムの担当に相談する"
+        },
+        {
+          "id": "c-phone",
+          "text": "私物スマホのテザリングに業務PCをつなぐ"
+        },
+        {
+          "id": "c-cafe",
+          "text": "近くのお店の無料Wi-Fiを使う"
+        }
+      ],
+      "answerId": "c-ask",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「情報システムの担当に相談する」です。",
+          "mechanism": "社内のネットワークにつなぐ機器は、会社が把握している必要があります。",
+          "caution": "テザリングやお店のWi-Fiも、会社の守りの外を通ることになります。"
+        },
+        "deep": {
+          "conclusion": "正解は、管理部門への相談である。",
+          "mechanism": "無許可の機器や経路は、社内ネットワークの境界の外につながる入口になる。",
+          "caution": "相談を受けた側が速やかに解決することで、無許可の対応を防げる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-official",
+          "text": "会社の無線LANのパスワードが、外に漏れる"
+        },
+        {
+          "id": "r-gap",
+          "text": "見回りの合間に置かれた機器が、しばらく使われる"
+        },
+        {
+          "id": "r-exempt",
+          "text": "登録の例外にしたプリンタなどの機器を、足がかりにされる"
+        },
+        {
+          "id": "r-plug",
+          "text": "登録していない機器を、社内LANにつなぐとそのまま使える"
+        }
+      ],
+      "answerIds": [
+        "r-official",
+        "r-gap",
+        "r-exempt"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「会社の無線のパスワード漏れ」「見回りの合間」「例外の機器」です。",
+          "mechanism": "仕組みには、どうしてもすき間ができます。",
+          "caution": "登録していない機器は、登録の仕組みで使えなくなっています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規無線LANの認証情報の漏えい、検知の時間差、認証の例外である。",
+          "mechanism": "接続認証は無許可の機器を止めるが、正規の経路と例外は残る。",
+          "caution": "正規の無線LANも個人ごとの認証にし、例外機器は別のセグメントに分ける。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "社内LANにつなぐ機器は、会社が把握しているものだけにする。",
+    "電波は壁を越える。初期パスワードの機器は、外からの入口になる。",
+    "持ち込みを防ぐには、禁止だけでなく困りごとの相談先を作る。"
+  ]
+}

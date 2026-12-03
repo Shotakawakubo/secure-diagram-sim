@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 1,
+  "id": "C-11",
+  "theme": "C",
+  "title": "全部のPCで管理者パスワードが同じで、1台の感染から次々に乗っ取られる",
+  "summary": "社内のPCは、同じイメージから作られたため、PCの管理者アカウントのパスワードが全台共通だった。メールで1台が感染すると、攻撃者はそのパスワードで社内のほかのPCに次々と入り、システム管理者がログインしたPCから管理者の認証情報を奪ってファイルサーバーにたどり着く。PCごとに違うパスワード、PC同士の通信の制限、管理者アカウントの使い分けで防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN（PC）",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバーセグメント",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "メールでマルウェアを送ってくる攻撃者です。",
+          "deep": "メール添付で初期侵入を図り、内部で横展開する攻撃者。"
+        }
+      },
+      {
+        "id": "n-pc1",
+        "label": "感染したPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "メールの添付ファイルを開いて、感染したPCです。",
+          "deep": "初期侵入された業務PC。ローカル管理者の認証情報を抜き取られる。"
+        },
+        "weaknesses": [
+          "PCの管理者パスワードが全台共通"
+        ]
+      },
+      {
+        "id": "n-pc2",
+        "label": "ほかのPC（同じ設定）",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "同じ管理者パスワードの、社内のほかのPCです。",
+          "deep": "同一イメージで展開された業務PC群。システム管理者が作業でログインしたPCを含む。"
+        },
+        "weaknesses": [
+          "PC同士で自由に通信できる",
+          "システム管理者がふだん使いでログインしている"
+        ]
+      },
+      {
+        "id": "n-dc",
+        "label": "ディレクトリサーバー",
+        "kind": "directory",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員のアカウントや権限をまとめて管理するサーバーです。",
+          "deep": "ドメインのアカウントと権限を管理するディレクトリサービス。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "全部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "全社の共有フォルダ。管理者権限ですべて参照できる。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-pc1",
+        "from": "n-attacker",
+        "to": "n-pc1",
+        "protocol": "メール",
+        "label": "添付ファイル",
+        "description": {
+          "beginner": "攻撃者が、マルウェア付きのメールを送ってくる流れです。",
+          "deep": "マルウェアを含む添付ファイルによる初期侵入。"
+        }
+      },
+      {
+        "id": "e-pc1-pc2",
+        "from": "n-pc1",
+        "to": "n-pc2",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "同じパスワードで入る",
+        "description": {
+          "beginner": "感染したPCから、同じ管理者パスワードでほかのPCに入る道です。",
+          "deep": "共通のローカル管理者認証情報を使った横展開。"
+        }
+      },
+      {
+        "id": "e-pc2-dc",
+        "from": "n-pc2",
+        "to": "n-dc",
+        "protocol": "Kerberos",
+        "port": "88/TCP",
+        "label": "管理者として認証",
+        "description": {
+          "beginner": "奪ったシステム管理者の認証情報で、ディレクトリサーバーに入る道です。",
+          "deep": "窃取したドメイン管理者の認証情報による認証。"
+        }
+      },
+      {
+        "id": "e-pc2-file",
+        "from": "n-pc2",
+        "to": "n-file",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダ",
+        "description": {
+          "beginner": "管理者の権限で、全部署の共有フォルダを開く道です。",
+          "deep": "ドメイン管理者権限でのファイルサーバーへのアクセス。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "PCの管理者パスワードが、全部同じ",
+      "highlight": {
+        "nodeIds": [
+          "n-pc1",
+          "n-pc2"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社内のPCは、同じ設定をまとめてコピーして作られました。",
+          "mechanism": "そのため、PCの管理者アカウントのパスワードも、全部のPCで同じです。",
+          "caution": "1台で分かれば、全部のPCの鍵が開くことになります。"
+        },
+        "deep": {
+          "conclusion": "業務PCは同一イメージから展開され、ローカル管理者のパスワードが全台共通になっている。",
+          "mechanism": "1台で認証情報が取得されれば、同じ認証情報で全台に管理者としてログインできる。",
+          "caution": "ローカル管理者の共通化は、横展開の典型的な足がかりになる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-infect",
+      "kind": "attack",
+      "level": 2,
+      "title": "メールの添付で、1台が感染する",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pc1"
+        ],
+        "edgeIds": [
+          "e-attacker-pc1"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "社員がメールの添付ファイルを開き、PCが感染しました。",
+          "mechanism": "攻撃者 → 感染したPC。攻撃者はPCを遠くから操作できるようになります。",
+          "caution": "PCの中から、管理者のパスワードの情報を取り出します。"
+        },
+        "deep": {
+          "conclusion": "添付ファイルの実行により、業務PCが侵害される。",
+          "mechanism": "攻撃者 → PC。権限を昇格し、ローカル管理者のパスワードハッシュを取得する。",
+          "caution": "メールの入口対策をすり抜ける添付ファイルは、一定の割合で残る。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "メールの添付による最初の感染は、このシナリオの対策では防げません。",
+        "deep": "初期侵入はメール側の対策と利用者教育の範囲であり、本シナリオの対策では防げない。"
+      }
+    },
+    {
+      "id": "s-attack-lateral",
+      "kind": "attack",
+      "level": 2,
+      "title": "同じパスワードで、ほかのPCに次々入る",
+      "highlight": {
+        "nodeIds": [
+          "n-pc1",
+          "n-pc2"
+        ],
+        "edgeIds": [
+          "e-pc1-pc2"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、同じ管理者パスワードで、社内のほかのPCに次々と入ります。",
+          "mechanism": "感染したPC → ほかのPC。どのPCでも、管理者として入れてしまいます。",
+          "caution": "メールを開いていないPCまで、乗っ取られていきます。"
+        },
+        "deep": {
+          "conclusion": "共通のローカル管理者認証情報で、ほかのPCへ横展開する。",
+          "mechanism": "感染PC → ほかのPC（445/TCP）。パスワードを解読せずハッシュのまま使う手法もある。",
+          "caution": "PC同士の通信が許可されていることが、横展開を容易にしている。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：なぜ広がったのか",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "1台の感染が、ほかのPCに広がった理由を選んでください。",
+          "mechanism": "攻撃者が、ほかのPCに入るときに使ったものを考えます。",
+          "caution": "「同じ鍵」は便利ですが、危険でもあります。"
+        },
+        "deep": {
+          "conclusion": "横展開を可能にした要因を選ぶ。",
+          "mechanism": "攻撃者が新たに認証情報を盗まずに済んだ理由を考える。",
+          "caution": "共通の認証情報は、1か所の侵害を全体の侵害に変える。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-escalate",
+      "kind": "attack",
+      "level": 3,
+      "title": "システム管理者の認証情報を奪い、全部の資料へ",
+      "highlight": {
+        "nodeIds": [
+          "n-pc2",
+          "n-dc",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-pc2-dc",
+          "e-pc2-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "乗っ取ったPCの中に、システム管理者がログインしたことのあるPCがありました。",
+          "mechanism": "そこから管理者の認証情報を奪い、ほかのPC → ディレクトリサーバー → ファイルサーバーへ。",
+          "caution": "全部署の資料を、自由に見られてしまいます。"
+        },
+        "deep": {
+          "conclusion": "システム管理者がログインしたPCから、ドメイン管理者の認証情報を取得する。",
+          "mechanism": "PC → ディレクトリ（88/TCP）→ ファイルサーバー（445/TCP）。ドメイン全体の権限を得る。",
+          "caution": "管理者が一般のPCにログインすると、そのPCのメモリに認証情報が残る。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "鍵を分ける・つなげない・管理者を使い分ける",
+      "highlight": {
+        "nodeIds": [
+          "n-pc1",
+          "n-pc2",
+          "n-dc"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-laps",
+        "cm-fw",
+        "cm-tier"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "PCごとに違うパスワード、PC同士の通信の制限、管理者アカウントの使い分けを組み合わせます。",
+          "mechanism": "1台が感染しても、そこで止まるようにします。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "ローカル管理者パスワードの個別化と自動変更、端末間通信の制限、管理者アカウントの階層分離を組み合わせる。",
+          "mechanism": "個別化と通信制限は横展開を、階層分離はドメイン管理者の認証情報の露出を抑える。",
+          "caution": "初期侵入をなくすことはできないため、広がらない設計が被害の大きさを決める。"
+        }
+      },
+      "presenterNote": "「メールの対策をすればいいのでは？」という意見に、最初の1台は防ぎきれない前提で広がりを止める考え方を話してください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "最初の1台と、その社員が使えるものを考えます。",
+          "caution": "広がらなくても、最初の1台の被害は残ります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "初期侵入と、侵害された利用者自身の権限の範囲を考える。",
+          "caution": "EDRや最小権限の徹底で、残る被害を小さくする。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-laps",
+      "name": "PCごとに違う管理者パスワードを、自動で設定する",
+      "summary": {
+        "beginner": "PCの管理者パスワードを、1台ずつ違うものに自動で変え、定期的に変更します。",
+        "deep": "ローカル管理者パスワードを端末ごとに自動生成・定期変更し、ディレクトリで安全に保管する仕組みを使う。"
+      },
+      "targetNodeIds": [
+        "n-pc1",
+        "n-pc2"
+      ],
+      "blocksEdgeIds": [
+        "e-pc1-pc2"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-lateral"
+      ],
+      "businessImpact": {
+        "beginner": "PCの修理などで管理者パスワードが必要なとき、調べる手順が増えます。",
+        "deep": "パスワードの参照権限と手順の整備が必要。仕組みの導入と設定が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "1台の中の情報は、その台では盗まれます。",
+        "deep": "侵害された端末上の認証情報や、ほかの経路の認証情報は防げない。"
+      }
+    },
+    {
+      "id": "cm-fw",
+      "name": "PC同士の通信を止める",
+      "summary": {
+        "beginner": "業務で必要のない、PCからPCへの通信を止めます。",
+        "deep": "端末のファイアウォールで、PC間のSMBなど管理用の通信を拒否し、管理用端末からの通信だけを許可する。"
+      },
+      "targetNodeIds": [
+        "n-pc1",
+        "n-pc2"
+      ],
+      "blocksEdgeIds": [
+        "e-pc1-pc2"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-lateral"
+      ],
+      "businessImpact": {
+        "beginner": "PC同士でファイルを共有する使い方ができなくなります。",
+        "deep": "端末間の共有や一部の管理ツールに影響する。事前の通信調査が必要。"
+      },
+      "residualRisk": {
+        "beginner": "サーバーを経由した広がりは、止められません。",
+        "deep": "サーバー経由の横展開や、許可された管理用通信の悪用は残る。"
+      }
+    },
+    {
+      "id": "cm-tier",
+      "name": "管理者アカウントを使い分ける",
+      "summary": {
+        "beginner": "システム管理者は、ふだんのPCに管理者アカウントでログインしないようにします。",
+        "deep": "ドメイン管理者は専用の管理端末からのみ利用し、一般PCへのログインを禁止する階層分離を行う。"
+      },
+      "targetNodeIds": [
+        "n-dc",
+        "n-pc2"
+      ],
+      "blocksEdgeIds": [
+        "e-pc2-dc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-escalate"
+      ],
+      "businessImpact": {
+        "beginner": "管理者は、作業ごとに専用の端末やアカウントを使う手間が増えます。",
+        "deep": "管理用端末の用意と、作業手順の変更が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "管理者用の端末そのものを狙われると、防げません。",
+        "deep": "管理用端末の侵害や、管理者本人へのフィッシングは残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 2,
+      "question": "1台の感染が、ほかのPCに広がった一番の理由はどれですか。",
+      "choices": [
+        {
+          "id": "c-same",
+          "text": "全部のPCで、管理者パスワードが同じだったから"
+        },
+        {
+          "id": "c-mail",
+          "text": "メールの添付ファイルを開いたから"
+        },
+        {
+          "id": "c-old",
+          "text": "PCが古かったから"
+        },
+        {
+          "id": "c-many",
+          "text": "社内のPCの台数が多かったから"
+        }
+      ],
+      "answerId": "c-same",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「全部のPCで、管理者パスワードが同じだったから」です。",
+          "mechanism": "攻撃者は、1台で手に入れた鍵を、ほかのPCでそのまま使えました。",
+          "caution": "メールを開いたことは、最初の1台が感染した理由です。"
+        },
+        "deep": {
+          "conclusion": "正解は、ローカル管理者認証情報の共通化である。",
+          "mechanism": "攻撃者は追加の窃取なしに、全台へ管理者権限でアクセスできた。",
+          "caution": "添付ファイルの実行は初期侵入の要因であり、拡大の要因とは分けて考える。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-first",
+          "text": "メールの添付で、最初の1台が感染する"
+        },
+        {
+          "id": "r-user",
+          "text": "感染したPCの社員が見られる資料を、持ち出される"
+        },
+        {
+          "id": "r-admin",
+          "text": "管理者用の端末を、直接狙われる"
+        },
+        {
+          "id": "r-same",
+          "text": "1台の管理者パスワードで、全部のPCに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-first",
+        "r-user",
+        "r-admin"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「最初の1台の感染」「その社員が見られる資料」「管理者用の端末」です。",
+          "mechanism": "広がりは止められても、最初の1台とその社員の権限の分は残ります。",
+          "caution": "全部のPCに入られることは、PCごとに違うパスワードで防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、初期侵入、侵害された利用者の権限内の被害、管理用端末への攻撃である。",
+          "mechanism": "対策は横展開と権限の拡大を抑えるが、起点そのものは残る。",
+          "caution": "EDRによる早期検知と、利用者の権限の最小化で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "PCの管理者パスワードが全台共通だと、1台の感染が全台に広がる。",
+    "PC同士の通信は、業務に必要なものだけにする。",
+    "システム管理者は、ふだんのPCに管理者アカウントでログインしない。"
+  ]
+}

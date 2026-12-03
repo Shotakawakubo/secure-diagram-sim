@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 1,
+  "id": "D-11",
+  "theme": "D",
+  "title": "転職のスカウトを装ったメッセージで、課題ファイルを開かされる",
+  "summary": "ビジネスSNSで、採用担当を名乗る人から開発者にスカウトが届く。「選考の課題です」と送られたファイルを業務PCで開くとマルウェアが動き、PCに保存されたソースコード保管庫の鍵を盗まれる。私的なやり取りを業務PCで行わないこと、端末の監視、鍵の守り方で防ぐ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "業務PC",
+        "kind": "lan",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "開発用のサービス",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "採用担当を名乗る攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "有名な会社の採用担当のふりをした攻撃者です。",
+          "deep": "実在企業の採用担当を装い、開発者に接触する攻撃者。"
+        }
+      },
+      {
+        "id": "n-sns",
+        "label": "ビジネスSNS",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "仕事の経歴を載せて、人とつながるSNSです。",
+          "deep": "職歴を公開するビジネス向けSNS。所属や担当技術から標的を選べる。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "開発者の業務PC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 440,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "ソースコードを書いている、開発者の業務PCです。",
+          "deep": "ソースコード保管庫やクラウドの認証情報が保存された開発用PC。"
+        },
+        "weaknesses": [
+          "私的なファイルも業務PCで開く",
+          "保管庫の鍵がPCに保存されている"
+        ]
+      },
+      {
+        "id": "n-repo",
+        "label": "ソースコードの保管庫",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 780,
+        "y": 260,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社のプログラムのソースコードが入っています。守りたい大切なデータです。",
+          "deep": "社内のソースコードを管理するリポジトリ。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-attacker-sns",
+        "from": "n-attacker",
+        "to": "n-sns",
+        "protocol": "メッセージ",
+        "label": "スカウト",
+        "description": {
+          "beginner": "攻撃者が、SNSでスカウトのメッセージを送る流れです。",
+          "deep": "ビジネスSNSのダイレクトメッセージによる接触。"
+        }
+      },
+      {
+        "id": "e-sns-pc",
+        "from": "n-sns",
+        "to": "n-pc",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "課題ファイルを開く",
+        "description": {
+          "beginner": "送られた課題ファイルを、業務PCで開いてしまう流れです。",
+          "deep": "課題を装ったファイル（実行するとマルウェアが動く）を業務PCで開く。"
+        }
+      },
+      {
+        "id": "e-pc-repo",
+        "from": "n-pc",
+        "to": "n-repo",
+        "protocol": "SSH / HTTPS",
+        "port": "22/TCP",
+        "label": "保存された鍵",
+        "description": {
+          "beginner": "PCに保存された鍵で、ソースコードの保管庫に入る道です。",
+          "deep": "端末に保存されたSSH鍵やアクセストークンでのリポジトリへのアクセス。"
+        }
+      },
+      {
+        "id": "e-pc-attacker",
+        "from": "n-pc",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "鍵とコードを送る",
+        "description": {
+          "beginner": "マルウェアが、盗んだ鍵やソースコードを攻撃者に送る流れです。",
+          "deep": "窃取した認証情報とソースコードの外部送信。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "仕事の経歴は、攻撃者にも見えている",
+      "highlight": {
+        "nodeIds": [
+          "n-sns",
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ビジネスSNSには、勤め先や得意な技術を載せている人が多くいます。",
+          "mechanism": "攻撃者は、それを見て「この会社の開発者」をねらいます。",
+          "caution": "転職のスカウトは、うれしくて警戒がゆるみやすい話です。"
+        },
+        "deep": {
+          "conclusion": "ビジネスSNSの公開情報から、標的企業の開発者を特定できる。",
+          "mechanism": "採用の打診は、利用者の警戒を下げる口実として使われる。",
+          "caution": "開発者のPCには、ソースコードやクラウドへの鍵が集まっている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-dm",
+      "kind": "attack",
+      "level": 1,
+      "title": "有名な会社からのスカウトが届く",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-sns"
+        ],
+        "edgeIds": [
+          "e-attacker-sns"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "有名な会社の採用担当を名乗る人から、スカウトのメッセージが届きました。",
+          "mechanism": "採用担当を名乗る攻撃者 → ビジネスSNS。何度かやり取りして信用させます。",
+          "caution": "相手のプロフィールも、本物らしく作られています。"
+        },
+        "deep": {
+          "conclusion": "実在企業の採用担当を装い、SNSで接触する。",
+          "mechanism": "攻撃者 → ビジネスSNS。複数回のやり取りで信頼関係を作ってから本題に入る。",
+          "caution": "偽のプロフィールは、写真や職歴まで作り込まれていることがある。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "SNSでのメッセージそのものは、会社では止められません。",
+        "deep": "私的なSNSでの接触は、組織の管理の範囲外である。"
+      }
+    },
+    {
+      "id": "s-attack-open",
+      "kind": "attack",
+      "level": 1,
+      "title": "「選考の課題です」とファイルを開かせる",
+      "highlight": {
+        "nodeIds": [
+          "n-sns",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-sns-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "「選考の課題です。動かしてみてください」と、ファイルが送られてきます。",
+          "mechanism": "ビジネスSNS → 開発者の業務PC。手元にあった業務PCで開いてしまいました。",
+          "caution": "開いたとたんに、見えないところでマルウェアが動きます。"
+        },
+        "deep": {
+          "conclusion": "選考課題を装ったファイルを、開発者が業務PCで実行する。",
+          "mechanism": "SNS → 業務PC（443/TCP）。課題のプログラムや依存部品に、悪意のある処理が含まれる。",
+          "caution": "開発者は「コードを動かす」ことに慣れており、実行への抵抗が小さい。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：課題ファイルを受け取ったら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "SNSで課題のファイルを受け取ったときの対応を選んでください。",
+          "mechanism": "どのPCで開くかが、会社への影響を分けます。",
+          "caution": "転職活動そのものは、悪いことではありません。"
+        },
+        "deep": {
+          "conclusion": "外部から受け取ったファイルの扱いとして適切なものを選ぶ。",
+          "mechanism": "業務PCには、組織の資産へのアクセス手段が集まっている。",
+          "caution": "私的な活動と業務の端末を分けることが、組織への波及を防ぐ。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-steal",
+      "kind": "attack",
+      "level": 2,
+      "title": "保管庫の鍵を盗まれ、ソースコードを持ち出される",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-repo",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-pc-repo",
+          "e-pc-attacker"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "マルウェアは、PCに保存された保管庫の鍵を見つけて、攻撃者に送ります。",
+          "mechanism": "開発者の業務PC → ソースコードの保管庫、そして攻撃者へ。",
+          "caution": "ソースコードに書かれたほかの鍵まで、見つけられることがあります。"
+        },
+        "deep": {
+          "conclusion": "マルウェアが端末上のSSH鍵やトークンを取得し、リポジトリからソースコードを持ち出す。",
+          "mechanism": "業務PC → 保管庫（22/TCP）→ 攻撃者（443/TCP）。",
+          "caution": "ソースコード内の認証情報が、さらなる侵入に使われることがある。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 2,
+      "title": "業務PCで開かない・見張る・鍵を置かない",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-repo"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-separate",
+        "cm-edr",
+        "cm-keys"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "私的なやり取りを業務PCで行わない、PCを見張る、鍵の守り方を変える、を組み合わせます。",
+          "mechanism": "開いてしまっても、大事なものに届かないようにします。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "業務と私的利用の端末分離、EDR、認証情報の保護（短い有効期限・多要素・ハードウェア鍵）を組み合わせる。",
+          "mechanism": "端末分離はファイルの実行を、EDRは送信を、鍵の保護は盗まれた鍵の悪用を抑える。",
+          "caution": "開発者向けに、この手口の具体例を共有しておくことも有効である。"
+        }
+      },
+      "presenterNote": "転職活動を否定する話にならないよう、「私物の端末で開く」という現実的な線引きを伝えてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "ルールを守らない場合や、ほかの入口を考えます。",
+          "caution": "手口を知っていることが、いちばんの守りになります。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "利用者の判断と、ほかの経路からの接触を考える。",
+          "caution": "手口の具体例を共有し、利用者自身が気づけるようにする。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-separate",
+      "name": "私的なやり取りのファイルは、業務PCで開かない",
+      "summary": {
+        "beginner": "転職活動など、仕事以外で受け取ったファイルは業務PCで開かないと決めます。",
+        "deep": "私的な活動で受け取ったファイルは業務端末で扱わないルールを定め、業務PCでのSNSの利用も制限する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-sns-pc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-open"
+      ],
+      "businessImpact": {
+        "beginner": "業務PCで、私的なサイトやファイルを使いにくくなります。",
+        "deep": "業務端末での私的利用の制限について、周知と合意が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "ルールを守らずに開いてしまう人はいます。",
+        "deep": "ルールの不遵守や、業務を装った接触は防げない。"
+      }
+    },
+    {
+      "id": "cm-edr",
+      "name": "PCのあやしい動きを見張る（EDR）",
+      "summary": {
+        "beginner": "PCの中のあやしい動きを見つけて止め、担当者に知らせます。",
+        "deep": "EDRで不審なプロセスや認証情報へのアクセス、外部送信を検知・遮断する。"
+      },
+      "targetNodeIds": [
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-attacker"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-steal"
+      ],
+      "businessImpact": {
+        "beginner": "導入と、通知を見て判断する担当者が必要です。",
+        "deep": "製品の費用と、アラートを確認する運用体制が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "新しい手口は、見逃すことがあります。",
+        "deep": "未知の手口や、正規のツールを使った送信は検知できない場合がある。"
+      }
+    },
+    {
+      "id": "cm-keys",
+      "name": "保管庫の鍵をPCに置きっぱなしにしない",
+      "summary": {
+        "beginner": "保管庫に入る鍵は、短い期間で使えなくなるものにし、使うときは本人確認をします。",
+        "deep": "SSH鍵やトークンは有効期限を短くし、ハードウェア鍵や多要素認証で利用時に本人確認を求める。"
+      },
+      "targetNodeIds": [
+        "n-repo",
+        "n-pc"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-repo"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-steal"
+      ],
+      "businessImpact": {
+        "beginner": "保管庫を使うたびに、確認の手間が少し増えます。",
+        "deep": "開発者の操作が増える。ハードウェア鍵の配布と管理が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "PCを遠隔操作されている間は、そのPCから使われることがあります。",
+        "deep": "侵害された端末上で、利用者の操作に便乗される場合は防げない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "SNSでスカウトを受け、「選考の課題」としてファイルが送られてきました。どうしますか。",
+      "choices": [
+        {
+          "id": "c-work",
+          "text": "すぐに試したいので、業務PCで開いて動かす"
+        },
+        {
+          "id": "c-own",
+          "text": "業務PCでは開かず、相手の会社の正式な窓口で採用担当が実在するか確かめる"
+        },
+        {
+          "id": "c-share",
+          "text": "同僚にも面白い課題だと転送する"
+        },
+        {
+          "id": "c-zip",
+          "text": "パスワード付きの圧縮ファイルなら安全なので開く"
+        }
+      ],
+      "answerId": "c-own",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「業務PCでは開かず、相手が本物か正式な窓口で確かめる」です。",
+          "mechanism": "業務PCには、会社の大切なものにつながる鍵が入っています。",
+          "caution": "パスワード付きの圧縮ファイルは、検査をすり抜けるためによく使われます。"
+        },
+        "deep": {
+          "conclusion": "正解は、業務端末で開かず、公式の連絡先で相手の実在を確認することである。",
+          "mechanism": "業務端末での実行は、組織の資産への侵入経路になる。",
+          "caution": "パスワード付き圧縮ファイルは、セキュリティ製品の検査を回避する目的で使われる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 2,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-rule",
+          "text": "ルールを知っていても、業務PCで開いてしまう"
+        },
+        {
+          "id": "r-mail",
+          "text": "取引先を装ったメールで、業務として同じ手口が来る"
+        },
+        {
+          "id": "r-new",
+          "text": "新しい手口のマルウェアを、見張りが見逃す"
+        },
+        {
+          "id": "r-key",
+          "text": "PCに置いた鍵が、いつまでも使える"
+        }
+      ],
+      "answerIds": [
+        "r-rule",
+        "r-mail",
+        "r-new"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「業務PCで開いてしまう」「業務を装った手口」「新しいマルウェア」です。",
+          "mechanism": "人の判断や、新しい手口は、仕組みだけでは止めきれません。",
+          "caution": "いつまでも使える鍵は、鍵の守り方を変えることで防げています。"
+        },
+        "deep": {
+          "conclusion": "残るのは、ルールの不遵守、業務を装った接触、未知のマルウェアである。",
+          "mechanism": "端末分離は私的な経路を、EDRは既知の挙動を抑えるが、例外は残る。",
+          "caution": "手口の共有と、報告しやすい雰囲気づくりで補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "スカウトなど、うれしい話は警戒がゆるむ。攻撃者もそれを知っている。",
+    "仕事以外で受け取ったファイルは、業務PCで開かない。",
+    "保管庫などの鍵は、短い期限と本人確認で守る。"
+  ]
+}

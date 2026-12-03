@@ -1,0 +1,534 @@
+{
+  "schemaVersion": 1,
+  "id": "B-12",
+  "theme": "B",
+  "title": "本番のデータを入れたテスト用サイトが、だれでも見られる状態で残っている",
+  "summary": "新しい機能を試すため、本番の顧客データをそのままコピーしたテスト用サイトをクラウドに作った。ログインなしで開ける状態のまま放置され、検索エンジンに見つかって顧客情報を読まれる。テストでは架空のデータを使い、テスト環境に入口の制限をかけ、作った環境を台帳で管理して片づけることで防ぐ。",
+  "levels": [
+    2,
+    3
+  ],
+  "estimatedMinutes": 15,
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-test",
+        "label": "クラウド（テスト環境）",
+        "kind": "cloud",
+        "x": 290,
+        "y": 20,
+        "width": 300,
+        "height": 480
+      },
+      {
+        "id": "z-prod",
+        "label": "本番環境",
+        "kind": "server",
+        "x": 620,
+        "y": 20,
+        "width": 320,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "検索で、だれでも開けるサイトを探している攻撃者です。",
+          "deep": "検索エンジンや公開サーバーの検索サービスで、露出した環境を探す攻撃者。"
+        }
+      },
+      {
+        "id": "n-search",
+        "label": "検索エンジン",
+        "kind": "other",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "インターネット上のページを集めて、検索できるようにする仕組みです。",
+          "deep": "公開されたページを自動で巡回し、索引に登録する検索エンジン。"
+        }
+      },
+      {
+        "id": "n-test-web",
+        "label": "テスト用サイト",
+        "kind": "server",
+        "zoneId": "z-test",
+        "x": 440,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "新しい機能を試すために作った、テスト用のサイトです。",
+          "deep": "開発者が作成した検証用Webアプリ。ログインなしで公開されている。"
+        },
+        "weaknesses": [
+          "ログインなしでだれでも開ける",
+          "使い終わっても消されていない"
+        ]
+      },
+      {
+        "id": "n-test-db",
+        "label": "テスト用データベース",
+        "kind": "database",
+        "zoneId": "z-test",
+        "x": 440,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "本番の顧客データを、そのままコピーしたデータベースです。守りたい大切なデータです。",
+          "deep": "本番DBの複製。実在の顧客情報を含む。本シナリオの資産。"
+        },
+        "weaknesses": [
+          "本番の顧客データがそのまま入っている"
+        ]
+      },
+      {
+        "id": "n-prod-db",
+        "label": "本番データベース",
+        "kind": "database",
+        "zoneId": "z-prod",
+        "x": 780,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "お客さまの情報が入った、本番のデータベースです。",
+          "deep": "本番の顧客DB。アクセス制御と監視が整っている。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-prod-test",
+        "from": "n-prod-db",
+        "to": "n-test-db",
+        "protocol": "コピー",
+        "label": "本番データを複製",
+        "description": {
+          "beginner": "本番のデータを、そのままテスト用にコピーする流れです。",
+          "deep": "本番DBのダンプをテスト環境へ複製する作業。"
+        }
+      },
+      {
+        "id": "e-search-test",
+        "from": "n-search",
+        "to": "n-test-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "自動で見つける",
+        "description": {
+          "beginner": "検索エンジンが、テスト用サイトを見つけて登録する流れです。",
+          "deep": "検索エンジンのクローラによる巡回と索引登録。"
+        }
+      },
+      {
+        "id": "e-attacker-search",
+        "from": "n-attacker",
+        "to": "n-search",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "検索で探す",
+        "description": {
+          "beginner": "攻撃者が、検索でテスト用サイトを探す流れです。",
+          "deep": "検索エンジンでテスト環境らしいURLや画面の文言を検索する。"
+        }
+      },
+      {
+        "id": "e-attacker-testweb",
+        "from": "n-attacker",
+        "to": "n-test-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ログインなしで開く",
+        "description": {
+          "beginner": "攻撃者が、テスト用サイトをそのまま開く道です。",
+          "deep": "認証のないテスト環境への直接アクセス。"
+        }
+      },
+      {
+        "id": "e-testweb-testdb",
+        "from": "n-test-web",
+        "to": "n-test-db",
+        "protocol": "SQL",
+        "port": "3306/TCP",
+        "label": "顧客データ",
+        "description": {
+          "beginner": "テスト用サイトが、テスト用データベースを読む道です。",
+          "deep": "テスト用Webアプリからテスト用DBへの問い合わせ。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 2,
+      "title": "本番は守られている。では、テスト環境は？",
+      "highlight": {
+        "nodeIds": [
+          "n-prod-db",
+          "n-test-web",
+          "n-test-db"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "本番のデータベースは、しっかり守られています。",
+          "mechanism": "でも、新しい機能を試すためのテスト用サイトは、急いで作られました。",
+          "caution": "守りの手薄な場所に、同じ大切なデータがあると危険です。"
+        },
+        "deep": {
+          "conclusion": "本番環境にはアクセス制御と監視が整っている。",
+          "mechanism": "一方、検証用に作られたテスト環境は、本番と同じ基準で管理されていない。",
+          "caution": "データの価値は置き場所で変わらない。管理の弱い複製が漏えいの入口になる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-copy",
+      "kind": "attack",
+      "level": 2,
+      "title": "本番のデータを、そのままテストに使う",
+      "highlight": {
+        "nodeIds": [
+          "n-prod-db",
+          "n-test-db"
+        ],
+        "edgeIds": [
+          "e-prod-test"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "テストを本物らしくするため、本番の顧客データをそのままコピーしました。",
+          "mechanism": "本番データベース → テスト用データベース。名前も住所も本物です。",
+          "caution": "テスト用でも、入っているのは本物のお客さまの情報です。"
+        },
+        "deep": {
+          "conclusion": "検証のため、本番の顧客データをテスト環境へそのまま複製する。",
+          "mechanism": "本番DB → テスト用DB。個人情報が加工されずに含まれる。",
+          "caution": "複製した時点で、本番と同じ水準の保護が必要なデータが増える。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-find",
+      "kind": "attack",
+      "level": 2,
+      "title": "検索エンジンに見つかる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-search",
+          "n-test-web"
+        ],
+        "edgeIds": [
+          "e-attacker-search",
+          "e-search-test"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "テスト用サイトはログインなしで開けるので、検索エンジンに登録されました。",
+          "mechanism": "攻撃者 → 検索エンジン → テスト用サイト。「テスト」などの言葉で検索されます。",
+          "caution": "だれにも教えていないURLでも、見つかることがあります。"
+        },
+        "deep": {
+          "conclusion": "公開状態のテスト環境が検索エンジンの索引に登録され、攻撃者が検索で発見する。",
+          "mechanism": "攻撃者 → 検索エンジン → テスト用サイト。公開サーバーを走査するサービスでも見つかる。",
+          "caution": "URLを知らせていないことは、守りにならない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：いちばんの問題",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "この状況で、いちばん根本の問題を選んでください。",
+          "mechanism": "もし見られても、困らない状態にできたかを考えます。",
+          "caution": "入口の制限と、中身の両方が大事です。"
+        },
+        "deep": {
+          "conclusion": "根本的な問題点を選ぶ。",
+          "mechanism": "露出した場合の被害の大きさを決めている要因を考える。",
+          "caution": "入口の制御は破られうるため、中身の扱いが被害の大きさを決める。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-leak",
+      "kind": "attack",
+      "level": 3,
+      "title": "ログインなしで、顧客情報を読まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-test-web",
+          "n-test-db"
+        ],
+        "edgeIds": [
+          "e-attacker-testweb",
+          "e-testweb-testdb"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者はテスト用サイトを開き、顧客の一覧を読み出します。",
+          "mechanism": "攻撃者 → テスト用サイト → テスト用データベース。",
+          "caution": "テスト環境は見張られていないので、何週間も気づかないことがあります。"
+        },
+        "deep": {
+          "conclusion": "攻撃者が認証のないテスト環境から、顧客データを取得する。",
+          "mechanism": "攻撃者 → テスト用サイト（443/TCP）→ テスト用DB（3306/TCP）。",
+          "caution": "テスト環境はログの監視対象外であることが多く、発覚が遅れる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "本物を使わない・開けさせない・残さない",
+      "highlight": {
+        "nodeIds": [
+          "n-test-db",
+          "n-test-web"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-mask",
+        "cm-restrict",
+        "cm-inventory"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "架空のデータを使う、テスト環境に入口の制限をかける、台帳で管理して片づける、を組み合わせます。",
+          "mechanism": "見つからないようにするだけでなく、見られても困らない状態にします。",
+          "caution": "1つずつ選んで、どの矢印が止まるかを確かめてください。"
+        },
+        "deep": {
+          "conclusion": "テストデータの架空化・マスキング、テスト環境のアクセス制限、環境の台帳管理と定期点検を組み合わせる。",
+          "mechanism": "架空化は被害の大きさを、アクセス制限は侵入を、台帳管理は放置そのものを抑える。",
+          "caution": "テスト環境にも本番と同じ「作る・使う・消す」の手順を決めておく。"
+        }
+      },
+      "presenterNote": "「架空データだけで十分では？」と問い、架空データでもサイトの弱点や内部の情報は漏れることに触れてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "台帳に載らない環境や、テスト用サイトの中身を考えます。",
+          "caution": "作った人が、責任を持って片づけることが大切です。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "管理の外で作られた環境と、テスト環境に含まれる顧客データ以外の情報を考える。",
+          "caution": "クラウドの利用状況を定期的に確認し、台帳との差を見つける。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-mask",
+      "name": "テストには架空のデータを使う",
+      "summary": {
+        "beginner": "テストでは本物の顧客データを使わず、作りものや加工したデータを使います。",
+        "deep": "テストデータは架空のデータを生成するか、個人を特定できないようマスキングしてから使う。"
+      },
+      "targetNodeIds": [
+        "n-test-db"
+      ],
+      "blocksEdgeIds": [
+        "e-prod-test"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-copy"
+      ],
+      "businessImpact": {
+        "beginner": "本物らしいテストデータを用意する手間がかかります。",
+        "deep": "テストデータの作成・加工の仕組みが必要。本番特有の不具合を見つけにくくなる場合がある。"
+      },
+      "residualRisk": {
+        "beginner": "加工がうまくいかないと、個人が分かってしまうことがあります。",
+        "deep": "不十分なマスキングでは、組み合わせにより個人が特定されうる。"
+      }
+    },
+    {
+      "id": "cm-restrict",
+      "name": "テスト環境に入口の制限をかける",
+      "summary": {
+        "beginner": "テスト用サイトは、社内や決まった場所からしか開けないようにし、ログインも必須にします。",
+        "deep": "テスト環境は接続元IPの制限と認証を必須にし、検索エンジンからの巡回も受け付けない。"
+      },
+      "targetNodeIds": [
+        "n-test-web"
+      ],
+      "blocksEdgeIds": [
+        "e-attacker-testweb",
+        "e-search-test"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-find",
+        "s-attack-leak"
+      ],
+      "businessImpact": {
+        "beginner": "社外の協力会社がテストするときに、接続の設定が必要になります。",
+        "deep": "外部の開発会社やテスターのアクセス手段を、別途用意する必要がある。"
+      },
+      "residualRisk": {
+        "beginner": "設定のまちがいで、制限がかかっていないことがあります。",
+        "deep": "設定の誤りや、例外として開けた経路は残る。"
+      }
+    },
+    {
+      "id": "cm-inventory",
+      "name": "作った環境を台帳で管理し、使い終わったら消す",
+      "summary": {
+        "beginner": "だれが、何のために、いつまで使う環境かを台帳に記録し、使い終わったら消します。",
+        "deep": "環境の台帳管理と有効期限の設定、外部からの定期的な露出点検を行い、不要な環境を削除する。"
+      },
+      "targetNodeIds": [
+        "n-test-web"
+      ],
+      "blocksEdgeIds": [
+        "e-search-test"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-find"
+      ],
+      "businessImpact": {
+        "beginner": "台帳をつけて、定期的に見直す手間がかかります。",
+        "deep": "台帳の運用と、クラウドの利用状況を棚卸しする定期作業が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "台帳に載せずに作られた環境は、見落とします。",
+        "deep": "管理外で作成された環境（シャドーIT）は台帳に現れない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 2,
+      "question": "この状況で、いちばん根本の問題はどれですか。",
+      "choices": [
+        {
+          "id": "c-url",
+          "text": "テスト用サイトのURLが、分かりにくくなかったこと"
+        },
+        {
+          "id": "c-real",
+          "text": "守りの手薄なテスト環境に、本物の顧客データを入れたこと"
+        },
+        {
+          "id": "c-search",
+          "text": "検索エンジンがあること"
+        },
+        {
+          "id": "c-cloud",
+          "text": "クラウドを使ったこと"
+        }
+      ],
+      "answerId": "c-real",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「手薄なテスト環境に、本物の顧客データを入れたこと」です。",
+          "mechanism": "架空のデータなら、見られてもお客さまの情報は漏れません。",
+          "caution": "URLを分かりにくくしても、見つかるときは見つかります。"
+        },
+        "deep": {
+          "conclusion": "正解は、管理の弱い環境に実在の個人情報を複製したことである。",
+          "mechanism": "露出時の被害の大きさは、環境に置かれたデータで決まる。",
+          "caution": "推測しにくいURLは、アクセス制御の代わりにならない。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-shadow",
+          "text": "台帳に載せずに、だれかが別のテスト環境を作る"
+        },
+        {
+          "id": "r-config",
+          "text": "設定のまちがいで、入口の制限がかかっていない"
+        },
+        {
+          "id": "r-weak",
+          "text": "テスト用サイトの弱点や、社内の情報が見られる"
+        },
+        {
+          "id": "r-real",
+          "text": "本物の顧客データが、テスト環境にそのまま入る"
+        }
+      ],
+      "answerIds": [
+        "r-shadow",
+        "r-config",
+        "r-weak"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「台帳にない環境」「設定のまちがい」「サイトの弱点や社内の情報」です。",
+          "mechanism": "架空のデータでも、サイトの作りや社内の情報が見られることがあります。",
+          "caution": "本物のデータを入れることは、架空のデータを使う決まりで防いでいます。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理外の環境、設定の誤り、顧客データ以外の情報の露出である。",
+          "mechanism": "テスト環境にはソースコード、設定値、内部URLなどが含まれることがある。",
+          "caution": "クラウドの利用状況の定期点検と、外部からの露出点検で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "テスト環境も、入っているデータが本物なら本番と同じくらい大切。",
+    "テストには架空のデータを使い、入口の制限をかける。",
+    "作った環境は台帳で管理し、使い終わったら消す。"
+  ]
+}

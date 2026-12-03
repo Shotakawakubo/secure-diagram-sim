@@ -4,7 +4,7 @@ JSONで定義した構成図と攻撃シナリオをステップ再生し、「�
 
 公開URL：https://shotakawakubo.github.io/secure-diagram-sim/
 
-現在は **Phase 2**：F-01〜F-13（用語集、講師モード、学習記録のエクスポート/インポート、オフライン対応を含む）とシナリオ50本（テーマA〜E 各10本）と用語集142語。
+現在は **Phase 2**：F-01〜F-13（用語集、講師モード、学習記録のエクスポート/インポート、オフライン対応を含む）とシナリオ60本（テーマA〜E 各12本）と用語集142語。
 
 勉強会で使う講師向けの手順は [docs/instructor-guide.md](docs/instructor-guide.md) を参照してください。
 
