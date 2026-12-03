@@ -151,6 +151,8 @@ describe('ルーティング', () => {
     expect(parseHash('#/scenario/A-01?step=abc')).toEqual({ name: 'scenario', id: 'A-01', step: 0, presenter: false });
     expect(parseHash('#/scenario/A-01/result')).toEqual({ name: 'result', id: 'A-01' });
     expect(parseHash('#/settings')).toEqual({ name: 'settings' });
+    expect(parseHash('#/keypoints')).toEqual({ name: 'keypoints', q: '' });
+    expect(parseHash(href.keypoints('報告'))).toEqual({ name: 'keypoints', q: '報告' });
     expect(parseHash('#/unknown')).toEqual({ name: 'home' });
   });
   it('href と parseHash が往復する', () => {

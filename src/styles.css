@@ -78,7 +78,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .banner { background: var(--attack-bg); color: var(--text); padding: 8px 16px; font-size: 0.9rem; text-align: center; border-bottom: 1px solid var(--attack); }
-.site-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.site-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; }
 .site-link { color: var(--muted); }
 .wrap { max-width: 1320px; margin: 0 auto; padding: 16px 16px 104px; }
@@ -251,7 +251,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 }
 
 /* ── Phase 2 ── */
-.site-nav { display: flex; gap: 14px; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 14px; }
 .head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .presenter-toggle[aria-pressed='true'] { background: var(--quiz); border-color: var(--quiz); color: var(--surface); font-weight: 600; }
 .presenter-note { background: var(--surface-2); border-left: 4px solid var(--quiz); padding: 8px 12px; border-radius: 6px; margin: 10px 0; }
@@ -289,3 +289,23 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .chip { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 0.9em; cursor: pointer; }
 .chip[aria-pressed='true'] { background: var(--focus-bg); border-color: var(--focus); font-weight: 700; }
 .gloss-cat { font-size: 1.1em; margin: 22px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+
+/* 要点まとめ */
+.keypoints .player-head .button { margin-left: auto; }
+.kp-principles { padding-left: 1.6em; margin: 0; }
+.kp-principles li { margin-bottom: 10px; }
+.kp-principles p { margin: 4px 0 0; }
+.kp-theme { margin: 20px 0 8px; font-size: 1.05em; }
+.kp-card { margin-bottom: 10px; }
+.kp-card h4 { margin: 0 0 6px; font-size: 1em; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kp-card h4 a { color: var(--text); text-decoration: none; }
+.kp-card h4 a:hover { text-decoration: underline; }
+.kp-card ul { margin: 0; padding-left: 1.3em; }
+.kp-card li { margin: 3px 0; }
+.kp-done { border-color: var(--block); color: var(--block); }
+@media print {
+  .site-head, .banner, .no-print { display: none !important; }
+  body { background: #fff; color: #000; }
+  .keypoints .panel { break-inside: avoid; border: 1px solid #999; background: #fff; }
+  .keypoints a, .keypoints .muted { color: #000; }
+}
