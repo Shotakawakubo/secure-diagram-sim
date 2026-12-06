@@ -271,13 +271,13 @@ export function DiagramView(props: DiagramViewProps) {
 }
 
 /** ノード名が枠に収まるよう、長い名前は文字を小さくする */
-function labelSize(label: string): number {
+export function labelSize(label: string): number {
   const len = [...label].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x2000 ? 0.6 : 1), 0);
   return Math.max(10.5, Math.min(15, (NODE_W - 44) / len));
 }
 
 /** (fx,fy) から (tx,ty) へ向かう線分が、(tx,ty) を中心とするノード矩形の縁と交わる点 */
-function clipToBox(fx: number, fy: number, tx: number, ty: number): [number, number] {
+export function clipToBox(fx: number, fy: number, tx: number, ty: number): [number, number] {
   const dx = fx - tx;
   const dy = fy - ty;
   if (dx === 0 && dy === 0) return [tx, ty];

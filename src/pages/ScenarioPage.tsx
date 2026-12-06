@@ -10,6 +10,8 @@ import { QuizView } from '../components/QuizView';
 import { DetailBox, ExplanationView, KIND_ICON_TEXT, KIND_LABEL, ModeToggle } from '../components/Parts';
 import { Status } from './Status';
 
+const noop = () => {};
+
 export function ScenarioPage({ id, step = 0, presenter = false }: { id: string; step?: number; presenter?: boolean }) {
   const s = useLoad(() => loadScenario(id), id);
   if (s.status !== 'ready') return <Status state={s} />;
@@ -20,12 +22,19 @@ export function Player({
   scenario,
   initialStep = 0,
   initialPresenter = false,
+  preview = false,
 }: {
   scenario: Scenario;
   initialStep?: number;
   initialPresenter?: boolean;
+  /** 作成画面のプレビュー：学習記録を付けず、URL も書き換えない */
+  preview?: boolean;
 }) {
-  const { mode, reduceMotion, visit, completeStep, recordQuiz } = useAppState();
+  const app = useAppState();
+  const { mode, reduceMotion } = app;
+  const visit = preview ? noop : app.visit;
+  const completeStep = preview ? noop : app.completeStep;
+  const recordQuiz = preview ? noop : app.recordQuiz;
   const [stepIndex, setStepIndex] = useState(() => Math.min(Math.max(0, initialStep), scenario.steps.length - 1));
   const [selectedCms, setSelectedCms] = useState<string[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -46,8 +55,8 @@ export function Player({
   }, [scenario.id, visit]);
   // 現在のステップを URL に反映（再読み込みや共有で同じステップから開ける）
   useEffect(() => {
-    replaceHash(href.scenario(scenario.id, stepIndex, presenter));
-  }, [scenario.id, stepIndex, presenter]);
+    if (!preview) replaceHash(href.scenario(scenario.id, stepIndex, presenter));
+  }, [scenario.id, stepIndex, presenter, preview]);
   // 確認（問題）以外のステップは表示した時点で完了扱い。問題は回答時に完了
   useEffect(() => {
     if (step.kind !== 'quiz') completeStep(scenario.id, step.id);
@@ -90,7 +99,7 @@ export function Player({
     <div className={`player${presenter ? ' presenter' : ''}`}>
       <header className="player-head">
         <div>
-          <a href={href.home()} className="back-link">← シナリオ一覧</a>
+          {!preview && <a href={href.home()} className="back-link">← シナリオ一覧</a>}
           <h1>
             <span className="muted">{scenario.id}</span> {scenario.title}
           </h1>
@@ -179,7 +188,9 @@ export function Player({
         <span className="step-count">
           {stepIndex + 1} / {total}
         </span>
-        {isLast ? (
+        {isLast && preview ? (
+          <span className="muted small">最後のステップです</span>
+        ) : isLast ? (
           <a className="button primary" href={href.result(scenario.id)}>
             結果を見る →
           </a>

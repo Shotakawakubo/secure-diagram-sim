@@ -29,6 +29,9 @@ jobs:
         run: npm run lint
       - name: スキーマが型定義と一致するか
         run: npm run schema:check
+      # 作成画面で作ったファイルを置くだけで一覧に載るよう、一覧は毎回作り直す
+      - name: シナリオ一覧（index.json）を作り直す
+        run: npm run index
       - name: シナリオ検証
         run: npm run validate
       - name: テスト

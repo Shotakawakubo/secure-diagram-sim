@@ -12,9 +12,10 @@
     "lint": "eslint .",
     "schema": "tsx scripts/generate-schema.ts",
     "schema:check": "tsx scripts/generate-schema.ts --check",
+    "index": "tsx scripts/build-index.ts",
     "validate": "tsx scripts/validate-scenarios.ts",
     "test": "vitest run",
-    "ci": "npm run typecheck && npm run lint && npm run schema:check && npm run validate && npm run test && npm run build"
+    "ci": "npm run index && npm run typecheck && npm run lint && npm run schema:check && npm run validate && npm run test && npm run build"
   },
   "dependencies": {
     "react": "^19.3.1",

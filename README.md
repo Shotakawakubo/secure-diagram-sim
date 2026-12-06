@@ -4,9 +4,9 @@ JSONで定義した構成図と攻撃シナリオをステップ再生し、「�
 
 公開URL：https://shotakawakubo.github.io/secure-diagram-sim/
 
-現在は **Phase 2**：F-01〜F-13（用語集、講師モード、学習記録のエクスポート/インポート、オフライン対応を含む）とシナリオ60本（テーマA〜E 各12本）と用語集142語。
+現在は **Phase 2**：F-01〜F-14（用語集、講師モード、学習記録のエクスポート/インポート、オフライン対応、シナリオ作成画面を含む）とシナリオ60本（テーマA〜E 各12本）と用語集142語。
 
-勉強会で使う講師向けの手順は [docs/instructor-guide.md](docs/instructor-guide.md) を参照してください。
+勉強会で使う講師向けの手順は [docs/instructor-guide.md](docs/instructor-guide.md)、画面からシナリオを作る手順は [docs/scenario-editor-guide.md](docs/scenario-editor-guide.md) を参照してください。
 
 | 画面 | パス |
 | --- | --- |
@@ -15,6 +15,7 @@ JSONで定義した構成図と攻撃シナリオをステップ再生し、「�
 | 結果 | `#/scenario/:id/result` |
 | 用語集 | `#/glossary`（`?q=VPN` で検索語を指定） |
 | 要点まとめ（基本の心得10か条とシナリオ別のポイント） | `#/keypoints`（`?q=報告` で検索語を指定） |
+| シナリオ作成 | `#/editor`（`?from=A-01` で既存シナリオを選んだ状態で開く） |
 | 設定 | `#/settings` |
 
 操作：「次へ/戻る」または ←/→ キーでステップ移動。構成図の機器や線を選ぶと詳細が出ます。拡大は ＋／－ ボタンか Ctrl＋ホイール。
@@ -30,14 +31,14 @@ npm run ci         # CIと同じ検証一式（型・リント・スキーマ・
 | コマンド | 内容 |
 | --- | --- |
 | `npm run schema` | `src/types/scenario.ts` から `schema/*.schema.json` を生成する（型を変えたら実行してコミット） |
+| `npm run index` | `public/scenarios/` のファイルから一覧 `index.json` を作り直す（CIでも毎回実行） |
 | `npm run validate` | `public/scenarios/` の全シナリオをスキーマと整合性ルールで検証する |
 | `npm run test` | Vitest |
 
 ## シナリオの追加
 
-1. `public/scenarios/<ID>-<名前>.json` を作る（型は [src/types/scenario.ts](src/types/scenario.ts)）。
-2. `public/scenarios/index.json` に1件追加する。
-3. `npm run validate` が error 0 になることを確認する。
+- **画面から**：作成画面（`#/editor`）で作ってダウンロードし、GitHub の `public/scenarios/` に置くだけです。一覧（`index.json`）はCIが作り直します。手順は [docs/scenario-editor-guide.md](docs/scenario-editor-guide.md)。
+- **ファイルを直接書く場合**：`public/scenarios/<ID>.json` または `<ID>-<英小文字>.json` を作り（型は [src/types/scenario.ts](src/types/scenario.ts)）、`npm run index && npm run validate` が error 0 になることを確認する。
 
 アプリ本体の改修は不要です。
 

@@ -7,7 +7,8 @@ export type Route =
   | { name: 'result'; id: string }
   | { name: 'settings' }
   | { name: 'glossary'; q: string }
-  | { name: 'keypoints'; q: string };
+  | { name: 'keypoints'; q: string }
+  | { name: 'editor'; from: string };
 
 export function parseHash(hash: string): Route {
   const [path = '', query = ''] = hash.replace(/^#/, '').split('?');
@@ -20,6 +21,7 @@ export function parseHash(hash: string): Route {
     return { name: 'scenario', id: parts[1], step: Number.isInteger(n) && n >= 1 ? n - 1 : 0, presenter: params.get('presenter') === '1' };
   }
   if (parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'editor') return { name: 'editor', from: new URLSearchParams(query).get('from') ?? '' };
   if (parts[0] === 'keypoints') return { name: 'keypoints', q: new URLSearchParams(query).get('q') ?? '' };
   if (parts[0] === 'glossary') return { name: 'glossary', q: new URLSearchParams(query).get('q') ?? '' };
   return { name: 'home' };
@@ -35,6 +37,7 @@ export const href = {
     return `#/scenario/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
   },
   glossary: (q?: string) => `#/glossary${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+  editor: (from?: string) => `#/editor${from ? `?from=${encodeURIComponent(from)}` : ''}`,
   keypoints: (q?: string) => `#/keypoints${q ? `?q=${encodeURIComponent(q)}` : ''}`,
   result: (id: string) => `#/scenario/${encodeURIComponent(id)}/result`,
   settings: () => '#/settings',
