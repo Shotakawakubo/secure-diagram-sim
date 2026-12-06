@@ -80,6 +80,9 @@ function StartScreen({ entries, from, onStart }: { entries: ScenarioIndexEntry[]
       <p className="muted">
         画面の案内に沿って入力すると、シナリオのファイルができあがります。入力の途中はこのブラウザに自動で保存されます。できたファイルはGitHubに登録すると、自動のチェックのあと公開サイトに載ります。
       </p>
+      <p>
+        <a href={href.guide()}>📘 作り方のガイドを読む</a>
+      </p>
       {error && <p className="ed-warn" role="alert">{error}</p>}
 
       {saved && (
@@ -196,6 +199,7 @@ export function Editor({ initial, entries, onClose }: { initial: SavedDraft; ent
           <span className={`small ${api.saveError ? 'ed-err-count' : 'muted'}`} aria-live="polite">
             {api.saveError ? '⚠ このブラウザでは下書きを保存できません' : '✓ 自動で保存しています'}
           </span>
+          <a href={href.guide()} target="_blank" rel="noreferrer" className="small">📘 作り方</a>
           <button type="button" onClick={api.undo} disabled={!api.canUndo} title="Ctrl+Z">↶ 元に戻す</button>
           <button type="button" onClick={api.redo} disabled={!api.canRedo} title="Ctrl+Shift+Z">↷ やり直す</button>
         </div>

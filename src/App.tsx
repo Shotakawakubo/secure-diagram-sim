@@ -7,6 +7,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { GlossaryPage } from './pages/GlossaryPage';
 import { KeyPointsPage } from './pages/KeyPointsPage';
 import { EditorPage } from './pages/EditorPage';
+import { GuidePage } from './pages/GuidePage';
 
 export function App() {
   const route = useRoute();
@@ -36,6 +37,7 @@ export function App() {
         {route.name === 'glossary' && <GlossaryPage q={route.q} />}
         {route.name === 'keypoints' && <KeyPointsPage q={route.q} />}
         {route.name === 'editor' && <EditorPage from={route.from} />}
+        {route.name === 'guide' && <GuidePage />}
       </main>
     </>
   );
