@@ -8,6 +8,7 @@ import { GlossaryPage } from './pages/GlossaryPage';
 import { KeyPointsPage } from './pages/KeyPointsPage';
 import { EditorPage } from './pages/EditorPage';
 import { GuidePage } from './pages/GuidePage';
+import { EDITOR_ENABLED } from './config';
 
 export function App() {
   const route = useRoute();
@@ -25,19 +26,19 @@ export function App() {
         <nav className="site-nav">
           <a href={href.keypoints()} className="site-link">要点まとめ</a>
           <a href={href.glossary()} className="site-link">用語集</a>
-          <a href={href.editor()} className="site-link">シナリオを作る</a>
+          {EDITOR_ENABLED && <a href={href.editor()} className="site-link">シナリオを作る</a>}
           <a href={href.settings()} className="site-link">設定</a>
         </nav>
       </header>
       <main className="wrap">
-        {route.name === 'home' && <HomePage />}
+        {(route.name === 'home' || (!EDITOR_ENABLED && (route.name === 'editor' || route.name === 'guide'))) && <HomePage />}
         {route.name === 'scenario' && <ScenarioPage id={route.id} step={route.step} presenter={route.presenter} />}
         {route.name === 'result' && <ResultPage id={route.id} />}
         {route.name === 'settings' && <SettingsPage />}
         {route.name === 'glossary' && <GlossaryPage q={route.q} />}
         {route.name === 'keypoints' && <KeyPointsPage q={route.q} />}
-        {route.name === 'editor' && <EditorPage from={route.from} />}
-        {route.name === 'guide' && <GuidePage />}
+        {EDITOR_ENABLED && route.name === 'editor' && <EditorPage from={route.from} />}
+        {EDITOR_ENABLED && route.name === 'guide' && <GuidePage />}
       </main>
     </>
   );

@@ -5,6 +5,7 @@ import { href } from '../lib/router';
 import { useAppState } from '../state/AppState';
 import { ProgressBar, THEME_LABEL } from '../components/Parts';
 import { Status } from './Status';
+import { NewsPanel } from '../components/NewsPanel';
 
 type ProgressFilter = 'all' | 'todo' | 'doing' | 'done';
 type TimeFilter = 'all' | 'short' | 'long';
@@ -61,6 +62,8 @@ function ScenarioList({ entries }: { entries: ScenarioIndexEntry[] }) {
           構成図の上で「どこから侵入し、どの経路で、何に到達し、どの対策で断ち切るか」をステップごとに追いかけます。
         </p>
       </section>
+
+      <NewsPanel />
 
       <section className="filters" aria-label="絞り込み">
         <label>

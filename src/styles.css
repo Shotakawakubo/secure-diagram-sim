@@ -432,3 +432,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .md-table th { background: var(--surface-2); white-space: nowrap; }
 .md-table td:first-child { white-space: nowrap; font-weight: 600; }
 .guide-cta { margin-top: 28px; }
+
+/* 最近のセキュリティニュース（ホーム） */
+.news { margin: 12px 0 18px; }
+.news-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.news-head h2 { margin-bottom: 6px; }
+.news-list { list-style: none; padding: 0; margin: 0; }
+.news-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.6; }
+.news-list li:first-child { border-top: 0; }
+.news-list a { flex: 1 1 320px; min-width: 0; color: var(--text); }
+.news-date { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; min-width: 3.2em; }
+.news-new { font-size: 0.7rem; font-weight: 700; color: var(--attack); border: 1px solid var(--attack); border-radius: 4px; padding: 0 4px; }
+.news-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 6px; }
+.news-foot .link-button { color: var(--focus); }

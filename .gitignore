@@ -3,3 +3,5 @@ dist/
 coverage/
 *.log
 .DS_Store
+# CI（npm run news）が毎回作る
+public/news.json

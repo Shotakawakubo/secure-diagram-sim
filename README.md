@@ -15,11 +15,20 @@ JSONで定義した構成図と攻撃シナリオをステップ再生し、「�
 | 結果 | `#/scenario/:id/result` |
 | 用語集 | `#/glossary`（`?q=VPN` で検索語を指定） |
 | 要点まとめ（基本の心得10か条とシナリオ別のポイント） | `#/keypoints`（`?q=報告` で検索語を指定） |
-| シナリオ作成 | `#/editor`（`?from=A-01` で既存シナリオを選んだ状態で開く） |
-| シナリオ作成ガイド（`docs/scenario-editor-guide.md` をそのまま表示） | `#/guide` |
+| シナリオ作成・作成ガイド | `#/editor`・`#/guide`（**現在は停止中**。`src/config.ts` の `EDITOR_ENABLED` を `true` にすると戻る） |
 | 設定 | `#/settings` |
 
 操作：「次へ/戻る」または ←/→ キーでステップ移動。構成図の機器や線を選ぶと詳細が出ます。拡大は ＋／－ ボタンか Ctrl＋ホイール。
+
+## 最近のセキュリティニュース
+
+ホーム画面の上部に、最近のセキュリティニュースを表示します（開くたびに最新の一覧を読み込みます）。
+
+- CI の `npm run news`（`scripts/fetch-news.ts`）が、公開されている RSS（IPA・JPCERT/CC・Security NEXT）からタイトル・リンク・日付だけを集めて `news.json` を作ります。記事の本文は保存せず、各サイトへリンクします。
+- ワークフローは3時間ごとにも定期実行され、ニュースを更新して公開し直します。
+- 取得に失敗した提供元は、公開中の `news.json` の分を引き継ぎます（ビルドは止めません）。
+- 提供元は `src/lib/news.ts` の `NEWS_SOURCES` で変えられます。
+- `public/news.json` はリポジトリには入れません。手元で見るときは `npm run news` を実行してください。
 
 ## 開発
 
@@ -33,12 +42,13 @@ npm run ci         # CIと同じ検証一式（型・リント・スキーマ・
 | --- | --- |
 | `npm run schema` | `src/types/scenario.ts` から `schema/*.schema.json` を生成する（型を変えたら実行してコミット） |
 | `npm run index` | `public/scenarios/` のファイルから一覧 `index.json` を作り直す（CIでも毎回実行） |
+| `npm run news` | 最近のセキュリティニュース `public/news.json` を集める（CIでも毎回実行。ネットワークが必要） |
 | `npm run validate` | `public/scenarios/` の全シナリオをスキーマと整合性ルールで検証する |
 | `npm run test` | Vitest |
 
 ## シナリオの追加
 
-- **画面から**：作成画面（`#/editor`）で作ってダウンロードし、GitHub の `public/scenarios/` に置くだけです。一覧（`index.json`）はCIが作り直します。手順は [docs/scenario-editor-guide.md](docs/scenario-editor-guide.md)。
+- **画面から**（現在は作成画面を停止中）：作成画面（`#/editor`）で作ってダウンロードし、GitHub の `public/scenarios/` に置くだけです。一覧（`index.json`）はCIが作り直します。手順は [docs/scenario-editor-guide.md](docs/scenario-editor-guide.md)。
 - **ファイルを直接書く場合**：`public/scenarios/<ID>.json` または `<ID>-<英小文字>.json` を作り（型は [src/types/scenario.ts](src/types/scenario.ts)）、`npm run index && npm run validate` が error 0 になることを確認する。
 
 アプリ本体の改修は不要です。
