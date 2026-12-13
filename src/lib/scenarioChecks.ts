@@ -219,6 +219,7 @@ export function checkIndexEntry(entry: ScenarioIndexEntry, s: Scenario): Issue[]
   if (entry.title !== s.title) mismatch('title', entry.title, s.title);
   if (entry.estimatedMinutes !== s.estimatedMinutes) mismatch('estimatedMinutes', entry.estimatedMinutes, s.estimatedMinutes);
   if ([...entry.levels].sort().join(',') !== [...s.levels].sort().join(',')) mismatch('levels', entry.levels, s.levels);
+  if ((entry.difficulty ?? 'standard') !== (s.difficulty ?? 'standard')) mismatch('difficulty', entry.difficulty ?? 'standard', s.difficulty ?? 'standard');
   const base = entry.file.split('/').pop() ?? '';
   if (!base.startsWith(`${s.id}-`) && base !== `${s.id}.json`) {
     issues.push({ severity: 'error', path: `${p}.file`, message: `ファイル名 "${base}" はシナリオID "${s.id}" で始めてください` });

@@ -445,3 +445,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .news-new { font-size: 0.7rem; font-weight: 700; color: var(--attack); border: 1px solid var(--attack); border-radius: 4px; padding: 0 4px; }
 .news-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 6px; }
 .news-foot .link-button { color: var(--focus); }
+
+/* 上級シナリオ */
+.tag.advanced { border-color: var(--attack); color: var(--attack); font-weight: 700; }

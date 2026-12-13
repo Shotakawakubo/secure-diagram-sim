@@ -1,0 +1,676 @@
+{
+  "schemaVersion": 1,
+  "id": "B-14",
+  "theme": "B",
+  "title": "使っている部品に不正なコードが入り、自動ビルドの仕組みから本番の鍵を盗まれる",
+  "summary": "自社のWebサービスは、公開の部品置き場にある部品（ライブラリ）を使って作られている。部品の作者のアカウントが乗っ取られ、不正なコード入りの新しい版が公開される。自動ビルドの仕組みが最新版を取り込んだ瞬間に不正なコードが動き、仕組みの中にあった本番環境の鍵が攻撃者に送られ、本番に入られる。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-dev",
+        "label": "開発環境",
+        "kind": "lan",
+        "x": 250,
+        "y": 20,
+        "width": 210,
+        "height": 480
+      },
+      {
+        "id": "z-ci",
+        "label": "自動ビルド",
+        "kind": "server",
+        "x": 470,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-prod",
+        "label": "本番環境",
+        "kind": "cloud",
+        "x": 710,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "人気の部品の作者のアカウントを乗っ取った攻撃者です。",
+          "deep": "広く使われるライブラリの公開アカウントを奪った攻撃者。"
+        }
+      },
+      {
+        "id": "n-registry",
+        "label": "公開の部品置き場",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "世界中の開発者が、部品を公開して共有している場所です。",
+          "deep": "オープンソースのパッケージを配布する公開レジストリ。"
+        }
+      },
+      {
+        "id": "n-dev",
+        "label": "開発者のPC",
+        "kind": "pc",
+        "zoneId": "z-dev",
+        "x": 355,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "サービスのプログラムを書いている開発者のPCです。",
+          "deep": "アプリのソースコードを作成し、リポジトリに登録する開発端末。"
+        }
+      },
+      {
+        "id": "n-ci",
+        "label": "自動ビルドの仕組み（CI）",
+        "kind": "server",
+        "zoneId": "z-ci",
+        "x": 585,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "部品を集めてプログラムを組み立て、本番に配る仕組みです。",
+          "deep": "依存関係の取得、ビルド、テスト、本番へのデプロイを自動で行うCI/CD。"
+        },
+        "weaknesses": [
+          "部品を毎回最新の版で取り込む",
+          "本番の鍵が全部の作業から見える",
+          "外への通信が自由"
+        ]
+      },
+      {
+        "id": "n-prod",
+        "label": "本番のサービス",
+        "kind": "server",
+        "zoneId": "z-prod",
+        "x": 825,
+        "y": 140,
+        "isAsset": true,
+        "role": {
+          "beginner": "お客さまが使っている本番のサービスです。守りたい大切なシステムです。",
+          "deep": "顧客データを扱う本番環境。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-reg",
+        "from": "n-attacker",
+        "to": "n-registry",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "不正な版を公開",
+        "description": {
+          "beginner": "攻撃者が、乗っ取ったアカウントで不正な版の部品を公開する流れです。",
+          "deep": "奪ったアカウントで、悪性コードを含む新バージョンを公開する。"
+        }
+      },
+      {
+        "id": "e-reg-ci",
+        "from": "n-registry",
+        "to": "n-ci",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "最新の部品を取り込む",
+        "description": {
+          "beginner": "自動ビルドの仕組みが、部品置き場から最新の部品を取り込む流れです。",
+          "deep": "ビルド時に依存パッケージの最新版を取得する。"
+        }
+      },
+      {
+        "id": "e-dev-ci",
+        "from": "n-dev",
+        "to": "n-ci",
+        "protocol": "Git",
+        "label": "コードを登録",
+        "description": {
+          "beginner": "開発者がコードを登録すると、自動ビルドが動き出す流れです。",
+          "deep": "コードのプッシュを契機にパイプラインが起動する。"
+        }
+      },
+      {
+        "id": "e-ci-att",
+        "from": "n-ci",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "本番の鍵を送る",
+        "description": {
+          "beginner": "不正なコードが、仕組みの中の本番の鍵を攻撃者に送る流れです。",
+          "deep": "ビルド中に実行された悪性コードが、環境変数の秘密情報を外部に送信する。"
+        }
+      },
+      {
+        "id": "e-ci-prod",
+        "from": "n-ci",
+        "to": "n-prod",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "本番に配る",
+        "description": {
+          "beginner": "組み立てたプログラムを、本番のサービスに配る道です。",
+          "deep": "ビルド成果物の本番環境へのデプロイ。"
+        }
+      },
+      {
+        "id": "e-att-prod",
+        "from": "n-attacker",
+        "to": "n-prod",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだ鍵で入る",
+        "description": {
+          "beginner": "攻撃者が、盗んだ本番の鍵で本番のサービスに入る道です。",
+          "deep": "窃取したデプロイ用の認証情報で、本番環境を直接操作する。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "サービスは、たくさんの部品でできている",
+      "highlight": {
+        "nodeIds": [
+          "n-registry",
+          "n-dev",
+          "n-ci",
+          "n-prod"
+        ],
+        "edgeIds": [
+          "e-dev-ci",
+          "e-reg-ci",
+          "e-ci-prod"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "自社のサービスは、外の人が作った部品をたくさん使って組み立てています。",
+          "mechanism": "開発者のPC → 自動ビルド ← 部品置き場。組み立てたら本番に配ります。",
+          "caution": "自社で書いたコードより、外の部品のほうが多いこともあります。"
+        },
+        "deep": {
+          "conclusion": "アプリは多数のオープンソースの依存パッケージを組み合わせて作られる。",
+          "mechanism": "開発端末とレジストリから材料を集め、CI/CDがビルドとデプロイを行う。",
+          "caution": "自社コードより依存パッケージのほうが多いことも珍しくない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-poison",
+      "kind": "attack",
+      "level": 1,
+      "title": "部品の作者が乗っ取られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-registry"
+        ],
+        "edgeIds": [
+          "e-att-reg"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "人気の部品の作者のアカウントが乗っ取られ、不正な版が公開されます。",
+          "mechanism": "攻撃者 → 公開の部品置き場。版の番号は、ふつうの更新と同じに見えます。",
+          "caution": "自社は何もしていなくても、使う部品が危なくなることがあります。"
+        },
+        "deep": {
+          "conclusion": "ライブラリの公開アカウントが奪われ、悪性コード入りの版が公開される。",
+          "mechanism": "攻撃者 → レジストリ。正規の作者による通常の更新と区別がつかない。",
+          "caution": "利用者側の落ち度がなくても、依存関係を通じて被害が及ぶ。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "部品の作者の側で起きることは、使う側では止められません。",
+        "deep": "外部の作者のアカウント侵害そのものは、利用者側では防げない。"
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：なぜ自社に届く",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "自社が何もしていないのに、不正なコードが入ってくる理由を選んでください。",
+          "mechanism": "部品を、いつ・どの版で取り込んでいるかを考えます。",
+          "caution": "便利な自動の仕組みが、そのまま通り道になります。"
+        },
+        "deep": {
+          "conclusion": "自社の操作なしに悪性コードが入る理由を選ぶ。",
+          "mechanism": "依存パッケージの版の指定と、取得のタイミングを考える。",
+          "caution": "自動化は利便性と引き換えに、確認の機会をなくしている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-pull",
+      "kind": "attack",
+      "level": 2,
+      "title": "自動ビルドが、最新の版を取り込む",
+      "highlight": {
+        "nodeIds": [
+          "n-registry",
+          "n-ci"
+        ],
+        "edgeIds": [
+          "e-reg-ci"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "自動ビルドは、部品を毎回最新の版で取り込みます。不正な版も入ります。",
+          "mechanism": "公開の部品置き場 → 自動ビルドの仕組み。取り込んだ瞬間に不正なコードが動きます。",
+          "caution": "人が確かめる前に、組み立ての中で動いてしまいます。"
+        },
+        "deep": {
+          "conclusion": "CIが依存パッケージの最新版を取得し、インストール時に悪性コードが実行される。",
+          "mechanism": "レジストリ → CI。インストール時のスクリプトなどで任意のコードが動く。",
+          "caution": "版を固定していないと、公開直後の不正な版がそのまま取り込まれる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-exfil",
+      "kind": "attack",
+      "level": 2,
+      "title": "仕組みの中の本番の鍵を、外に送る",
+      "highlight": {
+        "nodeIds": [
+          "n-ci",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-ci-att"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "不正なコードは、仕組みの中にある本番の鍵を探して、攻撃者に送ります。",
+          "mechanism": "自動ビルドの仕組み → 攻撃者。外への通信は止められていません。",
+          "caution": "組み立ての作業から、本番の鍵まで見えてしまっていました。"
+        },
+        "deep": {
+          "conclusion": "悪性コードがCIの環境変数から本番の認証情報を読み取り、外部に送信する。",
+          "mechanism": "CI → 攻撃者。ビルドの工程から外部への通信が制限されていない。",
+          "caution": "すべての工程から本番の秘密情報が見える構成が、被害を大きくした。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-prod",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗んだ鍵で、本番に入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-prod"
+        ],
+        "edgeIds": [
+          "e-att-prod"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は盗んだ鍵で、本番のサービスに直接入ります。",
+          "mechanism": "攻撃者 → 本番のサービス。正規の配布と同じ鍵なので、区別がつきません。",
+          "caution": "データを盗まれたり、サービスを改ざんされたりします。"
+        },
+        "deep": {
+          "conclusion": "窃取した認証情報で、本番環境を外部から直接操作する。",
+          "mechanism": "攻撃者 → 本番環境。正規のデプロイと同じ認証情報が使われる。",
+          "caution": "データの窃取や、利用者に配る成果物の改ざんにつながる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べてください。",
+          "mechanism": "部品置き場 → 自動ビルド → 本番の順で考えます。",
+          "caution": "どこで止められたかも、あわせて考えます。"
+        },
+        "deep": {
+          "conclusion": "攻撃の段階を時系列に並べる。",
+          "mechanism": "上流の侵害、取り込みと実行、秘密情報の窃取、本番の侵害の順に進む。",
+          "caution": "各段階に別々の対策を置くことで、連鎖を途中で断てる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "版を固定し、鍵を小さくし、外への道を絞る",
+      "highlight": {
+        "nodeIds": [
+          "n-ci",
+          "n-prod"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-pin",
+        "cm-secret-scope",
+        "cm-egress",
+        "cm-short-key"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "版の固定、本番の鍵の扱い、外への通信の制限を組み合わせます。",
+          "mechanism": "取り込み、持ち出し、悪用を、それぞれ別に止めます。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "依存の固定と検証、秘密情報の分離、送信制限、認証情報の短命化を組み合わせる。",
+          "mechanism": "取り込み、窃取、悪用の各段階を断つ。",
+          "caution": "上流の侵害は防げない前提で、自社側の連鎖を断つ設計にする。"
+        }
+      },
+      "presenterNote": "開発者でない参加者には「材料の仕入れ先が汚染された」と例えると伝わりやすいです。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "4つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "確かめた上で取り込んだ部品や、配る段階のことを考えます。",
+          "caution": "部品の一覧を持ち、問題が出たときすぐ調べられるようにします。"
+        },
+        "deep": {
+          "conclusion": "4つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "検証をすり抜けた悪性コードと、成果物への混入を考える。",
+          "caution": "依存関係の一覧（SBOM）で、影響範囲をすぐ特定できるようにする。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-pin",
+      "name": "部品の版を固定し、新しい版は確かめてから入れる",
+      "summary": {
+        "beginner": "使う部品の版を固定し、新しい版は少し時間を置いて確かめてから入れます。",
+        "deep": "依存の版とハッシュを固定し、更新は差分を確認してから取り込む。"
+      },
+      "targetNodeIds": [
+        "n-ci"
+      ],
+      "blocksEdgeIds": [
+        "e-reg-ci"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-pull"
+      ],
+      "businessImpact": {
+        "beginner": "部品を新しくする作業に、確認の手間と時間がかかります。",
+        "deep": "更新の確認作業が増え、修正版の適用が遅れることがある。"
+      },
+      "residualRisk": {
+        "beginner": "確かめても見つけられなかった不正なコードは、入ってしまいます。",
+        "deep": "検証で発見できない巧妙な悪性コードは取り込まれる。"
+      }
+    },
+    {
+      "id": "cm-secret-scope",
+      "name": "本番の鍵は、本番に配る作業だけで使う",
+      "summary": {
+        "beginner": "組み立てやテストの作業からは、本番の鍵が見えないようにします。",
+        "deep": "本番の秘密情報を、承認済みのデプロイ工程にだけ渡す。ビルドやテストからは見せない。"
+      },
+      "targetNodeIds": [
+        "n-ci"
+      ],
+      "blocksEdgeIds": [
+        "e-ci-att"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-exfil"
+      ],
+      "businessImpact": {
+        "beginner": "作業ごとに、使える鍵を分けて設定する必要があります。",
+        "deep": "工程ごとの秘密情報の設計と、承認の手順が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "本番に配る作業そのものに不正なコードが入ると、鍵は見えてしまいます。",
+        "deep": "デプロイ工程で悪性コードが動いた場合は、秘密情報に触れられる。"
+      }
+    },
+    {
+      "id": "cm-egress",
+      "name": "自動ビルドから外への通信を、決めた先だけにする",
+      "summary": {
+        "beginner": "組み立て中にPCの外へ通信できる先を、部品置き場など決めた先だけにします。",
+        "deep": "CIからの外部通信を許可リストで制限し、未知の送信先への通信を遮断する。"
+      },
+      "targetNodeIds": [
+        "n-ci"
+      ],
+      "blocksEdgeIds": [
+        "e-ci-att"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-exfil"
+      ],
+      "businessImpact": {
+        "beginner": "新しい道具を使うたびに、通信先の追加が必要になります。",
+        "deep": "許可リストの保守が必要。新しいツールの導入に手間がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "許可した先を使って、こっそり送られることがあります。",
+        "deep": "許可された送信先を経由した持ち出しは残る。"
+      }
+    },
+    {
+      "id": "cm-short-key",
+      "name": "本番の鍵を、短い期限で使える場所も絞る",
+      "summary": {
+        "beginner": "本番の鍵を、作業のたびに発行する短い期限のものにし、使える場所も絞ります。",
+        "deep": "長期の鍵をやめ、作業ごとに発行される短命の認証情報と利用元の条件を使う。"
+      },
+      "targetNodeIds": [
+        "n-prod"
+      ],
+      "blocksEdgeIds": [
+        "e-att-prod"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-prod"
+      ],
+      "businessImpact": {
+        "beginner": "鍵を発行する仕組みの準備と、設定の見直しが必要です。",
+        "deep": "短命の認証情報を発行する仕組みの導入が必要。既存の設定の改修も要る。"
+      },
+      "residualRisk": {
+        "beginner": "期限の間に、決めた場所から使われると防げません。",
+        "deep": "有効期限内に、許可された利用元から悪用される可能性は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 1,
+      "question": "自社が何もしていないのに、なぜ不正なコードが入ってくるのでしょうか。",
+      "choices": [
+        {
+          "id": "c-auto",
+          "text": "自動ビルドが、部品を毎回最新の版で取り込んでいるから"
+        },
+        {
+          "id": "c-dev",
+          "text": "開発者が、あやしいサイトを見ていたから"
+        },
+        {
+          "id": "c-firewall",
+          "text": "ファイアウォールの設定が間違っていたから"
+        },
+        {
+          "id": "c-pw",
+          "text": "本番のサービスのパスワードが弱かったから"
+        }
+      ],
+      "answerId": "c-auto",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「部品を毎回最新の版で取り込んでいるから」です。",
+          "mechanism": "不正な版が公開されると、次の組み立てで自動的に入ってしまいます。",
+          "caution": "便利な自動の仕組みが、そのまま通り道になっています。"
+        },
+        "deep": {
+          "conclusion": "正解は、CIが依存の最新版を自動取得しているためである。",
+          "mechanism": "版を固定していないため、公開直後の悪性バージョンがそのまま取り込まれる。",
+          "caution": "自動化の各段階に、確認と制限を組み込む必要がある。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べてください。",
+      "items": [
+        {
+          "id": "o-exfil",
+          "text": "仕組みの中の本番の鍵を、外に送る"
+        },
+        {
+          "id": "o-poison",
+          "text": "部品の作者が乗っ取られ、不正な版が公開される"
+        },
+        {
+          "id": "o-prod",
+          "text": "盗んだ鍵で本番に入る"
+        },
+        {
+          "id": "o-pull",
+          "text": "自動ビルドが不正な版を取り込み、コードが動く"
+        }
+      ],
+      "answerOrder": [
+        "o-poison",
+        "o-pull",
+        "o-exfil",
+        "o-prod"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「公開 → 取り込み → 鍵を送る → 本番へ」です。",
+          "mechanism": "最初の段階は自社では止められませんが、後の3つは止められます。",
+          "caution": "止められる段階に、それぞれ対策を置きます。"
+        },
+        "deep": {
+          "conclusion": "上流の侵害、取り込みと実行、秘密情報の窃取、本番の侵害の順である。",
+          "mechanism": "上流の侵害は利用者側で防げないため、後続の段階で連鎖を断つ。",
+          "caution": "複数の段階に対策を置くことで、1つが破られても被害を抑えられる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "4つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-missed",
+          "text": "確かめても見つからなかった不正なコードが、取り込まれる"
+        },
+        {
+          "id": "r-deploy",
+          "text": "本番に配る作業の中で不正なコードが動き、鍵に触れられる"
+        },
+        {
+          "id": "r-artifact",
+          "text": "組み立てたプログラムに不正なコードが混ざったまま、お客さまに届く"
+        },
+        {
+          "id": "r-latest",
+          "text": "公開されたばかりの不正な版が、次の組み立てで自動的に入る"
+        }
+      ],
+      "answerIds": [
+        "r-missed",
+        "r-deploy",
+        "r-artifact"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「見つからなかったコード」「配る作業の中」「プログラムへの混入」です。",
+          "mechanism": "公開されたばかりの版は、版の固定で自動的には入らなくなっています。",
+          "caution": "部品の一覧を持ち、問題が出たときすぐに影響を調べられるようにします。"
+        },
+        "deep": {
+          "conclusion": "残るのは、検証の見落とし、デプロイ工程での実行、成果物への混入である。",
+          "mechanism": "版の固定により、公開直後の悪性バージョンの自動取得は抑えられている。",
+          "caution": "依存関係の一覧と成果物の署名で、影響の特定と改ざんの検知を補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "外の部品の作者が乗っ取られると、何もしていない自社にも不正なコードが届く。",
+    "自動ビルドの仕組みは本番の鍵を持つ。鍵を使う作業を絞り、外への道を閉じる。",
+    "上流は止められない前提で、取り込み・持ち出し・悪用を別々に断つ。"
+  ]
+}

@@ -1,0 +1,679 @@
+{
+  "schemaVersion": 1,
+  "id": "C-14",
+  "theme": "C",
+  "title": "事務のネットワークから、保守用のPCを踏み台にして工場の制御ネットワークに入られる",
+  "summary": "工場の制御ネットワークは、事務のネットワークと分けてあるはずだった。ところが、保守用のPCが両方のネットワークにつながっていて、管理者のIDも事務側と同じものを使い回していた。事務のPCが感染すると、攻撃者は保守用のPCを踏み台に制御端末へ入り、製造設備に止まる命令を送る。設備は古く、すぐには修正を当てられない。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-office",
+        "label": "事務のネットワーク",
+        "kind": "lan",
+        "x": 250,
+        "y": 20,
+        "width": 210,
+        "height": 480
+      },
+      {
+        "id": "z-mid",
+        "label": "中間の区画",
+        "kind": "dmz",
+        "x": 470,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-ot",
+        "label": "工場の制御ネットワーク",
+        "kind": "server",
+        "x": 710,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "メールで事務のPCを感染させた攻撃者です。",
+          "deep": "フィッシングで事務系の端末を侵害した攻撃者。"
+        }
+      },
+      {
+        "id": "n-office",
+        "label": "事務の社員PC",
+        "kind": "pc",
+        "zoneId": "z-office",
+        "x": 355,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "事務の仕事に使うPCです。メールやインターネットを使います。",
+          "deep": "情報系ネットワークの業務端末。メールとWebを利用する。"
+        }
+      },
+      {
+        "id": "n-jump",
+        "label": "保守用のPC",
+        "kind": "pc",
+        "zoneId": "z-mid",
+        "x": 585,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "工場の機器の保守に使うPCです。事務側にもつながっています。",
+          "deep": "制御系の保守に使う端末。情報系と制御系の両方にネットワーク接続を持つ。"
+        },
+        "weaknesses": [
+          "事務側と工場側の両方につながっている",
+          "管理者のIDが事務側と同じ"
+        ]
+      },
+      {
+        "id": "n-hist",
+        "label": "生産データの集計サーバー",
+        "kind": "server",
+        "zoneId": "z-mid",
+        "x": 585,
+        "y": 420,
+        "isAsset": false,
+        "role": {
+          "beginner": "工場の生産データを集めて、事務の人が見られるようにするサーバーです。",
+          "deep": "制御系のデータを情報系へ受け渡すための中継サーバー。"
+        }
+      },
+      {
+        "id": "n-hmi",
+        "label": "制御端末（操作画面）",
+        "kind": "pc",
+        "zoneId": "z-ot",
+        "x": 825,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "製造設備の状態を見て、操作する画面です。",
+          "deep": "製造設備の監視と操作を行う端末（HMI）。"
+        }
+      },
+      {
+        "id": "n-plc",
+        "label": "製造設備の制御装置",
+        "kind": "other",
+        "zoneId": "z-ot",
+        "x": 825,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "機械に動け・止まれと命令する装置です。守りたい大切な設備です。",
+          "deep": "設備を直接制御する装置。古い通信方式で、命令の送り主を確かめない。"
+        },
+        "weaknesses": [
+          "命令の送り主を確かめない",
+          "止められないため修正を当てにくい"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-office",
+        "from": "n-attacker",
+        "to": "n-office",
+        "protocol": "メール",
+        "label": "感染",
+        "description": {
+          "beginner": "攻撃者が、メールで事務のPCを感染させる流れです。",
+          "deep": "フィッシングメールによる情報系端末の侵害。"
+        }
+      },
+      {
+        "id": "e-office-jump",
+        "from": "n-office",
+        "to": "n-jump",
+        "protocol": "RDP",
+        "port": "3389/TCP",
+        "label": "同じIDで接続",
+        "description": {
+          "beginner": "事務のPCから、同じ管理者IDで保守用のPCに入る道です。",
+          "deep": "使い回された管理者認証情報による、保守端末へのリモート接続。"
+        }
+      },
+      {
+        "id": "e-jump-hmi",
+        "from": "n-jump",
+        "to": "n-hmi",
+        "protocol": "RDP",
+        "port": "3389/TCP",
+        "label": "保守の接続",
+        "description": {
+          "beginner": "保守用のPCから、工場の制御端末につなぐ道です。",
+          "deep": "保守端末から制御端末へのリモート接続。"
+        }
+      },
+      {
+        "id": "e-hmi-plc",
+        "from": "n-hmi",
+        "to": "n-plc",
+        "protocol": "産業用の通信",
+        "label": "設備への命令",
+        "description": {
+          "beginner": "制御端末から、製造設備の制御装置に命令を送る流れです。",
+          "deep": "制御端末から制御装置への、認証のない産業用プロトコルでの命令。"
+        }
+      },
+      {
+        "id": "e-hmi-hist",
+        "from": "n-hmi",
+        "to": "n-hist",
+        "protocol": "データ送信",
+        "label": "生産データを送る",
+        "description": {
+          "beginner": "工場から、生産データだけを中間の区画に送る流れです。",
+          "deep": "制御系から中継サーバーへの、一方向のデータ送信。"
+        }
+      },
+      {
+        "id": "e-hist-office",
+        "from": "n-hist",
+        "to": "n-office",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "事務で見る",
+        "description": {
+          "beginner": "事務の人が、集計した生産データを見る流れです。",
+          "deep": "情報系の端末から中継サーバーのデータを閲覧する。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "工場の設備は、止められず、古いまま動く",
+      "highlight": {
+        "nodeIds": [
+          "n-plc",
+          "n-hmi"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "工場の設備は、何年も止めずに動かし続けることが多いです。",
+          "mechanism": "古い仕組みのまま動いていて、命令の送り主を確かめません。",
+          "caution": "そのため、ネットワークを分けて守るのが基本です。"
+        },
+        "deep": {
+          "conclusion": "制御系の機器は長期間停止できず、更新の機会が限られる。",
+          "mechanism": "古い産業用プロトコルは、命令の送信元を認証しないことが多い。",
+          "caution": "機器自体を固くしにくいため、ネットワークの分離が防御の中心になる。"
+        }
+      }
+    },
+    {
+      "id": "s-legit",
+      "kind": "explain",
+      "level": 1,
+      "title": "本来つなぐのは、データの受け渡しだけ",
+      "highlight": {
+        "nodeIds": [
+          "n-hmi",
+          "n-hist",
+          "n-office"
+        ],
+        "edgeIds": [
+          "e-hmi-hist",
+          "e-hist-office"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "工場と事務の間は、中間のサーバーでデータを受け渡すだけの約束です。",
+          "mechanism": "制御端末 → 集計サーバー → 事務のPC。工場への道はないはずでした。",
+          "caution": "約束どおりなら、事務から工場には入れません。"
+        },
+        "deep": {
+          "conclusion": "情報系と制御系の間は、中間区画の中継サーバーでデータを渡す設計である。",
+          "mechanism": "制御系 → 中継サーバー → 情報系の一方向で、逆方向の経路はない前提。",
+          "caution": "設計上の分離が、実際の接続でも守られているかが問題になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-bridge",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：両方につながる機器",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-bridge",
+      "explanation": {
+        "beginner": {
+          "conclusion": "事務側と工場側の両方につながってしまっている機器を選んでください。",
+          "mechanism": "約束にない道を作っている機器を探します。",
+          "caution": "便利のための例外が、分離に穴を開けます。"
+        },
+        "deep": {
+          "conclusion": "情報系と制御系の両方に接続している機器を選ぶ。",
+          "mechanism": "設計にない経路を作っている機器を探す。",
+          "caution": "保守の利便のための接続が、分離を無効にしている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-entry",
+      "kind": "attack",
+      "level": 1,
+      "title": "事務のPCが感染する",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-office"
+        ],
+        "edgeIds": [
+          "e-att-office"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "メールの添付ファイルから、事務のPCが感染します。",
+          "mechanism": "攻撃者 → 事務の社員PC。ここまでは、よくある被害です。",
+          "caution": "事務のPCの感染は、どこでも起こりえます。"
+        },
+        "deep": {
+          "conclusion": "フィッシングにより、情報系の端末が侵害される。",
+          "mechanism": "攻撃者 → 情報系端末。初期侵入としては一般的な経路である。",
+          "caution": "情報系の侵害は起こる前提で、制御系への波及を防ぐ設計にする。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "事務のPCの感染は、どこでも起こりえます。",
+        "deep": "情報系端末の初期侵入はゼロにできない前提で考える。"
+      }
+    },
+    {
+      "id": "s-attack-jump",
+      "kind": "attack",
+      "level": 2,
+      "title": "同じ管理者IDで、保守用のPCへ",
+      "highlight": {
+        "nodeIds": [
+          "n-office",
+          "n-jump"
+        ],
+        "edgeIds": [
+          "e-office-jump"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、事務側で盗んだ管理者IDで、保守用のPCに入ります。",
+          "mechanism": "事務の社員PC → 保守用のPC。同じIDを使い回していたので入れます。",
+          "caution": "保守用のPCは、工場側にもつながっています。"
+        },
+        "deep": {
+          "conclusion": "情報系で窃取した管理者の認証情報で、保守端末にリモート接続する。",
+          "mechanism": "情報系端末 → 保守端末。認証情報の使い回しが境界を越えさせた。",
+          "caution": "二重接続の端末は、ネットワーク分離を事実上無効にする。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-hmi",
+      "kind": "attack",
+      "level": 2,
+      "title": "保守用のPCから、制御端末へ",
+      "highlight": {
+        "nodeIds": [
+          "n-jump",
+          "n-hmi"
+        ],
+        "edgeIds": [
+          "e-jump-hmi"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "保守用のPCから、工場の制御端末に入ります。",
+          "mechanism": "保守用のPC → 制御端末。保守の作業と同じ道を通ります。",
+          "caution": "いつ保守をしているか決まっていないと、区別がつきません。"
+        },
+        "deep": {
+          "conclusion": "保守端末から制御端末にリモート接続する。",
+          "mechanism": "保守端末 → 制御端末。正規の保守と同じ経路と認証情報が使われる。",
+          "caution": "保守の時間や作業者が管理されていないと、不正な接続を見分けられない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-plc",
+      "kind": "attack",
+      "level": 2,
+      "title": "設備に、止まる命令を送る",
+      "highlight": {
+        "nodeIds": [
+          "n-hmi",
+          "n-plc"
+        ],
+        "edgeIds": [
+          "e-hmi-plc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "制御端末から、製造設備に止まる命令や、設定を変える命令を送ります。",
+          "mechanism": "制御端末 → 製造設備の制御装置。送り主を確かめないので従います。",
+          "caution": "生産が止まり、品質や安全に関わることもあります。"
+        },
+        "deep": {
+          "conclusion": "制御端末から、停止や設定変更の命令を制御装置に送る。",
+          "mechanism": "制御端末 → 制御装置。認証のないプロトコルのため命令は受理される。",
+          "caution": "生産停止に加え、安全や品質への影響が生じうる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃が進んだ順番に並べてください。",
+          "mechanism": "事務 → 保守用のPC → 工場の順で考えます。",
+          "caution": "どの段階なら止めやすいかも考えます。"
+        },
+        "deep": {
+          "conclusion": "攻撃の段階を時系列に並べる。",
+          "mechanism": "情報系の侵害、境界の越境、制御端末の侵害、設備の操作の順に進む。",
+          "caution": "境界の越境の段階で止めるのが、最も影響が小さい。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "通り道を決め、保守を管理し、命令を見張る",
+      "highlight": {
+        "nodeIds": [
+          "n-jump",
+          "n-hmi",
+          "n-plc"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-zone",
+        "cm-remote",
+        "cm-monitor"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "通り道の制限、保守の接続の管理、命令の見張りを組み合わせます。",
+          "mechanism": "設備に修正を当てにくいので、周りの守りを重ねます。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "経路の制限、保守接続の管理、制御通信の監視を組み合わせる。",
+          "mechanism": "越境、制御端末への接続、設備への命令をそれぞれの段階で抑える。",
+          "caution": "機器の更新が難しい制御系では、多層の周辺防御が中心になる。"
+        }
+      },
+      "presenterNote": "工場の現場では「止めない」ことが最優先です。対策の業務影響の話を丁寧に扱ってください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "ネットワーク以外の持ち込み方や、正規の保守も考えます。",
+          "caution": "設備の更新の計画も、長い目で進めます。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "可搬媒体や保守事業者の正規の接続、更新できない機器を考える。",
+          "caution": "媒体の管理、保守事業者との取り決め、更新計画で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-zone",
+      "name": "事務と工場の間は、決めた通り道だけにする",
+      "summary": {
+        "beginner": "保守用のPCを事務側から切り離し、事務と工場の間はデータの受け渡しだけにします。",
+        "deep": "二重接続をやめ、情報系と制御系の間を中間区画経由の許可された通信だけに制限する。"
+      },
+      "targetNodeIds": [
+        "n-jump"
+      ],
+      "blocksEdgeIds": [
+        "e-office-jump"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-jump"
+      ],
+      "businessImpact": {
+        "beginner": "保守の人が、事務側の道具を保守用のPCで使えなくなります。",
+        "deep": "保守作業の手順の見直しが必要。情報系の機能が使えず不便になる。"
+      },
+      "residualRisk": {
+        "beginner": "決めた通り道そのものを悪用されると、通られることがあります。",
+        "deep": "許可した通信経路や中継サーバーの侵害による越境は残る。"
+      }
+    },
+    {
+      "id": "cm-remote",
+      "name": "保守の接続は、個人のIDと許可が必要",
+      "summary": {
+        "beginner": "保守の接続は、個人ごとのIDと多要素認証にし、作業のたびに許可します。",
+        "deep": "保守接続を個人アカウントと多要素認証に限定し、作業ごとに承認して記録する。"
+      },
+      "targetNodeIds": [
+        "n-jump",
+        "n-hmi"
+      ],
+      "blocksEdgeIds": [
+        "e-jump-hmi"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-hmi"
+      ],
+      "businessImpact": {
+        "beginner": "保守のたびに申請と許可の手間がかかります。",
+        "deep": "作業ごとの承認で、緊急の保守に時間がかかることがある。"
+      },
+      "residualRisk": {
+        "beginner": "許可した保守の作業中に、乗っ取られた端末から操作されると防げません。",
+        "deep": "承認済みの保守セッション中の不正操作は残る。"
+      }
+    },
+    {
+      "id": "cm-monitor",
+      "name": "工場の通信を見張り、いつもと違う命令に気づく",
+      "summary": {
+        "beginner": "工場のネットワークの通信を見張り、ふだんと違う命令が出たら知らせます。",
+        "deep": "制御系の通信を監視し、通常と異なる命令や送信元を検知して通知する。"
+      },
+      "targetNodeIds": [
+        "n-plc"
+      ],
+      "blocksEdgeIds": [
+        "e-hmi-plc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-plc"
+      ],
+      "businessImpact": {
+        "beginner": "見張りの仕組みと、知らせを受けて判断する人が必要です。",
+        "deep": "監視の仕組みの導入と、通知を判断できる人材が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "気づくまでの間に送られた命令は、止められないことがあります。",
+        "deep": "検知から対処までの間に実行された命令の影響は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-bridge",
+      "type": "node",
+      "level": 1,
+      "question": "事務側と工場側の両方につながってしまっている機器は、どれですか。",
+      "answerNodeIds": [
+        "n-jump"
+      ],
+      "candidateNodeIds": [
+        "n-office",
+        "n-jump",
+        "n-hist",
+        "n-hmi"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「保守用のPC」です。",
+          "mechanism": "保守の便利のために、両方のネットワークにつながっていました。",
+          "caution": "集計サーバーは、データの受け渡しだけの約束どおりの機器です。"
+        },
+        "deep": {
+          "conclusion": "正解は保守端末である。",
+          "mechanism": "保守の利便のため、情報系と制御系の両方に接続していた。",
+          "caution": "中継サーバーは設計どおりの受け渡し経路で、二重接続の端末とは性質が違う。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃が進んだ順番に並べてください。",
+      "items": [
+        {
+          "id": "o-hmi",
+          "text": "保守用のPCから、制御端末に入る"
+        },
+        {
+          "id": "o-plc",
+          "text": "設備に、止まる命令を送る"
+        },
+        {
+          "id": "o-entry",
+          "text": "事務のPCが、メールで感染する"
+        },
+        {
+          "id": "o-jump",
+          "text": "同じ管理者IDで、保守用のPCに入る"
+        }
+      ],
+      "answerOrder": [
+        "o-entry",
+        "o-jump",
+        "o-hmi",
+        "o-plc"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「事務のPC → 保守用のPC → 制御端末 → 設備」です。",
+          "mechanism": "事務から工場へ越える段階で止めるのが、いちばん影響が小さくなります。",
+          "caution": "設備に近いほど、止めたときの影響も大きくなります。"
+        },
+        "deep": {
+          "conclusion": "情報系の侵害、越境、制御端末の侵害、設備の操作の順である。",
+          "mechanism": "境界での遮断は、生産への影響が最も小さい対処になる。",
+          "caution": "設備に近い段階の対処ほど、生産停止を伴いやすい。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-usb",
+          "text": "USBメモリなどで、工場に直接持ち込まれる"
+        },
+        {
+          "id": "r-vendor",
+          "text": "保守会社の正規の接続が乗っ取られる"
+        },
+        {
+          "id": "r-old",
+          "text": "古い設備は、弱点が分かってもすぐには直せない"
+        },
+        {
+          "id": "r-reuse",
+          "text": "事務側と同じ管理者IDで、保守用のPCに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-usb",
+        "r-vendor",
+        "r-old"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「USBメモリ」「保守会社の接続」「古い設備」です。",
+          "mechanism": "保守用のPCは事務側から切り離してあります。",
+          "caution": "持ち込みのルールや、設備の更新の計画で補います。"
+        },
+        "deep": {
+          "conclusion": "残るのは、可搬媒体、保守事業者の正規接続、更新できない機器である。",
+          "mechanism": "二重接続の解消により、使い回しの認証情報による越境は抑えられている。",
+          "caution": "媒体の検査、保守事業者との取り決め、計画的な更新で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "工場の設備は止めにくく古い。ネットワークの分離が守りの中心になる。",
+    "両方につながる機器や、使い回しのIDは、分離を無効にする。",
+    "通り道・保守の接続・設備への命令を、それぞれの段階で守る。"
+  ]
+}

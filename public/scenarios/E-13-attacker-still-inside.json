@@ -1,0 +1,612 @@
+{
+  "schemaVersion": 1,
+  "id": "E-13",
+  "theme": "E",
+  "title": "攻撃者がまだ社内にいる。気づかれないように範囲を見極め、一斉に締め出す",
+  "summary": "1台のPCの警告を調べると、攻撃者は管理者の権限まで手に入れて、まだ社内にいることが分かった。社内のメールも読まれているかもしれない。1台ずつ慌てて対処すると、気づいた攻撃者が別の道に移ったり、暗号化を急いだりする。別の連絡手段に切り替え、範囲を見極めてから一斉に締め出す判断を学ぶ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 250,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "サーバー",
+        "kind": "server",
+        "x": 480,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-comm",
+        "label": "連絡の手段",
+        "kind": "cloud",
+        "x": 720,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 300,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内に入り込み、気づかれないように動いている攻撃者です。",
+          "deep": "侵入後に潜伏し、権限の拡大と情報収集を続けている攻撃者。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "警告が出たPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 360,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "セキュリティの見張りから、警告が出たPCです。",
+          "deep": "EDRのアラートが出た端末。侵入の起点と考えられる。"
+        }
+      },
+      {
+        "id": "n-team",
+        "label": "対応チーム",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 360,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "情報システムの担当や、責任者が集まった対応チームです。",
+          "deep": "インシデント対応の担当者と意思決定者で構成されるチーム。"
+        }
+      },
+      {
+        "id": "n-dc",
+        "label": "認証サーバー",
+        "kind": "directory",
+        "zoneId": "z-server",
+        "x": 595,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "社内のアカウントを管理するサーバーです。",
+          "deep": "ドメインのアカウントを管理するディレクトリサーバー。攻撃者が管理者権限を持っている。"
+        }
+      },
+      {
+        "id": "n-file",
+        "label": "ファイルサーバー",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 595,
+        "y": 300,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社の大切な資料が入ったサーバーです。守りたい大切なデータです。",
+          "deep": "業務データを保存するファイルサーバー。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-mail",
+        "label": "会社のメール・チャット",
+        "kind": "mail",
+        "zoneId": "z-comm",
+        "x": 830,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "ふだん社内の連絡に使っている、メールやチャットです。",
+          "deep": "通常の社内連絡手段。管理者権限を持つ攻撃者に閲覧されている可能性がある。"
+        }
+      },
+      {
+        "id": "n-oob",
+        "label": "別の連絡手段",
+        "kind": "other",
+        "zoneId": "z-comm",
+        "x": 830,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "会社のアカウントを使わない、対応のための連絡手段です。",
+          "deep": "侵害された基盤から独立した、帯域外の連絡手段。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-pc",
+        "from": "n-attacker",
+        "to": "n-pc",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "遠隔操作",
+        "description": {
+          "beginner": "攻撃者が、警告の出たPCを外から操作している道です。",
+          "deep": "侵害端末と攻撃者の指令サーバー間の通信。"
+        }
+      },
+      {
+        "id": "e-pc-dc",
+        "from": "n-pc",
+        "to": "n-dc",
+        "protocol": "管理者の権限",
+        "label": "操作",
+        "description": {
+          "beginner": "攻撃者が、管理者の権限で認証サーバーを操作している流れです。",
+          "deep": "窃取した管理者権限でのディレクトリサーバーへのアクセス。"
+        }
+      },
+      {
+        "id": "e-dc-file",
+        "from": "n-dc",
+        "to": "n-file",
+        "protocol": "管理者の権限",
+        "label": "どこへでも入れる",
+        "description": {
+          "beginner": "管理者の権限があれば、ファイルサーバーにも入れる流れです。",
+          "deep": "ドメイン管理者権限による、全サーバーへのアクセス。"
+        }
+      },
+      {
+        "id": "e-att-mail",
+        "from": "n-attacker",
+        "to": "n-mail",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "メールを読む",
+        "description": {
+          "beginner": "攻撃者が、社内のメールやチャットを読んでいるかもしれない道です。",
+          "deep": "管理者権限を使った、社内の連絡手段の閲覧。"
+        }
+      },
+      {
+        "id": "e-team-oob",
+        "from": "n-team",
+        "to": "n-oob",
+        "protocol": "電話など",
+        "label": "別の手段で連絡",
+        "description": {
+          "beginner": "対応チームが、会社のアカウントを使わない手段で連絡を取る流れです。",
+          "deep": "侵害の影響を受けない帯域外の手段での連絡。"
+        }
+      },
+      {
+        "id": "e-team-pc",
+        "from": "n-team",
+        "to": "n-pc",
+        "protocol": "調査",
+        "label": "記録を集めて調べる",
+        "description": {
+          "beginner": "対応チームが、PCや記録を調べて範囲を見極める流れです。",
+          "deep": "端末とログの調査による、侵害範囲の特定。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice",
+      "kind": "explain",
+      "level": 1,
+      "title": "1台のPCに、警告が出た",
+      "highlight": {
+        "nodeIds": [
+          "n-pc"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "あるPCに、セキュリティの見張りから警告が出ました。",
+          "mechanism": "最初は「1台の感染」に見えます。",
+          "caution": "慌ててその1台だけ対処する前に、全体を確かめる必要があります。"
+        },
+        "deep": {
+          "conclusion": "1台の端末で、EDRのアラートが発生した。",
+          "mechanism": "初動では、単独の感染か、侵入の一部かを判断する必要がある。",
+          "caution": "見えている1台への対処だけで終わらせると、潜伏を見逃す。"
+        }
+      },
+      "presenterNote": "この先は「すぐに切り離すのが正解」とは限らない、という難しい判断の話です。正解を覚えるより、判断の理由を話し合ってください。"
+    },
+    {
+      "id": "s-attack-inside",
+      "kind": "attack",
+      "level": 1,
+      "title": "攻撃者は、管理者の権限で中にいる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pc",
+          "n-dc"
+        ],
+        "edgeIds": [
+          "e-att-pc",
+          "e-pc-dc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "調べると、攻撃者は管理者の権限まで手に入れて、まだ社内にいました。",
+          "mechanism": "攻撃者 → 警告が出たPC → 認証サーバー。どこへでも入れる状態です。",
+          "caution": "暗号化などの破壊は、まだ始まっていません。"
+        },
+        "deep": {
+          "conclusion": "調査の結果、攻撃者はドメイン管理者権限を取得し、潜伏していた。",
+          "mechanism": "攻撃者 → 侵害端末 → ディレクトリサーバー。全体を操作できる。",
+          "caution": "破壊的な活動はまだ始まっていない。対応の順番の判断が重要になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：まず何をする",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "破壊はまだ始まっていません。まず何をするか選んでください。",
+          "mechanism": "攻撃者が、こちらの動きに気づいたらどうするかを考えます。",
+          "caution": "1台を抜くことは、攻撃者への合図にもなります。"
+        },
+        "deep": {
+          "conclusion": "破壊的活動の前の段階で、最初に行うべきことを選ぶ。",
+          "mechanism": "攻撃者に気づかれた場合の行動（移動、隠蔽、破壊の前倒し）を考慮する。",
+          "caution": "個別の対処は攻撃者への合図となり、締め出しの機会を失わせる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-watch",
+      "kind": "attack",
+      "level": 2,
+      "title": "社内のメールも、読まれているかもしれない",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-mail"
+        ],
+        "edgeIds": [
+          "e-att-mail"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理者の権限があれば、社内のメールやチャットも読めてしまいます。",
+          "mechanism": "攻撃者 → 会社のメール・チャット。対応の相談も筒抜けかもしれません。",
+          "caution": "「調査を始めます」と社内メールで送ると、攻撃者にも伝わります。"
+        },
+        "deep": {
+          "conclusion": "管理者権限により、社内のメールやチャットを閲覧できる。",
+          "mechanism": "攻撃者 → 社内の連絡手段。対応の計画が攻撃者に知られるおそれがある。",
+          "caution": "侵害された基盤で対応の連絡をすると、攻撃者に先回りされる。"
+        }
+      }
+    },
+    {
+      "id": "s-oob",
+      "kind": "explain",
+      "level": 2,
+      "title": "連絡は、別の手段に切り替える",
+      "highlight": {
+        "nodeIds": [
+          "n-team",
+          "n-oob"
+        ],
+        "edgeIds": [
+          "e-team-oob"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "対応の連絡は、会社のアカウントを使わない別の手段に切り替えます。",
+          "mechanism": "対応チーム → 別の連絡手段。電話や、事前に用意した対応用の場所です。",
+          "caution": "別の手段は、事故が起きる前から用意しておくものです。"
+        },
+        "deep": {
+          "conclusion": "対応の連絡を、侵害された基盤から独立した手段に切り替える。",
+          "mechanism": "対応チーム → 帯域外の連絡手段。攻撃者に計画を知られないようにする。",
+          "caution": "帯域外の連絡手段は、平時から準備し、連絡先を手元に控えておく。"
+        }
+      }
+    },
+    {
+      "id": "s-scope",
+      "kind": "explain",
+      "level": 2,
+      "title": "気づかれないように、範囲を見極める",
+      "highlight": {
+        "nodeIds": [
+          "n-team",
+          "n-pc",
+          "n-dc",
+          "n-file"
+        ],
+        "edgeIds": [
+          "e-team-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者に気づかれないよう、記録を集めて、どこまで入られたかを調べます。",
+          "mechanism": "対応チーム → 警告が出たPC。ほかのPC、作られたアカウント、外への通信も調べます。",
+          "caution": "証拠になる記録は、消される前に別の場所に保存します。"
+        },
+        "deep": {
+          "conclusion": "攻撃者に気づかれないよう、侵害範囲を特定する。",
+          "mechanism": "侵害端末、作成されたアカウント、永続化の仕組み、外部への通信先を洗い出す。",
+          "caution": "ログは改ざんや消去に備え、侵害の影響を受けない場所に保全する。"
+        }
+      }
+    },
+    {
+      "id": "s-cut",
+      "kind": "explain",
+      "level": 2,
+      "title": "準備ができたら、一斉に締め出す",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-dc",
+          "n-file",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-att-pc",
+          "e-pc-dc",
+          "e-dc-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "範囲が分かったら、決めた時刻に一斉に締め出します。",
+          "mechanism": "PCの切り離し、管理者のパスワードの変更、外への通信の遮断を同時に行います。",
+          "caution": "1つずつだと、気づいた攻撃者が残った道から戻ってきます。"
+        },
+        "deep": {
+          "conclusion": "侵害範囲の特定後、すべての封じ込めを同時刻に実施する。",
+          "mechanism": "端末の隔離、特権アカウントの認証情報の更新、不正アカウントの削除、通信の遮断を同時に行う。",
+          "caution": "段階的に行うと、攻撃者は残った経路に移動し、再侵入や破壊を試みる。"
+        }
+      }
+    },
+    {
+      "id": "s-exception",
+      "kind": "explain",
+      "level": 2,
+      "title": "破壊が始まったら、待たずに切り離す",
+      "highlight": {
+        "nodeIds": [
+          "n-file",
+          "n-dc"
+        ],
+        "edgeIds": [
+          "e-dc-file"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ただし、暗号化などの破壊が始まったら、見極めを待たずにすぐ切り離します。",
+          "mechanism": "認証サーバー → ファイルサーバーへの被害が広がるのを、まず止めます。",
+          "caution": "どちらにするかを判断する人を、前もって決めておきます。"
+        },
+        "deep": {
+          "conclusion": "破壊的な活動が始まった場合は、調査を待たずに即時に遮断する。",
+          "mechanism": "被害の拡大の防止が、範囲の特定より優先される。",
+          "caution": "即時遮断か一斉封じ込めかの判断権限を、事前に決めておく。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：対応の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "破壊が始まっていないときの、対応の順番に並べてください。",
+          "mechanism": "連絡 → 調査 → 締め出しの順で考えます。",
+          "caution": "締め出しは、1つずつではなく一斉に行います。"
+        },
+        "deep": {
+          "conclusion": "破壊的活動の前の段階での対応を時系列に並べる。",
+          "mechanism": "帯域外への移行、範囲の特定と保全、一斉の封じ込めの順に進める。",
+          "caution": "封じ込めの前に範囲を特定しないと、潜伏が残る。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-cut",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：一斉に行うこと",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-cut",
+      "explanation": {
+        "beginner": {
+          "conclusion": "一斉に締め出すときに、同時に行うことをすべて選んでください。",
+          "mechanism": "攻撃者が戻ってこられる道を、すべて思い浮かべます。",
+          "caution": "1つでも残すと、そこから戻ってきます。"
+        },
+        "deep": {
+          "conclusion": "一斉の封じ込めで同時に行うべきことをすべて選ぶ。",
+          "mechanism": "攻撃者の再侵入の経路（端末、認証情報、アカウント、通信）をすべて断つ。",
+          "caution": "1つの経路でも残すと、封じ込めは失敗する。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "破壊はまだ始まっていません。まず何をしますか。",
+      "choices": [
+        {
+          "id": "c-oob",
+          "text": "対応チームを集め、会社のアカウントを使わない連絡手段に切り替える"
+        },
+        {
+          "id": "c-pull",
+          "text": "警告が出たPCだけをすぐにネットワークから抜いて、終わりにする"
+        },
+        {
+          "id": "c-mail",
+          "text": "全社員に社内メールで「攻撃を受けています」と知らせる"
+        },
+        {
+          "id": "c-pw",
+          "text": "気づいた管理者のパスワードを1つだけ、すぐに変える"
+        }
+      ],
+      "answerId": "c-oob",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「対応チームを集め、別の連絡手段に切り替える」です。",
+          "mechanism": "1台だけ抜いたり、パスワードを1つ変えたりすると、攻撃者に気づかれます。",
+          "caution": "社内メールで知らせると、攻撃者にも伝わってしまいます。"
+        },
+        "deep": {
+          "conclusion": "正解は、チームの招集と帯域外の連絡手段への移行である。",
+          "mechanism": "個別の対処や社内メールでの周知は、攻撃者に対応を察知させる。",
+          "caution": "攻撃者に気づかれた段階で、潜伏先の変更や破壊の前倒しが起きうる。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "破壊が始まっていないときの、対応の順番に並べてください。",
+      "items": [
+        {
+          "id": "o-cut",
+          "text": "決めた時刻に、一斉に締め出す"
+        },
+        {
+          "id": "o-oob",
+          "text": "別の連絡手段に切り替える"
+        },
+        {
+          "id": "o-scope",
+          "text": "気づかれないように範囲を調べ、記録を保存する"
+        }
+      ],
+      "answerOrder": [
+        "o-oob",
+        "o-scope",
+        "o-cut"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「別の連絡手段 → 範囲を調べる → 一斉に締め出す」です。",
+          "mechanism": "連絡を切り替えないと、調べていることが攻撃者に伝わります。",
+          "caution": "破壊が始まったら、この順番を待たずにすぐ切り離します。"
+        },
+        "deep": {
+          "conclusion": "帯域外への移行、範囲の特定と保全、一斉の封じ込めの順である。",
+          "mechanism": "連絡手段の移行が先でないと、調査の動きが攻撃者に察知される。",
+          "caution": "破壊的活動が始まった場合は、この順序より即時遮断を優先する。"
+        }
+      }
+    },
+    {
+      "id": "q-cut",
+      "type": "multiple",
+      "level": 2,
+      "question": "一斉に締め出すときに、同時に行うことをすべて選んでください。",
+      "choices": [
+        {
+          "id": "c-isolate",
+          "text": "入られたPCやサーバーを、ネットワークから切り離す"
+        },
+        {
+          "id": "c-admin",
+          "text": "管理者のパスワードと、認証の鍵をすべて変える"
+        },
+        {
+          "id": "c-accounts",
+          "text": "攻撃者が作ったアカウントや、仕掛けを消す"
+        },
+        {
+          "id": "c-block",
+          "text": "攻撃者の通信先への通信を止める"
+        },
+        {
+          "id": "c-wait",
+          "text": "攻撃者の様子を見るため、1つだけ道を残しておく"
+        }
+      ],
+      "answerIds": [
+        "c-isolate",
+        "c-admin",
+        "c-accounts",
+        "c-block"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「切り離す」「パスワードと鍵」「作られたアカウント」「通信を止める」です。",
+          "mechanism": "道を1つでも残すと、攻撃者はそこから戻ってきます。",
+          "caution": "締め出した後も、しばらくは戻ってこないか見張ります。"
+        },
+        "deep": {
+          "conclusion": "正解は、隔離、特権の認証情報の更新、不正アカウントの削除、通信の遮断である。",
+          "mechanism": "経路を残すと、攻撃者はそこを足がかりに再侵入する。",
+          "caution": "封じ込めの後も監視を強化し、再侵入の兆候を確認する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "警告の1台だけを見て終わらせない。攻撃者がまだ中にいる前提で調べる。",
+    "攻撃者に読まれるかもしれない社内の連絡手段は使わず、別の手段に切り替える。",
+    "範囲を見極めて一斉に締め出す。ただし破壊が始まったら、待たずに切り離す。"
+  ]
+}

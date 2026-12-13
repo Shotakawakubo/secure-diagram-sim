@@ -1,0 +1,679 @@
+{
+  "schemaVersion": 1,
+  "id": "A-13",
+  "theme": "A",
+  "title": "新しい仕組みへの移行中に残した古いVPNから入られ、設定まで書き換えられる",
+  "summary": "毎回IDと端末を確かめる新しいアクセスの仕組みに移行している途中、一部の部署のために古いVPNを残していた。攻撃者は古いVPNの共有アカウントで入り、新しい仕組みを通らずに業務システムへ届く。さらに管理画面から新しい仕組みの許可設定に自分の端末を加え、古いVPNを止めた後も入れるようにする。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 220,
+        "height": 480
+      },
+      {
+        "id": "z-edge",
+        "label": "入口",
+        "kind": "dmz",
+        "x": 250,
+        "y": 20,
+        "width": 210,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内LAN",
+        "kind": "lan",
+        "x": 470,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-server",
+        "label": "業務システム",
+        "kind": "server",
+        "x": 710,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "古いVPNの入口を探している攻撃者です。",
+          "deep": "公開されたVPN装置を探索し、弱い認証の入口を狙う攻撃者。"
+        }
+      },
+      {
+        "id": "n-user",
+        "label": "移行済みの社員",
+        "kind": "user",
+        "zoneId": "z-internet",
+        "x": 130,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "新しい仕組みで社外から仕事をしている社員です。",
+          "deep": "新しいアクセスの仕組みに移行済みの利用者。毎回IDと端末の状態が確認される。"
+        }
+      },
+      {
+        "id": "n-oldvpn",
+        "label": "古いVPN装置",
+        "kind": "vpn",
+        "zoneId": "z-edge",
+        "x": 355,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "移行が終わっていない部署のために残している、古い入口です。",
+          "deep": "移行期間の例外として残した従来型VPN。接続後は社内LANの一員として扱われる。"
+        },
+        "weaknesses": [
+          "部署で共有のアカウント",
+          "多要素認証がない",
+          "移行後に廃止予定のため監視が手薄"
+        ]
+      },
+      {
+        "id": "n-broker",
+        "label": "新しいアクセスの仕組み",
+        "kind": "proxy",
+        "zoneId": "z-edge",
+        "x": 355,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "IDと端末を毎回確かめ、許可したシステムだけにつなぐ入口です。",
+          "deep": "利用者と端末を都度検証し、アプリ単位でアクセスを許可する仲介の仕組み。"
+        }
+      },
+      {
+        "id": "n-admin",
+        "label": "アクセス設定の管理画面",
+        "kind": "server",
+        "zoneId": "z-lan",
+        "x": 585,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "だれがどのシステムに入れるかを決める、設定の画面です。",
+          "deep": "新しい仕組みの許可ルールや登録端末を管理する画面。社内LANから到達できる。"
+        },
+        "weaknesses": [
+          "社内LANのどこからでも開ける"
+        ]
+      },
+      {
+        "id": "n-app",
+        "label": "業務システム",
+        "kind": "server",
+        "zoneId": "z-server",
+        "x": 825,
+        "y": 270,
+        "isAsset": true,
+        "role": {
+          "beginner": "顧客や受注の情報が入った、守りたい大切なシステムです。",
+          "deep": "顧客・受注データを扱う業務アプリ。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-old",
+        "from": "n-attacker",
+        "to": "n-oldvpn",
+        "protocol": "SSL-VPN",
+        "port": "443/TCP",
+        "label": "共有IDで接続",
+        "description": {
+          "beginner": "攻撃者が、古いVPNに共有のアカウントでつなぐ道です。",
+          "deep": "共有アカウントによる従来型VPNへの接続。多要素認証はない。"
+        }
+      },
+      {
+        "id": "e-old-app",
+        "from": "n-oldvpn",
+        "to": "n-app",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "社内として通る",
+        "description": {
+          "beginner": "古いVPNを通ると、社内からの通信として業務システムに届きます。",
+          "deep": "VPN接続後は社内LANの送信元として扱われ、新しい仕組みの検証を経ない。"
+        }
+      },
+      {
+        "id": "e-old-admin",
+        "from": "n-oldvpn",
+        "to": "n-admin",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "管理画面へ",
+        "description": {
+          "beginner": "古いVPNから、アクセス設定の管理画面を開く道です。",
+          "deep": "社内LANに置かれた管理画面への到達。"
+        }
+      },
+      {
+        "id": "e-admin-broker",
+        "from": "n-admin",
+        "to": "n-broker",
+        "protocol": "設定の反映",
+        "label": "許可を書き換える",
+        "description": {
+          "beginner": "管理画面で変えた設定が、新しい仕組みに反映される流れです。",
+          "deep": "許可ルールと登録端末の変更が、新しい仕組みに反映される。"
+        }
+      },
+      {
+        "id": "e-user-broker",
+        "from": "n-user",
+        "to": "n-broker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "確かめて接続",
+        "description": {
+          "beginner": "社員が、新しい仕組みでIDと端末を確かめてもらう流れです。",
+          "deep": "利用者認証と端末の状態確認を経て接続する。"
+        }
+      },
+      {
+        "id": "e-broker-app",
+        "from": "n-broker",
+        "to": "n-app",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "許可した分だけ",
+        "description": {
+          "beginner": "確かめた後、許可された業務システムにだけつなぐ道です。",
+          "deep": "検証に通った通信だけを、許可されたアプリに中継する。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "入口が2つ並んでいる",
+      "highlight": {
+        "nodeIds": [
+          "n-oldvpn",
+          "n-broker"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "新しい入口に移る途中で、古いVPNも残しています。",
+          "mechanism": "新しい入口は毎回確かめますが、古い入口は一度入れば社内扱いです。",
+          "caution": "守りの強さは、いちばん弱い入口で決まります。"
+        },
+        "deep": {
+          "conclusion": "移行期間中は、新旧2つのアクセス経路が並存している。",
+          "mechanism": "新しい仕組みは都度検証するが、従来型VPNは接続後を暗黙に信頼する。",
+          "caution": "防御の水準は、残っている最も弱い経路で決まる。"
+        }
+      },
+      "presenterNote": "移行の途中で例外が残るのはよくあることです。責める話ではなく「例外をどう管理するか」の話として進めてください。"
+    },
+    {
+      "id": "s-new",
+      "kind": "explain",
+      "level": 1,
+      "title": "新しい入口は、毎回確かめる",
+      "highlight": {
+        "nodeIds": [
+          "n-user",
+          "n-broker",
+          "n-app"
+        ],
+        "edgeIds": [
+          "e-user-broker",
+          "e-broker-app"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "新しい入口は、IDと端末を毎回確かめてから、許可したシステムだけにつなぎます。",
+          "mechanism": "移行済みの社員 → 新しいアクセスの仕組み → 業務システム。",
+          "caution": "入れた後も、決めたシステムにしか行けません。"
+        },
+        "deep": {
+          "conclusion": "新しい仕組みは、利用者と端末を都度検証し、アプリ単位で接続を許可する。",
+          "mechanism": "利用者 → 仲介の仕組み → 業務アプリ。ネットワーク全体には入れない。",
+          "caution": "許可ルールそのものが、守りの中心になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-weak",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：狙われる入口",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-weak",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者がまず狙う入口を、図の中から選んでください。",
+          "mechanism": "入口ごとに、何を確かめているかを比べます。",
+          "caution": "「もうすぐ止めるから」と手薄になっていないかも考えます。"
+        },
+        "deep": {
+          "conclusion": "攻撃者が最初に狙う入口を、構成図から選ぶ。",
+          "mechanism": "認証の強さと、接続後に与えられる範囲を比較する。",
+          "caution": "廃止予定の機器ほど、更新や監視が後回しになりやすい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-login",
+      "kind": "attack",
+      "level": 2,
+      "title": "共有アカウントで、古いVPNに入る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-oldvpn"
+        ],
+        "edgeIds": [
+          "e-att-old"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、流出した共有アカウントで古いVPNに入ります。",
+          "mechanism": "攻撃者 → 古いVPN装置。多要素認証がなく、パスワードだけで入れます。",
+          "caution": "共有なので、だれが入ったのか記録からは分かりません。"
+        },
+        "deep": {
+          "conclusion": "流出した共有アカウントで、従来型VPNに接続する。",
+          "mechanism": "攻撃者 → VPN装置。知識情報のみの認証で、利用者の特定もできない。",
+          "caution": "共有アカウントは異動や退職でも変えにくく、漏れても気づきにくい。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-app",
+      "kind": "attack",
+      "level": 2,
+      "title": "新しい入口を通らずに、業務システムへ",
+      "highlight": {
+        "nodeIds": [
+          "n-oldvpn",
+          "n-app"
+        ],
+        "edgeIds": [
+          "e-old-app"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "古いVPNからは、社内からの通信として業務システムに届きます。",
+          "mechanism": "古いVPN装置 → 業務システム。新しい入口の確認を一度も通りません。",
+          "caution": "新しい入口をどれだけ固くしても、この道は守れません。"
+        },
+        "deep": {
+          "conclusion": "従来型VPNから、社内の送信元として業務アプリに到達する。",
+          "mechanism": "VPN装置 → 業務アプリ。新しい仕組みの検証を迂回している。",
+          "caution": "業務アプリ側が「社内からなら信頼する」設定だと、迂回を防げない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-admin",
+      "kind": "attack",
+      "level": 2,
+      "title": "設定を書き換えて、居座る",
+      "highlight": {
+        "nodeIds": [
+          "n-oldvpn",
+          "n-admin",
+          "n-broker"
+        ],
+        "edgeIds": [
+          "e-old-admin",
+          "e-admin-broker"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は管理画面を開き、新しい入口に自分の端末を許可させます。",
+          "mechanism": "古いVPN → 管理画面 → 新しいアクセスの仕組み。設定が書き換わります。",
+          "caution": "古いVPNを止めても、今度は新しい入口から入れてしまいます。"
+        },
+        "deep": {
+          "conclusion": "社内LANから管理画面に到達し、許可ルールに攻撃者の端末を追加する。",
+          "mechanism": "VPN装置 → 管理画面 → 仲介の仕組み。正規の設定変更として反映される。",
+          "caution": "古い経路の廃止後も残る裏口になる。設定変更の記録の確認が欠かせない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が進んだ順番に並べてください。",
+          "mechanism": "入口 → 目的のシステム → 居座りの順で考えます。",
+          "caution": "最後の一手が、いちばん見落とされやすい部分です。"
+        },
+        "deep": {
+          "conclusion": "攻撃の段階を時系列に並べる。",
+          "mechanism": "初期侵入、迂回による到達、設定変更による永続化の順で進む。",
+          "caution": "永続化は被害が見えにくく、封じ込め後も再侵入を許す。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "例外に期限を決め、古い道を細くし、設定を守る",
+      "highlight": {
+        "nodeIds": [
+          "n-oldvpn",
+          "n-admin",
+          "n-app"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-old-mfa",
+        "cm-old-scope",
+        "cm-admin-sep",
+        "cm-sunset"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "古いVPNの期限、通れる先の制限、管理画面の守りを組み合わせます。",
+          "mechanism": "1つの対策では、攻撃の一部しか止まりません。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "例外の期限管理、旧経路の到達範囲の制限、管理画面の分離を組み合わせる。",
+          "mechanism": "それぞれが攻撃の別の段階を断つ。単独ではすべての段階を止められない。",
+          "caution": "移行期間の例外は、期限・範囲・監視の3点で管理する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "4つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "新しい入口そのものの弱点も考えます。",
+          "caution": "移行が終わった後も、見直しは続きます。"
+        },
+        "deep": {
+          "conclusion": "4つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "旧経路を絞っても、新しい仕組みの許可ルールや正規利用者の侵害は残る。",
+          "caution": "許可ルールの定期的な棚卸しと、変更の記録の確認で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-old-mfa",
+      "name": "古いVPNも、個人のアカウントと多要素認証に",
+      "summary": {
+        "beginner": "残す間だけでも、共有アカウントをやめ、多要素認証を付けます。",
+        "deep": "移行期間中も、従来型VPNを個人アカウントと多要素認証に切り替える。"
+      },
+      "targetNodeIds": [
+        "n-oldvpn"
+      ],
+      "blocksEdgeIds": [
+        "e-att-old"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-login"
+      ],
+      "businessImpact": {
+        "beginner": "残る部署の人に、アカウントの作り直しと認証アプリの準備をお願いします。",
+        "deep": "廃止予定の機器への追加の設定作業が必要になる。利用者の再登録も要る。"
+      },
+      "residualRisk": {
+        "beginner": "認証を突破されたり、正規の利用者の端末が乗っ取られたりすると入られます。",
+        "deep": "正規利用者の端末侵害や、認証の承認を誘導する攻撃は残る。"
+      }
+    },
+    {
+      "id": "cm-old-scope",
+      "name": "古いVPNから行ける先を、必要なものだけに",
+      "summary": {
+        "beginner": "古いVPNから届く先を、その部署が使うシステムだけにします。",
+        "deep": "従来型VPNの接続後の到達先を、残存部署が必要とする宛先だけに制限する。"
+      },
+      "targetNodeIds": [
+        "n-oldvpn"
+      ],
+      "blocksEdgeIds": [
+        "e-old-app",
+        "e-old-admin"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-app",
+        "s-attack-admin"
+      ],
+      "businessImpact": {
+        "beginner": "使う先を洗い出し、足りないときは申請してもらう手間が増えます。",
+        "deep": "宛先の洗い出しと、変更申請の運用が必要。洗い出し漏れで業務が止まることがある。"
+      },
+      "residualRisk": {
+        "beginner": "その部署が使う先は、引き続き通れてしまいます。",
+        "deep": "許可した宛先そのものへの攻撃は残る。"
+      }
+    },
+    {
+      "id": "cm-admin-sep",
+      "name": "管理画面は、管理用の端末からだけ開ける",
+      "summary": {
+        "beginner": "アクセス設定の管理画面は、決めた管理用の端末からだけ開けるようにします。",
+        "deep": "管理画面への到達を管理用端末に限定し、設定変更に別の管理者の承認を求める。"
+      },
+      "targetNodeIds": [
+        "n-admin"
+      ],
+      "blocksEdgeIds": [
+        "e-old-admin",
+        "e-admin-broker"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-admin"
+      ],
+      "businessImpact": {
+        "beginner": "設定を変えるたびに、管理用の端末と承認が必要になります。",
+        "deep": "管理用端末の用意と、承認の手順で変更に時間がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "管理用の端末や、管理者のアカウントが乗っ取られると防げません。",
+        "deep": "管理用端末や管理者アカウントそのものの侵害は残る。"
+      }
+    },
+    {
+      "id": "cm-sunset",
+      "name": "例外に期限を決めて、古いVPNを止める",
+      "summary": {
+        "beginner": "古いVPNを使える期限を決め、期限が来たら止めます。延長は理由と承認が必要です。",
+        "deep": "例外に期限と責任者を設定し、期限で従来型VPNを停止する。延長は承認制とする。"
+      },
+      "targetNodeIds": [
+        "n-oldvpn"
+      ],
+      "blocksEdgeIds": [
+        "e-att-old",
+        "e-old-app",
+        "e-old-admin"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-login",
+        "s-attack-app",
+        "s-attack-admin"
+      ],
+      "businessImpact": {
+        "beginner": "残っている部署は、期限までに移行を終える必要があります。",
+        "deep": "移行の遅れている部署への支援が必要。期限を守れないと業務に影響する。"
+      },
+      "residualRisk": {
+        "beginner": "期限までの間は、古いVPNが残ります。止める前に書き換えられた設定も残ります。",
+        "deep": "停止までの期間の悪用と、停止前に行われた設定変更による裏口は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-weak",
+      "type": "node",
+      "level": 1,
+      "question": "攻撃者が最初に狙う入口は、どれですか。",
+      "answerNodeIds": [
+        "n-oldvpn"
+      ],
+      "candidateNodeIds": [
+        "n-oldvpn",
+        "n-broker",
+        "n-app",
+        "n-admin"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「古いVPN装置」です。",
+          "mechanism": "パスワードだけで入れて、入った後は社内扱いになるからです。",
+          "caution": "廃止予定の機器は、手入れが後回しになりがちです。"
+        },
+        "deep": {
+          "conclusion": "正解は従来型VPN装置である。",
+          "mechanism": "知識情報のみの認証で、接続後は社内LAN全体を信頼する設計になっている。",
+          "caution": "移行の進み具合にかかわらず、残る経路は同じ基準で管理する必要がある。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃者が進んだ順番に並べてください。",
+      "items": [
+        {
+          "id": "o-admin",
+          "text": "管理画面で、新しい入口に自分の端末を許可させる"
+        },
+        {
+          "id": "o-login",
+          "text": "共有アカウントで古いVPNに入る"
+        },
+        {
+          "id": "o-app",
+          "text": "新しい入口を通らずに業務システムへ届く"
+        }
+      ],
+      "answerOrder": [
+        "o-login",
+        "o-app",
+        "o-admin"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「古いVPNに入る → 業務システムへ → 設定を書き換える」です。",
+          "mechanism": "最後の設定の書き換えで、古いVPNを止めても入れるようになります。",
+          "caution": "後片付けのときは、設定の変更の記録も見直します。"
+        },
+        "deep": {
+          "conclusion": "初期侵入、迂回による到達、設定変更による永続化の順である。",
+          "mechanism": "永続化により、旧経路の廃止後も新しい仕組みから再侵入できる。",
+          "caution": "封じ込めでは、侵入期間中の設定変更をすべて洗い出す必要がある。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "4つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-legit",
+          "text": "移行済みの社員の端末が乗っ取られ、新しい入口から入られる"
+        },
+        {
+          "id": "r-rules",
+          "text": "新しい入口の許可が広すぎて、必要以上のシステムに届く"
+        },
+        {
+          "id": "r-before",
+          "text": "古いVPNを止める前に書き換えられた設定が、そのまま残る"
+        },
+        {
+          "id": "r-shared",
+          "text": "共有アカウントのパスワードだけで、古いVPNに入られる"
+        }
+      ],
+      "answerIds": [
+        "r-legit",
+        "r-rules",
+        "r-before"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「社員の端末の乗っ取り」「許可が広すぎる」「止める前の書き換え」です。",
+          "mechanism": "共有アカウントは、個人のアカウントと多要素認証に変えてあります。",
+          "caution": "新しい入口も、許可の中身を見直し続ける必要があります。"
+        },
+        "deep": {
+          "conclusion": "残るのは、正規端末の侵害、許可ルールの過大、停止前の設定変更である。",
+          "mechanism": "旧経路の対策は、新しい仕組みの設定不備や正規利用者の侵害には効かない。",
+          "caution": "許可ルールと登録端末の定期的な棚卸しで補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "移行期間に残す古い入口は、期限・範囲・監視をセットで管理する。",
+    "新しい入口を固くしても、迂回できる道が残れば守りは弱いまま。",
+    "攻撃者は居座るために設定を書き換える。変更の記録を必ず見直す。"
+  ]
+}

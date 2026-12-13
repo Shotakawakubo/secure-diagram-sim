@@ -41,12 +41,12 @@ for (const file of files) {
     continue;
   }
   seen.set(s.id, file);
-  entries.push({ id: s.id, file, theme: s.theme, title: s.title, levels: s.levels, estimatedMinutes: s.estimatedMinutes });
+  entries.push({ id: s.id, file, theme: s.theme, title: s.title, levels: s.levels, estimatedMinutes: s.estimatedMinutes, ...(s.difficulty === 'advanced' ? { difficulty: 'advanced' as const } : {}) });
 }
 entries.sort((a, b) => a.id.localeCompare(b.id));
 
 const line = (e: ScenarioIndexEntry) =>
-  `    { "id": ${JSON.stringify(e.id)}, "file": ${JSON.stringify(e.file)}, "theme": ${JSON.stringify(e.theme)}, "title": ${JSON.stringify(e.title)}, "levels": [${(e.levels ?? []).join(',  ')}], "estimatedMinutes": ${e.estimatedMinutes} }`;
+  `    { "id": ${JSON.stringify(e.id)}, "file": ${JSON.stringify(e.file)}, "theme": ${JSON.stringify(e.theme)}, "title": ${JSON.stringify(e.title)}, "levels": [${(e.levels ?? []).join(',  ')}], "estimatedMinutes": ${e.estimatedMinutes}${e.difficulty ? `, "difficulty": ${JSON.stringify(e.difficulty)}` : ''} }`;
 writeFileSync(resolve(dir, 'index.json'), `{\n  "schemaVersion": 1,\n  "scenarios": [\n${entries.map(line).join(',\n')}\n  ]\n}\n`);
 console.log(`index.json：${entries.length} 本`);
 if (failed) process.exit(1);

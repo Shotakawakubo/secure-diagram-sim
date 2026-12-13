@@ -16,6 +16,12 @@ export type ThemeId = 'A' | 'B' | 'C' | 'D' | 'E';
 /** 学習レベル（2章）。1=通り道と役割 / 2=弱点から被害まで / 3=対策の理由と残存リスク */
 export type Level = 1 | 2 | 3;
 
+/**
+ * 難易度。省略時は標準。
+ * advanced（上級）＝複数の段階をつなげた攻撃や、判断の難しい初動を扱う。対策を選んでも一部しか止まらない構成が多い
+ */
+export type Difficulty = 'standard' | 'advanced';
+
 /** 解説モード（2章）。beginner=初学者 / deep=深掘り */
 export type ExplainMode = 'beginner' | 'deep';
 
@@ -262,6 +268,8 @@ export interface Scenario {
   levels: Level[];
   /** 所要時間（分） */
   estimatedMinutes: number;
+  /** 難易度。省略時は標準 */
+  difficulty?: Difficulty;
   diagram: Diagram;
   /** Level の昇順に並べる */
   steps: Step[];
@@ -283,6 +291,8 @@ export interface ScenarioIndexEntry {
   title: string;
   levels: Level[];
   estimatedMinutes: number;
+  /** 上級のときだけ載せる */
+  difficulty?: Difficulty;
 }
 
 export interface ScenarioIndex {

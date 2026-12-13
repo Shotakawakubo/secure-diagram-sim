@@ -9,6 +9,7 @@ import { NewsPanel } from '../components/NewsPanel';
 
 type ProgressFilter = 'all' | 'todo' | 'doing' | 'done';
 type TimeFilter = 'all' | 'short' | 'long';
+type DifficultyFilter = 'all' | 'standard' | 'advanced';
 
 /** 完了率の算出に各シナリオのステップ数が要るため、一覧表示時に本体も読む（1本100KB以下・数本の想定） */
 function useStepCounts(entries: ScenarioIndexEntry[]): Record<string, number> {
@@ -38,6 +39,7 @@ function ScenarioList({ entries }: { entries: ScenarioIndexEntry[] }) {
   const [level, setLevel] = useState<Level | 'all'>('all');
   const [time, setTime] = useState<TimeFilter>('all');
   const [prog, setProg] = useState<ProgressFilter>('all');
+  const [diff, setDiff] = useState<DifficultyFilter>('all');
 
   const ratio = (e: ScenarioIndexEntry) => progressRatio(record.progress[e.id], counts[e.id] ?? 0);
   const state = (e: ScenarioIndexEntry): ProgressFilter => {
@@ -50,7 +52,8 @@ function ScenarioList({ entries }: { entries: ScenarioIndexEntry[] }) {
       (theme === 'all' || e.theme === theme) &&
       (level === 'all' || e.levels.includes(level)) &&
       (time === 'all' || (time === 'short' ? e.estimatedMinutes <= 15 : e.estimatedMinutes > 15)) &&
-      (prog === 'all' || state(e) === prog),
+      (prog === 'all' || state(e) === prog) &&
+      (diff === 'all' || (e.difficulty ?? 'standard') === diff),
   );
   const themes = [...new Set(entries.map((e) => e.theme))].sort();
 
@@ -87,6 +90,14 @@ function ScenarioList({ entries }: { entries: ScenarioIndexEntry[] }) {
           </select>
         </label>
         <label>
+          難易度
+          <select value={diff} onChange={(e) => setDiff(e.target.value as DifficultyFilter)}>
+            <option value="all">すべて</option>
+            <option value="standard">標準</option>
+            <option value="advanced">上級</option>
+          </select>
+        </label>
+        <label>
           所要時間
           <select value={time} onChange={(e) => setTime(e.target.value as TimeFilter)}>
             <option value="all">すべて</option>
@@ -115,6 +126,7 @@ function ScenarioList({ entries }: { entries: ScenarioIndexEntry[] }) {
             <li key={e.id}>
               <a className="card" href={href.scenario(e.id)}>
                 <span className="card-meta">
+                  {e.difficulty === 'advanced' && <span className="tag advanced">上級</span>}
                   <span className="tag">テーマ{e.theme}</span>
                   <span className="tag">Level {e.levels.join('〜').replace(/〜.*〜/, '〜')}</span>
                   <span className="tag">約{e.estimatedMinutes}分</span>

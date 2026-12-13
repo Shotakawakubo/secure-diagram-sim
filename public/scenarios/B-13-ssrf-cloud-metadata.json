@@ -1,0 +1,585 @@
+{
+  "schemaVersion": 1,
+  "id": "B-13",
+  "theme": "B",
+  "title": "「URLから画像を取り込む」機能を悪用され、クラウドの鍵を盗まれる",
+  "summary": "Webサイトには、指定したURLから画像を取り込む機能がある。攻撃者はURLの代わりに、クラウドの内部にある「設定情報の窓口」を指定する。サーバーは言われたとおり取りに行き、サーバー用の一時的な鍵を画像の代わりに返してしまう。攻撃者はその鍵で、外から顧客データの保管庫を丸ごとダウンロードする。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-web",
+        "label": "クラウド（公開部分）",
+        "kind": "dmz",
+        "x": 280,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-inner",
+        "label": "クラウド（内部）",
+        "kind": "cloud",
+        "x": 500,
+        "y": 20,
+        "width": 440,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "Webサイトの機能を、本来と違う使い方で試している攻撃者です。",
+          "deep": "Webアプリの入力を細工し、サーバーに内部へのリクエストを送らせる攻撃者。"
+        }
+      },
+      {
+        "id": "n-web",
+        "label": "Webサーバー（画像の取り込み機能）",
+        "kind": "server",
+        "zoneId": "z-web",
+        "x": 380,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "指定されたURLから、画像を取ってきて表示するサーバーです。",
+          "deep": "利用者が指定したURLをサーバー側で取得する機能を持つWebアプリ。"
+        },
+        "weaknesses": [
+          "指定されたURLに、そのまま取りに行く",
+          "サーバーの役割に強い権限が付いている"
+        ]
+      },
+      {
+        "id": "n-meta",
+        "label": "設定情報の窓口（メタデータ）",
+        "kind": "other",
+        "zoneId": "z-inner",
+        "x": 640,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "サーバーが自分の設定や、一時的な鍵を受け取る内部の窓口です。",
+          "deep": "クラウドのインスタンスメタデータサービス。サーバー内部からのみ到達でき、一時的な認証情報を返す。"
+        }
+      },
+      {
+        "id": "n-storage",
+        "label": "顧客データの保管庫",
+        "kind": "database",
+        "zoneId": "z-inner",
+        "x": 640,
+        "y": 410,
+        "isAsset": true,
+        "role": {
+          "beginner": "顧客の情報が入ったクラウドの保管庫です。守りたい大切なデータです。",
+          "deep": "顧客データを格納したクラウドストレージ。本シナリオの資産。"
+        }
+      },
+      {
+        "id": "n-log",
+        "label": "クラウドの操作記録",
+        "kind": "other",
+        "zoneId": "z-inner",
+        "x": 850,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "クラウドで、だれがいつ何をしたかの記録です。",
+          "deep": "クラウドのAPI呼び出しの監査ログ。鍵の利用元や操作内容が記録される。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-web",
+        "from": "n-attacker",
+        "to": "n-web",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "細工したURL",
+        "description": {
+          "beginner": "攻撃者が、画像のURLの代わりに内部の窓口の住所を渡す流れです。",
+          "deep": "画像URLのパラメーターに、内部向けのアドレスを指定する。"
+        }
+      },
+      {
+        "id": "e-web-meta",
+        "from": "n-web",
+        "to": "n-meta",
+        "protocol": "HTTP",
+        "port": "80/TCP",
+        "label": "内部の窓口に取りに行く",
+        "description": {
+          "beginner": "サーバーが言われたとおり、内部の窓口に取りに行く道です。",
+          "deep": "サーバー側リクエストによる、メタデータサービスへの到達。"
+        }
+      },
+      {
+        "id": "e-web-storage",
+        "from": "n-web",
+        "to": "n-storage",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ふだんの読み書き",
+        "description": {
+          "beginner": "サーバーが、ふだんの仕事で保管庫を読み書きする道です。",
+          "deep": "サーバーの役割に付与された権限での、通常のストレージ操作。"
+        }
+      },
+      {
+        "id": "e-att-storage",
+        "from": "n-attacker",
+        "to": "n-storage",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだ鍵で直接アクセス",
+        "description": {
+          "beginner": "攻撃者が、盗んだ鍵で外から保管庫に入る道です。",
+          "deep": "窃取した一時的な認証情報で、外部からストレージAPIを呼び出す。"
+        }
+      },
+      {
+        "id": "e-storage-log",
+        "from": "n-storage",
+        "to": "n-log",
+        "protocol": "記録",
+        "label": "操作の記録",
+        "description": {
+          "beginner": "保管庫への操作が、記録に残る流れです。",
+          "deep": "ストレージへのAPI呼び出しが監査ログに記録される。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "サーバーは、内部の窓口から鍵を受け取っている",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-meta",
+          "n-storage"
+        ],
+        "edgeIds": [
+          "e-web-storage"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "クラウドのサーバーは、内部の窓口から一時的な鍵を受け取って仕事をします。",
+          "mechanism": "その鍵で、Webサーバー → 顧客データの保管庫を読み書きしています。",
+          "caution": "内部の窓口は、外からは直接見えない場所にあります。"
+        },
+        "deep": {
+          "conclusion": "クラウドのサーバーは、メタデータサービスから一時的な認証情報を取得する。",
+          "mechanism": "その認証情報で、サーバーの役割に許可されたストレージ操作を行う。",
+          "caution": "メタデータサービスはサーバー内部からのみ到達できる前提になっている。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-ssrf",
+      "kind": "attack",
+      "level": 1,
+      "title": "画像の代わりに、内部の窓口を指定する",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-web",
+          "n-meta"
+        ],
+        "edgeIds": [
+          "e-att-web",
+          "e-web-meta"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は、画像のURLの代わりに、内部の窓口の住所を入力します。",
+          "mechanism": "攻撃者 → Webサーバー → 設定情報の窓口。取りに行くのはサーバーです。",
+          "caution": "外から届かない場所でも、サーバーに行かせれば届いてしまいます。"
+        },
+        "deep": {
+          "conclusion": "画像URLとして内部アドレスを指定し、サーバーに内部へリクエストさせる。",
+          "mechanism": "攻撃者 → Webサーバー → メタデータサービス。いわゆるSSRFである。",
+          "caution": "到達制御が「送信元が内部かどうか」だけだと、この迂回を防げない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：なぜ内部に届く",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "外から見えない窓口に届いてしまう理由を選んでください。",
+          "mechanism": "だれが、どこから取りに行っているかを考えます。",
+          "caution": "「外から届かない」は、それだけでは守りになりません。"
+        },
+        "deep": {
+          "conclusion": "外部から到達できない窓口に届く理由を選ぶ。",
+          "mechanism": "リクエストの送信元が、内部にいるサーバー自身になっている。",
+          "caution": "ネットワークの位置だけに頼る防御は、迂回されることがある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-key",
+      "kind": "attack",
+      "level": 2,
+      "title": "画像の代わりに、鍵が返ってくる",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-meta"
+        ],
+        "edgeIds": [
+          "e-web-meta"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "窓口は、サーバーの一時的な鍵を返します。それが画面に表示されます。",
+          "mechanism": "設定情報の窓口 → Webサーバー → 攻撃者。画像の代わりに鍵が届きます。",
+          "caution": "一時的な鍵でも、有効な間は何でもできます。"
+        },
+        "deep": {
+          "conclusion": "メタデータサービスが一時的な認証情報を返し、応答として攻撃者に届く。",
+          "mechanism": "応答がそのまま利用者に返る実装だと、認証情報が漏えいする。",
+          "caution": "一時的な認証情報でも、有効期限内はサーバーと同じ権限で使える。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-use",
+      "kind": "attack",
+      "level": 2,
+      "title": "盗んだ鍵で、保管庫を丸ごと持ち出す",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-storage",
+          "n-log"
+        ],
+        "edgeIds": [
+          "e-att-storage",
+          "e-storage-log"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は盗んだ鍵で、外から保管庫に入り、顧客データを丸ごと持ち出します。",
+          "mechanism": "攻撃者 → 顧客データの保管庫。操作の記録には、サーバーの名前で残ります。",
+          "caution": "記録は残っても、だれも見ていなければ気づけません。"
+        },
+        "deep": {
+          "conclusion": "窃取した認証情報で、外部からストレージのデータを一括取得する。",
+          "mechanism": "攻撃者 → ストレージ。監査ログにはサーバーの役割として記録される。",
+          "caution": "利用元がふだんと違うことに気づけるかが、検知の分かれ目になる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-asset",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：鍵で届く先",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-asset",
+      "explanation": {
+        "beginner": {
+          "conclusion": "盗まれた鍵で、攻撃者が外から直接届いてしまう先を選んでください。",
+          "mechanism": "サーバーが、ふだんその鍵で何をしているかを考えます。",
+          "caution": "鍵の権限が広いほど、被害も広がります。"
+        },
+        "deep": {
+          "conclusion": "窃取された認証情報で、外部から直接到達される資産を選ぶ。",
+          "mechanism": "認証情報には、サーバーの役割に付与された権限がそのまま付いている。",
+          "caution": "役割の権限の広さが、そのまま被害の範囲になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "行き先を絞る、窓口を固くする、鍵を小さくする",
+      "highlight": {
+        "nodeIds": [
+          "n-web",
+          "n-meta",
+          "n-storage"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-allowlist",
+        "cm-meta-token",
+        "cm-least"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "取りに行く先の制限、窓口の手順、鍵の権限の絞り込みを組み合わせます。",
+          "mechanism": "攻撃の入口、鍵の受け取り、鍵の使い道を、それぞれ別に止めます。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "取得先の制限、メタデータサービスの保護、権限の最小化を組み合わせる。",
+          "mechanism": "SSRFの成立、認証情報の取得、認証情報の悪用をそれぞれ断つ。",
+          "caution": "アプリの修正、クラウドの設定、権限設計の3層で守る。"
+        }
+      },
+      "presenterNote": "攻撃名（SSRF）を覚えることより、「サーバーに代わりに取りに行かせる」という構図を伝えてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "サーバーが本来できることや、ほかの内部の機器を考えます。",
+          "caution": "記録を見張ることで、気づく力を補います。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "最小権限でも残る正規の権限と、許可した取得先の悪用を考える。",
+          "caution": "監査ログで利用元の異常を検知する仕組みで補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-allowlist",
+      "name": "取りに行く先を、許可したものだけにする",
+      "summary": {
+        "beginner": "画像を取りに行く先を、決めたサイトだけにし、内部の住所は断ります。",
+        "deep": "取得先のURLを許可リストで制限し、内部アドレスやリダイレクト先も検証する。"
+      },
+      "targetNodeIds": [
+        "n-web"
+      ],
+      "blocksEdgeIds": [
+        "e-web-meta"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-ssrf",
+        "s-attack-key"
+      ],
+      "businessImpact": {
+        "beginner": "利用者が好きなサイトの画像を取り込めなくなります。",
+        "deep": "機能の自由度が下がる。許可リストの保守が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "許可したサイトが乗っ取られたり、確認の抜け道があったりすると通られます。",
+        "deep": "許可リストの判定の不備や、許可先からのリダイレクトによる迂回は残る。"
+      }
+    },
+    {
+      "id": "cm-meta-token",
+      "name": "設定情報の窓口に、特別な手順を必須にする",
+      "summary": {
+        "beginner": "内部の窓口は、特別な手順を踏んだ問い合わせにしか答えないようにします。",
+        "deep": "メタデータサービスにトークン必須の方式を強制し、単純なGETでは応答させない。"
+      },
+      "targetNodeIds": [
+        "n-meta"
+      ],
+      "blocksEdgeIds": [
+        "e-web-meta"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-key"
+      ],
+      "businessImpact": {
+        "beginner": "古い仕組みのソフトが、窓口を使えなくなることがあります。",
+        "deep": "旧方式に依存するソフトの改修が必要になる場合がある。"
+      },
+      "residualRisk": {
+        "beginner": "サーバーの中で好きな命令を動かされると、手順を踏まれてしまいます。",
+        "deep": "サーバー上で任意のコードを実行された場合は、正規の手順で取得される。"
+      }
+    },
+    {
+      "id": "cm-least",
+      "name": "サーバーの鍵の権限を、必要な分だけにする",
+      "summary": {
+        "beginner": "サーバーの鍵でできることを最小限にし、使える場所もサーバーの中に限ります。",
+        "deep": "役割の権限を最小化し、認証情報の利用元を自社の環境に限定する条件を付ける。"
+      },
+      "targetNodeIds": [
+        "n-storage"
+      ],
+      "blocksEdgeIds": [
+        "e-att-storage"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-use"
+      ],
+      "businessImpact": {
+        "beginner": "必要な権限を洗い出し、足りないときに追加する手間がかかります。",
+        "deep": "権限の洗い出しと条件の設計が必要。不足時は機能が止まる。"
+      },
+      "residualRisk": {
+        "beginner": "サーバーに許可した範囲のデータは、引き続き読まれる可能性があります。",
+        "deep": "最小権限でも、許可された範囲の操作はサーバー経由で行われうる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 1,
+      "question": "外からは見えない窓口に、なぜ届いてしまうのでしょうか。",
+      "choices": [
+        {
+          "id": "c-server",
+          "text": "取りに行っているのが、内部にいるサーバー自身だから"
+        },
+        {
+          "id": "c-open",
+          "text": "窓口がインターネットに公開されていたから"
+        },
+        {
+          "id": "c-pw",
+          "text": "窓口のパスワードが弱かったから"
+        },
+        {
+          "id": "c-admin",
+          "text": "攻撃者が管理者の権限を持っていたから"
+        }
+      ],
+      "answerId": "c-server",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「取りに行っているのが、内部のサーバー自身だから」です。",
+          "mechanism": "攻撃者は、サーバーに代わりに取りに行かせています。",
+          "caution": "場所だけで守っていると、こうして回り込まれます。"
+        },
+        "deep": {
+          "conclusion": "正解は、リクエストの送信元が内部のサーバーだからである。",
+          "mechanism": "攻撃者は直接到達せず、サーバーに内部へのリクエストを代行させている。",
+          "caution": "内部からの要求を無条件に信頼する設計が、SSRFの被害を大きくする。"
+        }
+      }
+    },
+    {
+      "id": "q-asset",
+      "type": "node",
+      "level": 2,
+      "question": "盗まれた鍵で、攻撃者が外から直接届いてしまう先はどれですか。",
+      "answerNodeIds": [
+        "n-storage"
+      ],
+      "candidateNodeIds": [
+        "n-web",
+        "n-meta",
+        "n-storage",
+        "n-log"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「顧客データの保管庫」です。",
+          "mechanism": "サーバーがふだん使っている保管庫に、鍵を使って外から入れます。",
+          "caution": "鍵の権限が広いほど、被害も広がります。"
+        },
+        "deep": {
+          "conclusion": "正解は顧客データのストレージである。",
+          "mechanism": "認証情報にはサーバーの役割の権限が付いており、外部からも利用できる。",
+          "caution": "利用元を限定する条件がないと、鍵だけで外部から操作できる。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-allowed",
+          "text": "サーバーに許可した範囲のデータは、サーバー経由で読まれうる"
+        },
+        {
+          "id": "r-bypass",
+          "text": "許可リストの確認の抜け道を使われる"
+        },
+        {
+          "id": "r-rce",
+          "text": "サーバーの中で命令を動かされ、正しい手順で鍵を取られる"
+        },
+        {
+          "id": "r-outside",
+          "text": "盗んだ鍵を、外から使って保管庫を丸ごと持ち出される"
+        }
+      ],
+      "answerIds": [
+        "r-allowed",
+        "r-bypass",
+        "r-rce"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「許可した範囲」「確認の抜け道」「サーバーの中での命令」です。",
+          "mechanism": "鍵を使える場所は、サーバーの中だけに絞ってあります。",
+          "caution": "操作の記録を見張り、いつもと違う使われ方に気づく仕組みで補います。"
+        },
+        "deep": {
+          "conclusion": "残るのは、許可範囲内の操作、許可リストの迂回、サーバー上でのコード実行である。",
+          "mechanism": "利用元の条件により、外部からの認証情報の利用は制限されている。",
+          "caution": "監査ログの監視で、異常な利用元や大量取得を検知して補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "サーバーに代わりに取りに行かせる攻撃では、「内部だから安全」が崩れる。",
+    "クラウドのサーバーの鍵は、権限と使える場所を最小限にする。",
+    "アプリ・クラウドの設定・権限設計の3層で、別々の段階を止める。"
+  ]
+}

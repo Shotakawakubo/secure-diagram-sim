@@ -1,0 +1,627 @@
+{
+  "schemaVersion": 1,
+  "id": "D-14",
+  "theme": "D",
+  "title": "乗っ取られた同僚のチャットアカウントから、「確認お願いします」とファイルを配られる",
+  "summary": "同僚が自宅のPCで業務チャットを使っていて、そのPCの情報を盗むウイルスにログイン済みの状態を盗まれる。攻撃者は同僚になりすまし、部署のチャンネルに「確認お願いします」とファイルを投稿する。いつもの同僚、いつもの口調なので、何人もが開いてしまい、部署の共有フォルダが暗号化される。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "業務チャット（クラウド）",
+        "kind": "cloud",
+        "x": 270,
+        "y": 20,
+        "width": 280,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内",
+        "kind": "lan",
+        "x": 570,
+        "y": 20,
+        "width": 370,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 135,
+        "y": 260,
+        "isAsset": false,
+        "role": {
+          "beginner": "盗んだログイン状態を買ったり集めたりしている攻撃者です。",
+          "deep": "情報窃取型マルウェアで盗まれたセッション情報を入手した攻撃者。"
+        }
+      },
+      {
+        "id": "n-colleague",
+        "label": "同僚のアカウント（乗っ取られた）",
+        "kind": "user",
+        "zoneId": "z-cloud",
+        "x": 410,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "いつもやり取りしている同僚の、チャットのアカウントです。",
+          "deep": "正規の利用者のアカウント。窃取されたセッションでなりすまされている。"
+        },
+        "weaknesses": [
+          "自宅のPCでもログインしたまま",
+          "ログイン済みの状態を別の場所で使える"
+        ]
+      },
+      {
+        "id": "n-chat",
+        "label": "部署のチャンネル",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 410,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "部署のみんなが、連絡やファイルの共有に使う場所です。",
+          "deep": "業務チャットの部署チャンネル。メンバー間の信頼が前提になっている。"
+        }
+      },
+      {
+        "id": "n-pc",
+        "label": "社員のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 700,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "部署の社員が使っている業務用のPCです。",
+          "deep": "部署メンバーの業務端末。共有フォルダへのアクセス権を持つ。"
+        }
+      },
+      {
+        "id": "n-share",
+        "label": "部署の共有フォルダ",
+        "kind": "server",
+        "zoneId": "z-lan",
+        "x": 840,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "部署の資料が入った共有フォルダです。守りたい大切なデータです。",
+          "deep": "部署の業務ファイルを保存するファイルサーバー。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-col",
+        "from": "n-attacker",
+        "to": "n-colleague",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだログイン状態で入る",
+        "description": {
+          "beginner": "攻撃者が、盗んだログイン済みの状態で同僚になりすます道です。",
+          "deep": "窃取したセッションCookieで、パスワードも多要素認証もなしに利用する。"
+        }
+      },
+      {
+        "id": "e-col-chat",
+        "from": "n-colleague",
+        "to": "n-chat",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "「確認お願いします」",
+        "description": {
+          "beginner": "同僚のアカウントから、部署のチャンネルにファイルが投稿される流れです。",
+          "deep": "なりすましたアカウントで、悪性ファイルをチャンネルに投稿する。"
+        }
+      },
+      {
+        "id": "e-chat-pc",
+        "from": "n-chat",
+        "to": "n-pc",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ファイルを開く",
+        "description": {
+          "beginner": "社員が、投稿されたファイルを自分のPCで開く流れです。",
+          "deep": "チャットからファイルをダウンロードして実行する。"
+        }
+      },
+      {
+        "id": "e-pc-share",
+        "from": "n-pc",
+        "to": "n-share",
+        "protocol": "SMB",
+        "port": "445/TCP",
+        "label": "共有フォルダを暗号化",
+        "description": {
+          "beginner": "社員のPCから、共有フォルダのファイルが暗号化される流れです。",
+          "deep": "感染端末の利用者権限で、共有フォルダのファイルを暗号化する。"
+        }
+      },
+      {
+        "id": "e-pc-att",
+        "from": "n-pc",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "遠隔操作",
+        "description": {
+          "beginner": "感染したPCが、攻撃者とつながって操作される道です。",
+          "deep": "感染端末と攻撃者の指令サーバー間の通信。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "社内のチャットは、仲間しかいない前提",
+      "highlight": {
+        "nodeIds": [
+          "n-chat",
+          "n-colleague"
+        ],
+        "edgeIds": []
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "業務チャットは、同じ会社の仲間とやり取りする場所です。",
+          "mechanism": "メールよりも気軽で、「仲間からの連絡」として信じやすい場所です。",
+          "caution": "その仲間のアカウントが乗っ取られたら、どうなるでしょうか。"
+        },
+        "deep": {
+          "conclusion": "業務チャットは、組織内のメンバーだけが参加する前提で使われている。",
+          "mechanism": "メールより警戒が低く、身内からの連絡として即座に信頼されやすい。",
+          "caution": "内部のアカウントの侵害は、この信頼を逆手に取る。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-takeover",
+      "kind": "attack",
+      "level": 1,
+      "title": "自宅のPCから、ログイン済みの状態を盗まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-colleague"
+        ],
+        "edgeIds": [
+          "e-att-col"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "同僚の自宅のPCがウイルスに感染し、チャットのログイン済みの状態を盗まれます。",
+          "mechanism": "攻撃者 → 同僚のアカウント。パスワードも多要素認証もいりません。",
+          "caution": "ログイン済みの状態は、鍵を挿したままの車のようなものです。"
+        },
+        "deep": {
+          "conclusion": "情報窃取型マルウェアにより、ブラウザのセッションCookieが盗まれる。",
+          "mechanism": "攻撃者 → 正規アカウント。認証済みのセッションのため再認証は求められない。",
+          "caution": "セッションの窃取は、多要素認証を導入していても防げない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-post",
+      "kind": "attack",
+      "level": 1,
+      "title": "いつもの口調で、ファイルを投稿する",
+      "highlight": {
+        "nodeIds": [
+          "n-colleague",
+          "n-chat"
+        ],
+        "edgeIds": [
+          "e-col-chat"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は同僚として、部署のチャンネルに「確認お願いします」と投稿します。",
+          "mechanism": "同僚のアカウント → 部署のチャンネル。過去の投稿をまねた口調です。",
+          "caution": "本物の同僚のアカウントからの投稿なので、止める理由がありません。"
+        },
+        "deep": {
+          "conclusion": "なりすましたアカウントで、過去の文面をまねて悪性ファイルを投稿する。",
+          "mechanism": "正規アカウント → 部署チャンネル。正規の利用者の操作と区別できない。",
+          "caution": "正規アカウントからの投稿は、チャットの仕組みでは止めにくい。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "本物のアカウントからの投稿は、仕組みでは止めにくいです。",
+        "deep": "正規アカウントからの投稿そのものを、チャットの機能で拒否するのは難しい。"
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：同僚から急ぎのファイル",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "同僚から、いつもと少し違う急ぎのファイルが届いたときの対応を選んでください。",
+          "mechanism": "同じチャットで「これ本物？」と聞いた場合も考えます。",
+          "caution": "確かめる方法そのものが、乗っ取られていないかを考えます。"
+        },
+        "deep": {
+          "conclusion": "同僚からの不審なファイルへの適切な対応を選ぶ。",
+          "mechanism": "乗っ取られたアカウントに同じ経路で確認しても、攻撃者が答える。",
+          "caution": "確認は、乗っ取られている可能性のない別の経路で行う。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-open",
+      "kind": "attack",
+      "level": 2,
+      "title": "何人もが、ファイルを開いてしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-chat",
+          "n-pc"
+        ],
+        "edgeIds": [
+          "e-chat-pc"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "いつもの同僚からなので、部署の何人もがファイルを開いてしまいます。",
+          "mechanism": "部署のチャンネル → 社員のPC。開いた瞬間に、PCが乗っ取られます。",
+          "caution": "チャンネルに一度投稿されると、何人にも同時に届きます。"
+        },
+        "deep": {
+          "conclusion": "複数のメンバーがファイルを開き、端末が侵害される。",
+          "mechanism": "部署チャンネル → 業務端末。1つの投稿で多数の端末に同時に届く。",
+          "caution": "メールの一斉送信より信頼度が高く、開封される割合も高い。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-spread",
+      "kind": "attack",
+      "level": 2,
+      "title": "共有フォルダが暗号化される",
+      "highlight": {
+        "nodeIds": [
+          "n-pc",
+          "n-share",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-pc-att",
+          "e-pc-share"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "乗っ取られたPCから、部署の共有フォルダのファイルが暗号化されます。",
+          "mechanism": "社員のPC → 攻撃者、社員のPC → 共有フォルダ。社員の権限で書き換えます。",
+          "caution": "何人もの権限が使われるので、広い範囲が被害を受けます。"
+        },
+        "deep": {
+          "conclusion": "感染端末が攻撃者に接続し、利用者の権限で共有フォルダを暗号化する。",
+          "mechanism": "端末 → 指令サーバー、端末 → ファイルサーバー。複数の権限が悪用される。",
+          "caution": "共有フォルダの権限が広いほど、暗号化される範囲も広がる。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-clue",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：気づける手がかり",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-clue",
+      "explanation": {
+        "beginner": {
+          "conclusion": "この投稿で、立ち止まるきっかけになるものをすべて選んでください。",
+          "mechanism": "だれから届いたかではなく、何を頼まれているかに注目します。",
+          "caution": "手がかりがあったら、別の方法で本人に確かめます。"
+        },
+        "deep": {
+          "conclusion": "立ち止まるべき手がかりをすべて選ぶ。",
+          "mechanism": "送信者の正当性ではなく、依頼内容とファイルの性質に着目する。",
+          "caution": "手がかりに気づいたら、電話や対面などの別経路で確認する。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "盗まれた状態を使わせない、危ないファイルを止める、被害を小さく",
+      "highlight": {
+        "nodeIds": [
+          "n-colleague",
+          "n-chat",
+          "n-pc",
+          "n-share"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-session",
+        "cm-file",
+        "cm-edr"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "ログイン状態の守り、ファイルの検査、端末と権限の守りを組み合わせます。",
+          "mechanism": "なりすまし、ファイルの実行、被害の広がりを、それぞれ別に止めます。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "セッションの保護、共有ファイルの検査、端末の監視と権限の最小化を組み合わせる。",
+          "mechanism": "セッションの悪用、悪性ファイルの実行、暗号化の拡大をそれぞれ断つ。",
+          "caution": "内部の信頼を前提にしない設計で、身内からの攻撃にも備える。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "ファイル以外の手口や、許可された端末の乗っ取りを考えます。",
+          "caution": "「変だな」と思ったら別の方法で確かめる習慣で補います。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "リンクや文面だけの依頼、管理された端末での窃取を考える。",
+          "caution": "別経路での確認の習慣と、早期の報告で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-session",
+      "name": "ログイン状態を、決まった端末でしか使えなくする",
+      "summary": {
+        "beginner": "会社が管理する端末からだけ使えるようにし、別の場所で使われたら再確認します。",
+        "deep": "利用を管理端末に限定し、セッションを端末に結び付けて、異なる環境では再認証を求める。"
+      },
+      "targetNodeIds": [
+        "n-colleague"
+      ],
+      "blocksEdgeIds": [
+        "e-att-col"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-takeover"
+      ],
+      "businessImpact": {
+        "beginner": "私物のPCやスマホからは、チャットを使えなくなります。",
+        "deep": "私物端末からの利用ができなくなり、働き方に制約が出る。"
+      },
+      "residualRisk": {
+        "beginner": "会社の端末そのものから盗まれると、防げないことがあります。",
+        "deep": "管理端末上での窃取や、端末内での直接の悪用は残る。"
+      }
+    },
+    {
+      "id": "cm-file",
+      "name": "チャットで共有されるファイルを検査し、危ない形式を止める",
+      "summary": {
+        "beginner": "共有されたファイルを検査し、プログラムなど危ない形式は共有できなくします。",
+        "deep": "共有ファイルをサンドボックスで検査し、実行形式やマクロ付き文書の共有を禁止する。"
+      },
+      "targetNodeIds": [
+        "n-chat"
+      ],
+      "blocksEdgeIds": [
+        "e-chat-pc"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-open"
+      ],
+      "businessImpact": {
+        "beginner": "仕事で必要なファイルも、共有できないことがあります。",
+        "deep": "正当な業務ファイルが止まることがあり、例外の手続きが必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "検査をすり抜けるファイルや、外のサイトへのリンクは止められません。",
+        "deep": "検査を回避するファイルや、外部サイトへのリンクによる誘導は残る。"
+      }
+    },
+    {
+      "id": "cm-edr",
+      "name": "PCを見張り、共有フォルダの権限を必要な分だけに",
+      "summary": {
+        "beginner": "PCのあやしい動きを見張って止め、共有フォルダは必要な人だけが書けるようにします。",
+        "deep": "端末の振る舞いを監視して隔離し、共有フォルダの書き込み権限を必要な範囲に絞る。"
+      },
+      "targetNodeIds": [
+        "n-pc",
+        "n-share"
+      ],
+      "blocksEdgeIds": [
+        "e-pc-share",
+        "e-pc-att"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-spread"
+      ],
+      "businessImpact": {
+        "beginner": "権限を見直す作業と、見張りの知らせに対応する人が必要です。",
+        "deep": "権限の棚卸しと、検知への対応体制が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "気づくまでの間に暗号化された分は、元に戻すのに時間がかかります。",
+        "deep": "検知までに暗号化されたファイルは、バックアップからの復旧が必要になる。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "同僚から、いつもと少し違う急ぎのファイルが届きました。どうしますか。",
+      "choices": [
+        {
+          "id": "c-call",
+          "text": "電話や対面など、チャット以外の方法で本人に確かめる"
+        },
+        {
+          "id": "c-chat",
+          "text": "同じチャットで「これ本物ですか？」と聞いてから開く"
+        },
+        {
+          "id": "c-open",
+          "text": "いつもの同僚なので、すぐに開く"
+        },
+        {
+          "id": "c-forward",
+          "text": "ほかの人にも転送して、意見を聞く"
+        }
+      ],
+      "answerId": "c-call",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「チャット以外の方法で、本人に確かめる」です。",
+          "mechanism": "同じチャットで聞くと、乗っ取った攻撃者が「本物です」と答えます。",
+          "caution": "転送すると、危ないファイルを広げることになります。"
+        },
+        "deep": {
+          "conclusion": "正解は、別経路での本人確認である。",
+          "mechanism": "侵害されたアカウントに同じ経路で確認しても、攻撃者が応答する。",
+          "caution": "不審なファイルの転送は、被害を拡大させるおそれがある。"
+        }
+      }
+    },
+    {
+      "id": "q-clue",
+      "type": "multiple",
+      "level": 2,
+      "question": "この投稿で、立ち止まるきっかけになるものをすべて選んでください。",
+      "choices": [
+        {
+          "id": "c-zip",
+          "text": "パスワード付きの圧縮ファイルで、開くよう急かしている"
+        },
+        {
+          "id": "c-odd",
+          "text": "その同僚が、ふだん共有しない種類のファイルである"
+        },
+        {
+          "id": "c-time",
+          "text": "同僚が休みのはずの日に投稿されている"
+        },
+        {
+          "id": "c-sender",
+          "text": "投稿したのが、いつもの同僚のアカウントである"
+        }
+      ],
+      "answerIds": [
+        "c-zip",
+        "c-odd",
+        "c-time"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「パスワード付きの圧縮ファイル」「ふだんと違う」「休みの日」です。",
+          "mechanism": "いつもの同僚のアカウントでも、乗っ取られていれば安心できません。",
+          "caution": "手がかりがあったら、別の方法で本人に確かめます。"
+        },
+        "deep": {
+          "conclusion": "正解は、検査を避ける形式、普段と異なる内容、不自然な時間帯である。",
+          "mechanism": "正規アカウントからの投稿であることは、安全の根拠にならない。",
+          "caution": "状況の違和感を手がかりに、別経路で確認する。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-link",
+          "text": "ファイルではなく、外のサイトへのリンクで誘導される"
+        },
+        {
+          "id": "r-managed",
+          "text": "会社の端末そのものから、ログイン状態を盗まれる"
+        },
+        {
+          "id": "r-text",
+          "text": "「この口座に振り込んで」など、文面だけでだまされる"
+        },
+        {
+          "id": "r-home",
+          "text": "自宅のPCで盗まれたログイン状態を、そのまま使われる"
+        }
+      ],
+      "answerIds": [
+        "r-link",
+        "r-managed",
+        "r-text"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「外のサイトへのリンク」「会社の端末から」「文面だけ」です。",
+          "mechanism": "自宅のPCで盗まれたログイン状態は、会社の端末以外では使えなくなっています。",
+          "caution": "変だと思ったら別の方法で確かめ、早く知らせる習慣で補います。"
+        },
+        "deep": {
+          "conclusion": "残るのは、リンクによる誘導、管理端末での窃取、文面だけの詐欺である。",
+          "mechanism": "端末への結び付けにより、私物端末から窃取したセッションは使えない。",
+          "caution": "別経路での確認の習慣と、早期の報告で補う。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "社内のチャットでも、仲間のアカウントが乗っ取られていることがある。",
+    "確かめるときは、乗っ取られている経路とは別の方法で本人に聞く。",
+    "ログイン済みの状態は盗まれる。使える端末を絞り、被害の広がりも抑える。"
+  ]
+}

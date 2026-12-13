@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "id": "E-14",
+  "theme": "E",
+  "title": "クラウドの鍵を、公開のコード置き場に誤って載せてしまった。数分で使われる前提で動く",
+  "summary": "開発者が、クラウドの鍵が書かれたままのコードを、公開のコード置き場に載せてしまった。公開された鍵は、自動のプログラムが数分で見つけて使い始める。コードを消したり非公開にしたりするだけでは足りない。鍵を無効にし、記録で使われた範囲を調べ、攻撃者が作ったものを片付けるまでの初動を学ぶ。",
+  "levels": [
+    1,
+    2
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-lan",
+        "label": "社内",
+        "kind": "lan",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 280,
+        "y": 20,
+        "width": 260,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "自社のクラウド",
+        "kind": "cloud",
+        "x": 560,
+        "y": 20,
+        "width": 380,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-dev",
+        "label": "開発者のPC",
+        "kind": "pc",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "コードを書いている開発者のPCです。",
+          "deep": "クラウドのアクセスキーをコードに記述していた開発端末。"
+        }
+      },
+      {
+        "id": "n-team",
+        "label": "対応チーム",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "情報システムの担当や、クラウドの管理者が集まったチームです。",
+          "deep": "インシデント対応の担当者とクラウドの管理者で構成されるチーム。"
+        }
+      },
+      {
+        "id": "n-repo",
+        "label": "公開のコード置き場",
+        "kind": "saas",
+        "zoneId": "z-internet",
+        "x": 410,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "だれでも見られる、インターネット上のコード置き場です。",
+          "deep": "公開リポジトリをホストするサービス。変更の履歴もすべて公開される。"
+        }
+      },
+      {
+        "id": "n-bot",
+        "label": "鍵を探す自動プログラム",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 410,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "公開されたコードから、鍵を自動で探し続けるプログラムです。",
+          "deep": "公開リポジトリを常時監視し、認証情報を自動で収集・悪用する攻撃者のツール。"
+        }
+      },
+      {
+        "id": "n-console",
+        "label": "クラウドの管理（鍵と記録）",
+        "kind": "other",
+        "zoneId": "z-cloud",
+        "x": 750,
+        "y": 130,
+        "isAsset": false,
+        "role": {
+          "beginner": "鍵を発行したり止めたりし、操作の記録を見られる管理の画面です。",
+          "deep": "アクセスキーの管理と、API操作の監査ログを確認できる管理機能。"
+        }
+      },
+      {
+        "id": "n-res",
+        "label": "クラウドの資源（サーバー・データ）",
+        "kind": "server",
+        "zoneId": "z-cloud",
+        "x": 750,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社のサーバーやデータがある場所です。守りたい大切なものです。",
+          "deep": "クラウド上の計算資源とストレージ。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-dev-repo",
+        "from": "n-dev",
+        "to": "n-repo",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "公開",
+        "description": {
+          "beginner": "開発者が、鍵が書かれたままのコードを公開してしまう流れです。",
+          "deep": "アクセスキーを含むコードを、公開リポジトリにプッシュする。"
+        }
+      },
+      {
+        "id": "e-bot-repo",
+        "from": "n-bot",
+        "to": "n-repo",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "公開された鍵を拾う",
+        "description": {
+          "beginner": "自動のプログラムが、公開された鍵を数分で見つける流れです。",
+          "deep": "公開リポジトリの変更を監視し、認証情報を抽出する。"
+        }
+      },
+      {
+        "id": "e-bot-res",
+        "from": "n-bot",
+        "to": "n-res",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "鍵でクラウドを使う",
+        "description": {
+          "beginner": "攻撃者が、拾った鍵で自社のクラウドを操作する道です。",
+          "deep": "窃取したアクセスキーで、計算資源の作成やデータの取得を行う。"
+        }
+      },
+      {
+        "id": "e-team-console",
+        "from": "n-team",
+        "to": "n-console",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "鍵を止め、記録を調べる",
+        "description": {
+          "beginner": "対応チームが、鍵を無効にし、操作の記録を調べる流れです。",
+          "deep": "アクセスキーの無効化と監査ログの調査。"
+        }
+      },
+      {
+        "id": "e-console-res",
+        "from": "n-console",
+        "to": "n-res",
+        "protocol": "管理",
+        "label": "作られたものを片付ける",
+        "description": {
+          "beginner": "管理の画面から、攻撃者が作ったものを確かめて片付ける流れです。",
+          "deep": "不正に作成された資源、キー、利用者の特定と削除。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-notice",
+      "kind": "explain",
+      "level": 1,
+      "title": "鍵の入ったコードを、公開してしまった",
+      "highlight": {
+        "nodeIds": [
+          "n-dev",
+          "n-repo"
+        ],
+        "edgeIds": [
+          "e-dev-repo"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "開発者が、クラウドの鍵が書かれたままのコードを公開してしまいました。",
+          "mechanism": "開発者のPC → 公開のコード置き場。だれでも見られる場所です。",
+          "caution": "隠したり責めたりせず、すぐに対応チームに知らせることが大切です。"
+        },
+        "deep": {
+          "conclusion": "アクセスキーを含むコードが、公開リポジトリに公開された。",
+          "mechanism": "開発端末 → 公開リポジトリ。変更の履歴を含めて誰でも閲覧できる。",
+          "caution": "報告の遅れが被害を広げる。当事者がすぐ報告できる文化が前提になる。"
+        }
+      },
+      "presenterNote": "当事者を責めないことを、最初に強調してください。報告が早いほど被害は小さくなります。"
+    },
+    {
+      "id": "s-attack-scan",
+      "kind": "attack",
+      "level": 1,
+      "title": "数分で、自動のプログラムに拾われる",
+      "highlight": {
+        "nodeIds": [
+          "n-bot",
+          "n-repo"
+        ],
+        "edgeIds": [
+          "e-bot-repo"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "公開された鍵は、自動のプログラムが数分で見つけてしまいます。",
+          "mechanism": "鍵を探す自動プログラム → 公開のコード置き場。人が見るより、ずっと速いです。",
+          "caution": "「すぐ消したから大丈夫」とは考えられません。"
+        },
+        "deep": {
+          "conclusion": "公開された認証情報は、自動化されたツールに短時間で収集される。",
+          "mechanism": "攻撃者のツール → 公開リポジトリ。公開から悪用までが数分のこともある。",
+          "caution": "公開後の削除は、すでに収集された認証情報には効果がない。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-first",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：まず何をする",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-first",
+      "explanation": {
+        "beginner": {
+          "conclusion": "鍵を公開してしまったことに気づきました。まず何をするか選んでください。",
+          "mechanism": "鍵がもうコピーされているかもしれない、と考えます。",
+          "caution": "コードを消しても、鍵そのものは使えるままです。"
+        },
+        "deep": {
+          "conclusion": "認証情報の公開に気づいたとき、最初に行うべきことを選ぶ。",
+          "mechanism": "すでに収集されている前提で、鍵そのものを使えなくする必要がある。",
+          "caution": "コードの削除や非公開化は、鍵の無効化の代わりにならない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-use",
+      "kind": "attack",
+      "level": 2,
+      "title": "鍵で、クラウドを勝手に使われる",
+      "highlight": {
+        "nodeIds": [
+          "n-bot",
+          "n-res"
+        ],
+        "edgeIds": [
+          "e-bot-res"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は鍵を使い、自社のクラウドでサーバーを大量に作ったり、データを見たりします。",
+          "mechanism": "鍵を探す自動プログラム → クラウドの資源。仮想通貨の採掘などに使われます。",
+          "caution": "高額な請求が来たり、データを持ち出されたりします。"
+        },
+        "deep": {
+          "conclusion": "攻撃者は、アクセスキーで計算資源を大量に作成し、データを取得する。",
+          "mechanism": "攻撃者 → クラウドの資源。暗号資産の採掘や、データの窃取に悪用される。",
+          "caution": "多額の利用料金の発生や、データの漏えいにつながる。"
+        }
+      }
+    },
+    {
+      "id": "s-revoke",
+      "kind": "explain",
+      "level": 2,
+      "title": "鍵を無効にして、新しい鍵に替える",
+      "highlight": {
+        "nodeIds": [
+          "n-team",
+          "n-console"
+        ],
+        "edgeIds": [
+          "e-team-console"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "まず、公開した鍵を無効にします。必要なら新しい鍵を作って入れ替えます。",
+          "mechanism": "対応チーム → クラウドの管理。鍵を止めれば、攻撃者もその鍵は使えなくなります。",
+          "caution": "鍵を止めると、その鍵を使っていた仕組みも止まります。影響を確かめて進めます。"
+        },
+        "deep": {
+          "conclusion": "公開されたアクセスキーを無効化し、必要に応じて新しいキーに入れ替える。",
+          "mechanism": "対応チーム → 管理機能。無効化により、収集された鍵も使えなくなる。",
+          "caution": "同じ鍵を使う正規のシステムも停止するため、影響範囲を確認しながら進める。"
+        }
+      }
+    },
+    {
+      "id": "s-logs",
+      "kind": "explain",
+      "level": 2,
+      "title": "記録で、使われた範囲を調べる",
+      "highlight": {
+        "nodeIds": [
+          "n-console",
+          "n-res"
+        ],
+        "edgeIds": [
+          "e-console-res"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "操作の記録で、公開してから止めるまでに、鍵が何に使われたかを調べます。",
+          "mechanism": "クラウドの管理 → クラウドの資源。作られたもの、見られたデータを確かめます。",
+          "caution": "攻撃者が、別の鍵やアカウントを作っていないかも確かめます。"
+        },
+        "deep": {
+          "conclusion": "監査ログで、公開から無効化までの間の操作を調べる。",
+          "mechanism": "管理機能 → 資源。作成された資源、取得されたデータ、新たな認証情報を確認する。",
+          "caution": "攻撃者が作成した別のキーや利用者は、元の鍵を止めても使われ続ける。"
+        }
+      }
+    },
+    {
+      "id": "s-clean",
+      "kind": "explain",
+      "level": 2,
+      "title": "片付けて、報告し、仕組みで防ぐ",
+      "highlight": {
+        "nodeIds": [
+          "n-console",
+          "n-res",
+          "n-team"
+        ],
+        "edgeIds": [
+          "e-console-res"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が作ったサーバーや鍵を消し、請求を確かめ、必要な報告をします。",
+          "mechanism": "最後に、鍵をコードに書かない仕組みや、公開前に見つける仕組みを入れます。",
+          "caution": "コードの履歴に残った鍵も、無効にしてあるかを確かめます。"
+        },
+        "deep": {
+          "conclusion": "不正な資源とキーを削除し、利用料金を確認し、必要な報告を行う。",
+          "mechanism": "再発防止として、秘密情報の管理の仕組みと、公開前の自動検知を導入する。",
+          "caution": "履歴に残った鍵は削除しても複製されている前提で、無効化を確認する。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：対応の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "対応の順番に並べてください。",
+          "mechanism": "まず被害を止め、次に範囲を調べ、最後に片付けます。",
+          "caution": "仕組みで防ぐ対策は、片付けた後に必ず入れます。"
+        },
+        "deep": {
+          "conclusion": "対応の手順を時系列に並べる。",
+          "mechanism": "無効化、範囲の調査、不正な資源の削除、再発防止の順に進める。",
+          "caution": "再発防止の仕組みまで入れて、対応を完了とする。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-logs",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：記録で確かめること",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-logs",
+      "explanation": {
+        "beginner": {
+          "conclusion": "記録で確かめることを、すべて選んでください。",
+          "mechanism": "鍵を止めた後も、攻撃者が使えるものが残っていないかを考えます。",
+          "caution": "攻撃者が作った別の入口は、元の鍵を止めても残ります。"
+        },
+        "deep": {
+          "conclusion": "監査ログで確認すべきことをすべて選ぶ。",
+          "mechanism": "無効化後も残る攻撃者の足場（新しいキー、利用者、資源）を洗い出す。",
+          "caution": "攻撃者が作成した認証情報は、元のキーの無効化では止まらない。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [],
+  "quizzes": [
+    {
+      "id": "q-first",
+      "type": "single",
+      "level": 1,
+      "question": "鍵を公開してしまったことに気づきました。まず何をしますか。",
+      "choices": [
+        {
+          "id": "c-revoke",
+          "text": "鍵そのものを無効にする（対応チームに知らせて、すぐに）"
+        },
+        {
+          "id": "c-delete",
+          "text": "コードから鍵を消して、載せ直す"
+        },
+        {
+          "id": "c-private",
+          "text": "コード置き場を非公開にする"
+        },
+        {
+          "id": "c-wait",
+          "text": "使われた形跡がないか、しばらく様子を見る"
+        }
+      ],
+      "answerId": "c-revoke",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「鍵そのものを無効にする」です。",
+          "mechanism": "コードを消したり非公開にしたりしても、コピーされた鍵は使えるままです。",
+          "caution": "様子を見ている間にも、鍵は使われているかもしれません。"
+        },
+        "deep": {
+          "conclusion": "正解は、アクセスキーの即時の無効化である。",
+          "mechanism": "削除や非公開化は、すでに収集された鍵の悪用を止めない。",
+          "caution": "公開から悪用までが数分のこともあるため、確認より無効化を優先する。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "対応の順番に並べてください。",
+      "items": [
+        {
+          "id": "o-clean",
+          "text": "攻撃者が作ったサーバーや鍵を消す"
+        },
+        {
+          "id": "o-revoke",
+          "text": "公開した鍵を無効にする"
+        },
+        {
+          "id": "o-prevent",
+          "text": "鍵をコードに書かない仕組みを入れる"
+        },
+        {
+          "id": "o-logs",
+          "text": "記録で、鍵が何に使われたかを調べる"
+        }
+      ],
+      "answerOrder": [
+        "o-revoke",
+        "o-logs",
+        "o-clean",
+        "o-prevent"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「無効にする → 記録を調べる → 片付ける → 仕組みで防ぐ」です。",
+          "mechanism": "まず被害を止め、調べてから片付けると、見落としが減ります。",
+          "caution": "仕組みで防がないと、同じことがまた起きます。"
+        },
+        "deep": {
+          "conclusion": "無効化、範囲の調査、不正な資源の削除、再発防止の順である。",
+          "mechanism": "調査の前に削除すると、被害の範囲の把握に必要な情報を失うおそれがある。",
+          "caution": "再発防止の仕組みの導入まで行って、対応を完了とする。"
+        }
+      }
+    },
+    {
+      "id": "q-logs",
+      "type": "multiple",
+      "level": 2,
+      "question": "記録で確かめることを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "c-newkey",
+          "text": "攻撃者が、別の鍵を新しく作っていないか"
+        },
+        {
+          "id": "c-user",
+          "text": "攻撃者が、新しい利用者や権限を作っていないか"
+        },
+        {
+          "id": "c-servers",
+          "text": "見覚えのないサーバーが、作られていないか"
+        },
+        {
+          "id": "c-data",
+          "text": "データが読まれたり、持ち出されたりしていないか"
+        },
+        {
+          "id": "c-author",
+          "text": "鍵を公開したのは、だれの操作か"
+        }
+      ],
+      "answerIds": [
+        "c-newkey",
+        "c-user",
+        "c-servers",
+        "c-data"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「別の鍵」「新しい利用者」「見覚えのないサーバー」「データ」です。",
+          "mechanism": "攻撃者が作った鍵や利用者は、元の鍵を止めても使えるままです。",
+          "caution": "だれが公開したかを責めるより、被害の範囲を調べることが先です。"
+        },
+        "deep": {
+          "conclusion": "正解は、新たなキー、利用者と権限、不正な資源、データへのアクセスである。",
+          "mechanism": "攻撃者が作成した認証情報や資源は、元のキーを無効化しても残る。",
+          "caution": "当事者の特定より、被害の範囲の特定と封じ込めを優先する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "公開した鍵は数分で拾われる前提で、消すより先に無効にする。",
+    "鍵を止めた後も、攻撃者が作った鍵や利用者が残っていないか記録で調べる。",
+    "公開した人を責めず、鍵をコードに書かない仕組みで再発を防ぐ。"
+  ]
+}

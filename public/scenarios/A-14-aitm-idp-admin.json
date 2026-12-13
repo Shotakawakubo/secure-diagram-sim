@@ -1,0 +1,631 @@
+{
+  "schemaVersion": 1,
+  "id": "A-14",
+  "theme": "A",
+  "title": "偽のログイン画面の中継で多要素認証ごと突破され、ID基盤の管理者を奪われる",
+  "summary": "ID管理者が「セキュリティ設定の確認」というメールから、本物そっくりのログイン画面に入る。偽の画面は入力を本物にそのまま中継するので、認証アプリでの承認も通ってしまい、ログイン済みの印を盗まれる。攻撃者はその印でID基盤の管理画面に入り、自分の認証手段と裏口の管理者を作って、全サービスに入れるようになる。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 240,
+        "height": 480
+      },
+      {
+        "id": "z-lan",
+        "label": "社内",
+        "kind": "lan",
+        "x": 280,
+        "y": 20,
+        "width": 200,
+        "height": 480
+      },
+      {
+        "id": "z-cloud",
+        "label": "クラウド",
+        "kind": "cloud",
+        "x": 500,
+        "y": 20,
+        "width": 440,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 120,
+        "isAsset": false,
+        "role": {
+          "beginner": "偽のログイン画面を用意した攻撃者です。",
+          "deep": "利用者と本物のサービスの間に入る中継型のフィッシングを運用する攻撃者。"
+        }
+      },
+      {
+        "id": "n-relay",
+        "label": "偽のログイン画面（中継）",
+        "kind": "proxy",
+        "zoneId": "z-internet",
+        "x": 140,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "本物そっくりで、入力を本物の画面にそのまま渡す偽の画面です。",
+          "deep": "利用者の入力と本物の応答を相互に中継するプロキシ型のフィッシングサイト。"
+        },
+        "weaknesses": [
+          "見た目は本物と同じ",
+          "多要素認証の承認もそのまま中継する"
+        ]
+      },
+      {
+        "id": "n-admin",
+        "label": "ID管理者の社員",
+        "kind": "user",
+        "zoneId": "z-lan",
+        "x": 380,
+        "y": 420,
+        "isAsset": false,
+        "role": {
+          "beginner": "社員のIDを管理する担当者です。強い権限を持っています。",
+          "deep": "ID基盤の管理者権限を持つ担当者。標的として価値が高い。"
+        }
+      },
+      {
+        "id": "n-idp",
+        "label": "ID基盤（シングルサインオン）",
+        "kind": "idp",
+        "zoneId": "z-cloud",
+        "x": 640,
+        "y": 130,
+        "isAsset": true,
+        "role": {
+          "beginner": "一度のログインで、会社のいろいろなサービスに入れる仕組みです。",
+          "deep": "全サービスの認証を集約するID基盤。管理者は利用者や認証手段を変更できる。"
+        }
+      },
+      {
+        "id": "n-saas",
+        "label": "業務クラウド（メール・ファイル）",
+        "kind": "saas",
+        "zoneId": "z-cloud",
+        "x": 840,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "メールやファイルなど、仕事のデータが入ったサービスです。",
+          "deep": "ID基盤と連携する業務SaaS群。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-admin-relay",
+        "from": "n-admin",
+        "to": "n-relay",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "偽画面へ",
+        "description": {
+          "beginner": "管理者が、メールのリンクから偽の画面でログインしてしまう流れです。",
+          "deep": "フィッシングメールのリンクから、中継型の偽サイトで認証情報を入力する。"
+        }
+      },
+      {
+        "id": "e-relay-idp",
+        "from": "n-relay",
+        "to": "n-idp",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "入力をそのまま中継",
+        "description": {
+          "beginner": "偽の画面が、入力をそのまま本物のID基盤に渡す流れです。",
+          "deep": "偽サイトが利用者の入力と多要素認証の応答を本物に中継する。"
+        }
+      },
+      {
+        "id": "e-relay-att",
+        "from": "n-relay",
+        "to": "n-attacker",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ログイン済みの印を渡す",
+        "description": {
+          "beginner": "本物が返したログイン済みの印を、攻撃者が受け取る流れです。",
+          "deep": "認証完了後に発行されたセッションの情報を攻撃者が取得する。"
+        }
+      },
+      {
+        "id": "e-att-idp",
+        "from": "n-attacker",
+        "to": "n-idp",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "盗んだ印で管理画面へ",
+        "description": {
+          "beginner": "攻撃者が、盗んだ印でID基盤の管理画面に入る道です。",
+          "deep": "窃取したセッションで、ID基盤の管理コンソールにアクセスする。"
+        }
+      },
+      {
+        "id": "e-idp-saas",
+        "from": "n-idp",
+        "to": "n-saas",
+        "protocol": "SAML / OIDC",
+        "label": "全サービスにログイン",
+        "description": {
+          "beginner": "ID基盤から、つながっている業務クラウドに入る流れです。",
+          "deep": "ID基盤の連携による、各サービスへのシングルサインオン。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "1つの鍵で、全部の扉が開く",
+      "highlight": {
+        "nodeIds": [
+          "n-idp",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-idp-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ID基盤は、一度のログインで会社のサービスに入れる便利な仕組みです。",
+          "mechanism": "ID基盤 → 業務クラウド。ID基盤が「この人は本人」と保証します。",
+          "caution": "ID基盤の管理者を奪われると、全部の扉が開いてしまいます。"
+        },
+        "deep": {
+          "conclusion": "ID基盤は、各サービスの認証を集約して本人性を保証する。",
+          "mechanism": "ID基盤 → 各SaaS。各サービスはID基盤の判断を信頼する。",
+          "caution": "ID基盤の管理者権限は、全サービスの鍵束に相当する。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-phish",
+      "kind": "attack",
+      "level": 1,
+      "title": "「設定の確認」メールから、偽の画面へ",
+      "highlight": {
+        "nodeIds": [
+          "n-admin",
+          "n-relay"
+        ],
+        "edgeIds": [
+          "e-admin-relay"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "管理者に「セキュリティ設定の確認が必要です」というメールが届きます。",
+          "mechanism": "ID管理者の社員 → 偽のログイン画面。見た目は本物と同じです。",
+          "caution": "詳しい人でも、忙しいときはだまされることがあります。"
+        },
+        "deep": {
+          "conclusion": "管理者を狙ったフィッシングメールから、中継型の偽サイトに誘導される。",
+          "mechanism": "管理者 → 偽サイト。画面は本物の内容をそのまま表示している。",
+          "caution": "URLの目視確認には限界がある。仕組みで防ぐ前提で考える。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "よくできた偽のメールは、届いてしまうことがあります。",
+        "deep": "巧妙なフィッシングメールの到達と、利用者の誤操作は残る。"
+      }
+    },
+    {
+      "id": "s-quiz-why",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：なぜ多要素認証でも破られた",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-why",
+      "explanation": {
+        "beginner": {
+          "conclusion": "認証アプリで承認したのに破られた理由を選んでください。",
+          "mechanism": "偽の画面が、何をしていたかを考えます。",
+          "caution": "多要素認証の種類によって、強さが違います。"
+        },
+        "deep": {
+          "conclusion": "多要素認証が突破された理由を選ぶ。",
+          "mechanism": "中継型の攻撃では、本人が本物に対して認証を完了させている。",
+          "caution": "フィッシング耐性のある認証方式でなければ、中継は防げない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-relay",
+      "kind": "attack",
+      "level": 2,
+      "title": "承認まで中継され、ログイン済みの印を盗まれる",
+      "highlight": {
+        "nodeIds": [
+          "n-relay",
+          "n-idp",
+          "n-attacker"
+        ],
+        "edgeIds": [
+          "e-relay-idp",
+          "e-relay-att"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "偽の画面は、パスワードも承認もそのまま本物に渡します。",
+          "mechanism": "偽の画面 → ID基盤、偽の画面 → 攻撃者。ログイン済みの印が盗まれます。",
+          "caution": "印があれば、パスワードも承認も、もういりません。"
+        },
+        "deep": {
+          "conclusion": "偽サイトが認証を中継し、発行されたセッション情報を攻撃者に渡す。",
+          "mechanism": "偽サイト → ID基盤 → 偽サイト → 攻撃者。認証は正規に完了している。",
+          "caution": "セッションの窃取後は、多要素認証を再度求められない限り悪用できる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-admin",
+      "kind": "attack",
+      "level": 2,
+      "title": "管理画面で、裏口を作る",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-idp"
+        ],
+        "edgeIds": [
+          "e-att-idp"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は管理画面に入り、自分の認証アプリと、別の管理者を作ります。",
+          "mechanism": "攻撃者 → ID基盤。本物の管理者として操作しています。",
+          "caution": "管理者のパスワードを変えても、裏口から戻ってきます。"
+        },
+        "deep": {
+          "conclusion": "管理コンソールで、攻撃者の認証手段の登録と、別の管理者の作成を行う。",
+          "mechanism": "攻撃者 → ID基盤。正規のセッションのため、操作は管理者本人として記録される。",
+          "caution": "外部のID連携の追加など、気づきにくい裏口が作られることもある。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-spread",
+      "kind": "attack",
+      "level": 2,
+      "title": "全サービスに、本人として入る",
+      "highlight": {
+        "nodeIds": [
+          "n-idp",
+          "n-saas"
+        ],
+        "edgeIds": [
+          "e-idp-saas"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "作った管理者で、メールやファイルのサービスに次々と入ります。",
+          "mechanism": "ID基盤 → 業務クラウド。どのサービスも「本人」として受け入れます。",
+          "caution": "ID基盤を取られた後は、サービスごとの守りは効きにくくなります。"
+        },
+        "deep": {
+          "conclusion": "作成した管理者で、連携する全サービスにシングルサインオンする。",
+          "mechanism": "ID基盤 → 各SaaS。各サービスはID基盤の判断を信頼している。",
+          "caution": "ID基盤の侵害は、連携する全サービスの侵害と同じ意味を持つ。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "ID基盤を奪われた後に、サービス側だけで止めるのは困難です。",
+        "deep": "ID基盤の管理者権限を奪われた後の、連携サービスへのアクセスは止めにくい。"
+      }
+    },
+    {
+      "id": "s-quiz-order",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：攻撃の順番",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-order",
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者が進んだ順番に並べてください。",
+          "mechanism": "印を盗む → 管理画面 → 全サービスの順で考えます。",
+          "caution": "どの段階で止めると被害が小さいかも考えます。"
+        },
+        "deep": {
+          "conclusion": "攻撃の段階を時系列に並べる。",
+          "mechanism": "誘導、セッション窃取、管理権限の悪用と永続化、横展開の順に進む。",
+          "caution": "早い段階で止めるほど、後の封じ込めが容易になる。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "中継に強い認証、管理の分離、変更の見張り",
+      "highlight": {
+        "nodeIds": [
+          "n-admin",
+          "n-idp"
+        ],
+        "edgeIds": []
+      },
+      "countermeasureIds": [
+        "cm-passkey",
+        "cm-admin-device",
+        "cm-approval"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "中継に強い認証、管理用の端末、変更の承認を組み合わせます。",
+          "mechanism": "管理者を守る仕組みは、ふつうの社員より一段強くします。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "フィッシング耐性のある認証、特権操作の端末制限、変更の承認を組み合わせる。",
+          "mechanism": "それぞれ、セッション窃取、窃取後の管理操作を別々に断つ。",
+          "caution": "特権アカウントには、一般利用者より厳しい条件を課す。"
+        }
+      },
+      "presenterNote": "パスキーは「本物のサイトでしか使えない」という性質が中継に強い理由です。仕組みの細部より、その一点を伝えてください。"
+    },
+    {
+      "id": "s-quiz-residual",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：それでも残るリスク",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-residual",
+      "explanation": {
+        "beginner": {
+          "conclusion": "3つの対策を入れても残る危険を、すべて選んでください。",
+          "mechanism": "管理用の端末そのものや、ほかの入口も考えます。",
+          "caution": "記録を見張り、早く気づく仕組みで補います。"
+        },
+        "deep": {
+          "conclusion": "3つの対策を併用しても残るリスクをすべて選ぶ。",
+          "mechanism": "管理用端末の侵害や、緊急用アカウントなど例外の扱いを考える。",
+          "caution": "管理操作の記録の監視と、緊急用アカウントの厳重な保管で補う。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-passkey",
+      "name": "管理者は、中継に強い認証（パスキー）にする",
+      "summary": {
+        "beginner": "本物のサイトでしか使えないパスキーなどで、管理者がログインするようにします。",
+        "deep": "管理者の認証をフィッシング耐性のある方式に限定する。偽サイトでは認証が成立しない。"
+      },
+      "targetNodeIds": [
+        "n-admin",
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-relay-idp"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-relay"
+      ],
+      "businessImpact": {
+        "beginner": "対応する端末や鍵の準備と、なくしたときの手順が必要です。",
+        "deep": "対応機器の配布と登録、紛失時の再発行手順の整備が必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "パスキーを使えないときの予備の方法が弱いと、そこを狙われます。",
+        "deep": "代替の認証手段や回復手順が弱いと、そこから突破される。"
+      }
+    },
+    {
+      "id": "cm-admin-device",
+      "name": "管理画面は、管理用の端末からだけ開ける",
+      "summary": {
+        "beginner": "ID基盤の管理画面は、会社が管理する決まった端末からだけ開けるようにします。",
+        "deep": "管理コンソールへのアクセスを、登録済みの管理用端末と短時間の権限付与に限定する。"
+      },
+      "targetNodeIds": [
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-att-idp"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-admin"
+      ],
+      "businessImpact": {
+        "beginner": "管理作業のたびに、管理用の端末と権限の申請が必要になります。",
+        "deep": "管理用端末の運用と、権限を一時的に付与する手順で作業の手間が増える。"
+      },
+      "residualRisk": {
+        "beginner": "管理用の端末そのものが乗っ取られると、防げません。",
+        "deep": "管理用端末の侵害や、端末の条件から外れた例外の設定は残る。"
+      }
+    },
+    {
+      "id": "cm-approval",
+      "name": "大事な変更は、別の管理者が承認する",
+      "summary": {
+        "beginner": "管理者の追加や認証手段の変更は、別の管理者の承認がないと反映しません。",
+        "deep": "特権の付与や認証手段の変更に、別の管理者による承認を必須とし、変更を通知する。"
+      },
+      "targetNodeIds": [
+        "n-idp"
+      ],
+      "blocksEdgeIds": [
+        "e-att-idp"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-admin"
+      ],
+      "businessImpact": {
+        "beginner": "急ぎの変更でも、承認する人を待つ必要があります。",
+        "deep": "承認者の確保が必要で、緊急時の変更に時間がかかる。"
+      },
+      "residualRisk": {
+        "beginner": "承認する側もだまされたり、乗っ取られたりすることがあります。",
+        "deep": "承認者の誤承認や、承認者アカウントの侵害は残る。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-why",
+      "type": "single",
+      "level": 1,
+      "question": "認証アプリで承認したのに、なぜ破られたのでしょうか。",
+      "choices": [
+        {
+          "id": "c-relay",
+          "text": "偽の画面が、入力と承認をそのまま本物に渡していたから"
+        },
+        {
+          "id": "c-weak",
+          "text": "パスワードが短かったから"
+        },
+        {
+          "id": "c-virus",
+          "text": "管理者のPCがウイルスに感染していたから"
+        },
+        {
+          "id": "c-bug",
+          "text": "認証アプリに不具合があったから"
+        }
+      ],
+      "answerId": "c-relay",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「偽の画面が、そのまま本物に渡していたから」です。",
+          "mechanism": "本人が、偽の画面を通して本物にログインしてしまっていました。",
+          "caution": "パスワードを長くしても、この攻撃は防げません。"
+        },
+        "deep": {
+          "conclusion": "正解は、偽サイトが認証を中継していたためである。",
+          "mechanism": "利用者は偽サイト経由で本物に対して認証を完了させ、セッションを奪われた。",
+          "caution": "通知の承認やワンタイムコードは中継できる。耐性のある方式が必要になる。"
+        }
+      }
+    },
+    {
+      "id": "q-order",
+      "type": "order",
+      "level": 2,
+      "question": "攻撃者が進んだ順番に並べてください。",
+      "items": [
+        {
+          "id": "o-admin",
+          "text": "管理画面で、自分の認証手段と別の管理者を作る"
+        },
+        {
+          "id": "o-steal",
+          "text": "偽の画面の中継で、ログイン済みの印を盗む"
+        },
+        {
+          "id": "o-spread",
+          "text": "全サービスに、本人として入る"
+        },
+        {
+          "id": "o-phish",
+          "text": "「設定の確認」メールで、偽の画面に誘う"
+        }
+      ],
+      "answerOrder": [
+        "o-phish",
+        "o-steal",
+        "o-admin",
+        "o-spread"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「誘う → 印を盗む → 裏口を作る → 全サービスへ」です。",
+          "mechanism": "裏口を作られると、管理者のパスワードを変えても戻ってきます。",
+          "caution": "早い段階で止めるほど、後始末が楽になります。"
+        },
+        "deep": {
+          "conclusion": "誘導、セッション窃取、永続化、横展開の順である。",
+          "mechanism": "永続化の後は、認証情報の変更だけでは攻撃者を排除できない。",
+          "caution": "封じ込めでは、作られた管理者・認証手段・ID連携をすべて確認する。"
+        }
+      }
+    },
+    {
+      "id": "q-residual",
+      "type": "multiple",
+      "level": 3,
+      "question": "3つの対策を入れても残るリスクを、すべて選んでください。",
+      "choices": [
+        {
+          "id": "r-device",
+          "text": "管理用の端末そのものが乗っ取られる"
+        },
+        {
+          "id": "r-backup",
+          "text": "パスキーが使えないときの予備の方法を狙われる"
+        },
+        {
+          "id": "r-breakglass",
+          "text": "緊急用の管理者アカウントの保管が甘く、使われる"
+        },
+        {
+          "id": "r-relay",
+          "text": "偽の画面の中継で、管理者のログイン済みの印を盗まれる"
+        }
+      ],
+      "answerIds": [
+        "r-device",
+        "r-backup",
+        "r-breakglass"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「管理用の端末」「予備の方法」「緊急用のアカウント」です。",
+          "mechanism": "中継による印の盗み出しは、パスキーで防げるようになっています。",
+          "caution": "例外の扱いが、次の狙い目になります。"
+        },
+        "deep": {
+          "conclusion": "残るのは、管理用端末の侵害、代替認証の弱さ、緊急用アカウントの管理不備である。",
+          "mechanism": "強い認証を入れると、攻撃者は例外や回復の手順を狙うようになる。",
+          "caution": "例外のアカウントは使用時に必ず通知されるようにし、定期的に確認する。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "中継型の偽画面は、パスワードも多要素認証の承認もそのまま通してしまう。",
+    "ID基盤の管理者は全サービスの鍵束。一般の社員より強い守りにする。",
+    "管理者を奪われた後は、作られた裏口をすべて洗い出して消す。"
+  ]
+}

@@ -35,6 +35,10 @@
           "type": "number",
           "description": "所要時間（分）"
         },
+        "difficulty": {
+          "$ref": "#/definitions/Difficulty",
+          "description": "難易度。省略時は標準"
+        },
         "diagram": {
           "$ref": "#/definitions/Diagram"
         },
@@ -100,6 +104,14 @@
         3
       ],
       "description": "学習レベル（2章）。1=通り道と役割 / 2=弱点から被害まで / 3=対策の理由と残存リスク"
+    },
+    "Difficulty": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "advanced"
+      ],
+      "description": "難易度。省略時は標準。 advanced（上級）＝複数の段階をつなげた攻撃や、判断の難しい初動を扱う。対策を選んでも一部しか止まらない構成が多い"
     },
     "Diagram": {
       "type": "object",

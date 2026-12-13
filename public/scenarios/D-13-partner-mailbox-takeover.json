@@ -1,0 +1,639 @@
+{
+  "schemaVersion": 1,
+  "id": "D-13",
+  "theme": "D",
+  "title": "取引先のメールが乗っ取られ、本物のやり取りの続きで振込先を変えられる",
+  "summary": "取引先の担当者のメールアカウントが乗っ取られる。攻撃者は転送の設定で数週間やり取りを盗み見し、請求のタイミングを待つ。そして本物のアドレスから、本物のやり取りの続きとして「口座が変わりました」と送る。送信元の確認の仕組みもすべて合格するので、メールの見た目では見分けられない。",
+  "levels": [
+    1,
+    2,
+    3
+  ],
+  "estimatedMinutes": 25,
+  "difficulty": "advanced",
+  "diagram": {
+    "width": 960,
+    "height": 520,
+    "zones": [
+      {
+        "id": "z-internet",
+        "label": "インターネット",
+        "kind": "internet",
+        "x": 20,
+        "y": 20,
+        "width": 230,
+        "height": 480
+      },
+      {
+        "id": "z-partner",
+        "label": "取引先",
+        "kind": "cloud",
+        "x": 270,
+        "y": 20,
+        "width": 270,
+        "height": 480
+      },
+      {
+        "id": "z-our",
+        "label": "自社",
+        "kind": "lan",
+        "x": 560,
+        "y": 20,
+        "width": 380,
+        "height": 480
+      }
+    ],
+    "nodes": [
+      {
+        "id": "n-attacker",
+        "label": "攻撃者",
+        "kind": "attacker",
+        "zoneId": "z-internet",
+        "x": 135,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "取引先のメールのパスワードを手に入れた攻撃者です。",
+          "deep": "取引先担当者の認証情報を窃取し、メールボックスを掌握した攻撃者。"
+        }
+      },
+      {
+        "id": "n-drop",
+        "label": "攻撃者の受け取り用アドレス",
+        "kind": "mail",
+        "zoneId": "z-internet",
+        "x": 135,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "盗み見したメールの写しが届く、攻撃者のアドレスです。",
+          "deep": "転送ルールで複製されたメールを受け取る攻撃者の外部アドレス。"
+        }
+      },
+      {
+        "id": "n-pmail",
+        "label": "取引先のメール（乗っ取られた）",
+        "kind": "mail",
+        "zoneId": "z-partner",
+        "x": 405,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "取引先の担当者が、ふだん使っている本物のメールです。",
+          "deep": "取引先の正規のメールボックス。送信ドメイン認証は正しく設定されている。"
+        },
+        "weaknesses": [
+          "パスワードだけでログインできる",
+          "転送の設定に気づきにくい"
+        ]
+      },
+      {
+        "id": "n-partner",
+        "label": "取引先の担当者",
+        "kind": "user",
+        "zoneId": "z-partner",
+        "x": 405,
+        "y": 400,
+        "isAsset": false,
+        "role": {
+          "beginner": "いつもやり取りしている、取引先の担当者です。",
+          "deep": "取引の窓口となる担当者本人。乗っ取りに気づいていない。"
+        }
+      },
+      {
+        "id": "n-staff",
+        "label": "自社の経理担当",
+        "kind": "user",
+        "zoneId": "z-our",
+        "x": 700,
+        "y": 140,
+        "isAsset": false,
+        "role": {
+          "beginner": "請求書を受け取って、振り込みをする担当者です。",
+          "deep": "支払い処理を担当する社員。取引先とのメールのやり取りに慣れている。"
+        }
+      },
+      {
+        "id": "n-bank",
+        "label": "振込の手続き",
+        "kind": "saas",
+        "zoneId": "z-our",
+        "x": 830,
+        "y": 400,
+        "isAsset": true,
+        "role": {
+          "beginner": "会社のお金を振り込む手続きです。守りたい大切なものです。",
+          "deep": "法人向けのオンラインバンキング。本シナリオの資産。"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-att-pmail",
+        "from": "n-attacker",
+        "to": "n-pmail",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "ログイン",
+        "description": {
+          "beginner": "攻撃者が、取引先のメールにログインする道です。",
+          "deep": "窃取した認証情報で、取引先のWebメールにログインする。"
+        }
+      },
+      {
+        "id": "e-pmail-drop",
+        "from": "n-pmail",
+        "to": "n-drop",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "label": "転送で写しを送る",
+        "description": {
+          "beginner": "取引先のメールに届いた写しが、攻撃者に送られる流れです。",
+          "deep": "攻撃者が設定した転送ルールによる、メールの外部への複製。"
+        }
+      },
+      {
+        "id": "e-pmail-staff",
+        "from": "n-pmail",
+        "to": "n-staff",
+        "protocol": "SMTP",
+        "port": "25/TCP",
+        "label": "「口座が変わりました」",
+        "description": {
+          "beginner": "取引先の本物のアドレスから、自社にメールが届く流れです。",
+          "deep": "正規のメールボックスから送信されたメール。送信ドメイン認証はすべて合格する。"
+        }
+      },
+      {
+        "id": "e-staff-bank",
+        "from": "n-staff",
+        "to": "n-bank",
+        "protocol": "HTTPS",
+        "port": "443/TCP",
+        "label": "新しい口座に振り込む",
+        "description": {
+          "beginner": "経理担当が、メールに書かれた口座に振り込む流れです。",
+          "deep": "変更後の口座への送金手続き。"
+        }
+      },
+      {
+        "id": "e-staff-partner",
+        "from": "n-staff",
+        "to": "n-partner",
+        "protocol": "電話",
+        "label": "登録済みの番号で確かめる",
+        "description": {
+          "beginner": "経理担当が、前から知っている番号で取引先に電話する流れです。",
+          "deep": "メール以外の、事前に登録された連絡先による本人確認。"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "s-overview",
+      "kind": "explain",
+      "level": 1,
+      "title": "本物のアドレスから、本物の続きで届く",
+      "highlight": {
+        "nodeIds": [
+          "n-pmail",
+          "n-staff"
+        ],
+        "edgeIds": [
+          "e-pmail-staff"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "ふだんは、取引先の担当者と、メールで請求のやり取りをしています。",
+          "mechanism": "取引先のメール → 自社の経理担当。何年も続いている、信頼している相手です。",
+          "caution": "その相手のメールそのものが乗っ取られたら、どうなるでしょうか。"
+        },
+        "deep": {
+          "conclusion": "取引先とは、メールで請求と支払いの連絡を行っている。",
+          "mechanism": "取引先のメールボックス → 経理担当。長期の取引で信頼が築かれている。",
+          "caution": "取引先側のアカウント侵害は、自社の防御の外側で起きる。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-takeover",
+      "kind": "attack",
+      "level": 1,
+      "title": "取引先のメールが乗っ取られる",
+      "highlight": {
+        "nodeIds": [
+          "n-attacker",
+          "n-pmail"
+        ],
+        "edgeIds": [
+          "e-att-pmail"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "取引先の担当者のメールのパスワードが盗まれ、攻撃者がログインします。",
+          "mechanism": "攻撃者 → 取引先のメール。自社からは、まったく見えません。",
+          "caution": "自社がどれだけ守っても、相手の側で起きることは止められません。"
+        },
+        "deep": {
+          "conclusion": "取引先担当者の認証情報が窃取され、メールボックスに侵入される。",
+          "mechanism": "攻撃者 → 取引先のメールボックス。自社からは観測できない。",
+          "caution": "取引先のセキュリティ水準に、自社の被害が左右される。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "取引先の側で起きることは、自社では止められません。",
+        "deep": "取引先のアカウント侵害そのものは、自社の管理の範囲外である。"
+      }
+    },
+    {
+      "id": "s-attack-watch",
+      "kind": "attack",
+      "level": 1,
+      "title": "数週間、やり取りを盗み見する",
+      "highlight": {
+        "nodeIds": [
+          "n-pmail",
+          "n-drop"
+        ],
+        "edgeIds": [
+          "e-pmail-drop"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "攻撃者は転送の設定をして、やり取りの写しを数週間読み続けます。",
+          "mechanism": "取引先のメール → 攻撃者の受け取り用アドレス。請求の時期を待ちます。",
+          "caution": "言葉づかいや、請求の金額・時期まで調べられてしまいます。"
+        },
+        "deep": {
+          "conclusion": "転送ルールを設定し、やり取りを長期間にわたって監視する。",
+          "mechanism": "取引先のメールボックス → 攻撃者のアドレス。取引の文脈を学習する。",
+          "caution": "文面の癖や支払いのサイクルを把握され、なりすましの精度が上がる。"
+        }
+      },
+      "residualRisk": {
+        "beginner": "取引先のメールの設定は、自社からは見えません。",
+        "deep": "取引先のメールボックスの設定変更は、自社から検知できない。"
+      }
+    },
+    {
+      "id": "s-quiz-auth",
+      "kind": "quiz",
+      "level": 1,
+      "title": "確認：送信元の確認が「合格」",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-auth",
+      "explanation": {
+        "beginner": {
+          "conclusion": "送信元の確認の仕組みがすべて合格したメールについて、正しいものを選んでください。",
+          "mechanism": "確認の仕組みが、何を確かめているかを考えます。",
+          "caution": "「本物のアドレスから届いた」ことと「本人が書いた」ことは別です。"
+        },
+        "deep": {
+          "conclusion": "送信ドメイン認証に合格したメールについて、正しい理解を選ぶ。",
+          "mechanism": "送信ドメイン認証は、正規のサーバーから送られたことを確かめる仕組みである。",
+          "caution": "正規のアカウントが乗っ取られた場合、認証はすべて合格する。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-switch",
+      "kind": "attack",
+      "level": 2,
+      "title": "本物のやり取りの続きで、口座の変更を伝える",
+      "highlight": {
+        "nodeIds": [
+          "n-pmail",
+          "n-staff"
+        ],
+        "edgeIds": [
+          "e-pmail-staff"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "請求の時期に、本物のアドレスから「口座が変わりました」と届きます。",
+          "mechanism": "取引先のメール → 経理担当。これまでのやり取りの続きに返信してきます。",
+          "caution": "宛先も、文面の癖も、署名も本物です。見た目では見分けられません。"
+        },
+        "deep": {
+          "conclusion": "請求の時期に、正規のアドレスから既存のスレッドへの返信で口座変更を依頼する。",
+          "mechanism": "取引先のメールボックス → 経理担当。送信ドメイン認証はすべて合格する。",
+          "caution": "メールの真正性の確認では、このなりすましは見抜けない。"
+        }
+      }
+    },
+    {
+      "id": "s-attack-pay",
+      "kind": "attack",
+      "level": 2,
+      "title": "新しい口座に振り込んでしまう",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-bank"
+        ],
+        "edgeIds": [
+          "e-staff-bank"
+        ]
+      },
+      "explanation": {
+        "beginner": {
+          "conclusion": "経理担当は、いつもの相手からの連絡なので、新しい口座に振り込みます。",
+          "mechanism": "経理担当 → 振込の手続き。お金は攻撃者の口座に送られます。",
+          "caution": "振り込んだお金は、取り戻すのがとても難しいです。"
+        },
+        "deep": {
+          "conclusion": "経理担当が、変更後の口座に送金する。",
+          "mechanism": "経理担当 → オンラインバンキング。送金先は攻撃者が管理する口座である。",
+          "caution": "送金後の資金の回収は困難で、発覚までに時間がかかることも多い。"
+        }
+      }
+    },
+    {
+      "id": "s-quiz-clue",
+      "kind": "quiz",
+      "level": 2,
+      "title": "確認：気づける手がかり",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-clue",
+      "explanation": {
+        "beginner": {
+          "conclusion": "このメールで、立ち止まるきっかけになるものをすべて選んでください。",
+          "mechanism": "メールの見た目ではなく、頼まれている内容に注目します。",
+          "caution": "手がかりがあったら、メール以外の方法で確かめます。"
+        },
+        "deep": {
+          "conclusion": "立ち止まるべき手がかりをすべて選ぶ。",
+          "mechanism": "送信元の真正性ではなく、依頼の内容と状況に着目する。",
+          "caution": "手がかりに気づいたら、事前に登録された別の手段で確認する。"
+        }
+      }
+    },
+    {
+      "id": "s-countermeasure",
+      "kind": "countermeasure",
+      "level": 3,
+      "title": "メール以外で確かめ、二人で承認し、言葉に注意を出す",
+      "highlight": {
+        "nodeIds": [
+          "n-staff",
+          "n-bank",
+          "n-partner"
+        ],
+        "edgeIds": [
+          "e-staff-partner"
+        ]
+      },
+      "countermeasureIds": [
+        "cm-callback",
+        "cm-dual",
+        "cm-flag"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "登録済みの番号での確認、二人での承認、注意の表示を組み合わせます。",
+          "mechanism": "メールが本物でも、頼まれた内容はメール以外で確かめます。",
+          "caution": "1つずつ選んで、どの矢印が止まるか確かめてください。"
+        },
+        "deep": {
+          "conclusion": "別経路での確認、二者承認と待ち時間、キーワードでの注意喚起を組み合わせる。",
+          "mechanism": "技術的な真正性ではなく、業務の手順で送金を断つ。",
+          "caution": "取引先とも、口座の変更はメールだけで受け付けないことを取り決める。"
+        }
+      },
+      "presenterNote": "「メールが本物でも、内容が本物とは限らない」がこのシナリオのいちばんの学びです。"
+    },
+    {
+      "id": "s-quiz-procedure",
+      "kind": "quiz",
+      "level": 3,
+      "title": "確認：口座の変更を頼まれたら",
+      "highlight": {
+        "nodeIds": [],
+        "edgeIds": []
+      },
+      "quizId": "q-procedure",
+      "explanation": {
+        "beginner": {
+          "conclusion": "口座の変更をメールで頼まれたときの、正しい手順に並べてください。",
+          "mechanism": "メールの中の情報を使わずに確かめる手順を考えます。",
+          "caution": "急がされても、手順は省きません。"
+        },
+        "deep": {
+          "conclusion": "口座変更の依頼を受けたときの手順を並べる。",
+          "mechanism": "依頼メールに記載された連絡先を使わずに確認する点が要になる。",
+          "caution": "急ぎの依頼でも手順を省かないことを、組織として保証する。"
+        }
+      }
+    }
+  ],
+  "countermeasures": [
+    {
+      "id": "cm-callback",
+      "name": "口座の変更は、登録済みの番号に電話して確かめる",
+      "summary": {
+        "beginner": "口座の変更は、メールに書かれた番号ではなく、前から登録している番号で確かめます。",
+        "deep": "口座変更は、事前に登録された連絡先への電話など、メール以外の経路で確認する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-bank"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-pay"
+      ],
+      "businessImpact": {
+        "beginner": "確認の電話に時間がかかり、相手の手間も増えます。",
+        "deep": "確認作業の工数が増える。取引先への協力依頼も必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "電話の相手も、攻撃者が用意したなりすましだと防げません。",
+        "deep": "登録済みの連絡先自体が改ざんされている場合や、電話でのなりすましは残る。"
+      }
+    },
+    {
+      "id": "cm-dual",
+      "name": "口座の変更と初めての振り込みは、二人で承認する",
+      "summary": {
+        "beginner": "口座の変更後の初めての振り込みは、別の人の承認と、待ち時間を置いてから行います。",
+        "deep": "変更後の初回送金に、二者承認と一定の保留期間を設ける。"
+      },
+      "targetNodeIds": [
+        "n-bank"
+      ],
+      "blocksEdgeIds": [
+        "e-staff-bank"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-pay"
+      ],
+      "businessImpact": {
+        "beginner": "振り込みまでに時間がかかり、支払いが遅れることがあります。",
+        "deep": "支払いの遅延が生じうる。承認者の確保も必要になる。"
+      },
+      "residualRisk": {
+        "beginner": "承認する人も同じメールを信じると、そのまま通ってしまいます。",
+        "deep": "承認者が同じ情報を前提に判断すると、誤った承認が起きる。"
+      }
+    },
+    {
+      "id": "cm-flag",
+      "name": "「口座」「振込先」の言葉に、注意を表示する",
+      "summary": {
+        "beginner": "メールに口座の変更などの言葉があったら、受け取った人に注意を表示します。",
+        "deep": "口座変更に関する語句を含むメールに警告を付け、確認手順への誘導を表示する。"
+      },
+      "targetNodeIds": [
+        "n-staff"
+      ],
+      "blocksEdgeIds": [
+        "e-pmail-staff"
+      ],
+      "mitigatesStepIds": [
+        "s-attack-switch"
+      ],
+      "businessImpact": {
+        "beginner": "ふつうの連絡にも注意が出て、慣れてしまうことがあります。",
+        "deep": "誤検知が多いと警告が形骸化する。文言の調整が必要。"
+      },
+      "residualRisk": {
+        "beginner": "言い換えられたり、添付ファイルに書かれたりすると表示されません。",
+        "deep": "語句の言い換えや、添付ファイル内の記載は検知できない。"
+      }
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "q-auth",
+      "type": "single",
+      "level": 1,
+      "question": "送信元の確認の仕組みが、すべて「合格」したメールです。正しいものはどれですか。",
+      "choices": [
+        {
+          "id": "c-server",
+          "text": "正しいサーバーから送られたことは分かるが、書いた人が本人とは限らない"
+        },
+        {
+          "id": "c-safe",
+          "text": "本人が書いたことが保証されているので、安全である"
+        },
+        {
+          "id": "c-fake",
+          "text": "合格していても、アドレスは偽物である"
+        },
+        {
+          "id": "c-virus",
+          "text": "ウイルスが入っていないことが保証されている"
+        }
+      ],
+      "answerId": "c-server",
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「正しいサーバーからだが、書いた人が本人とは限らない」です。",
+          "mechanism": "乗っ取られた本物のメールから送ると、確認はすべて合格します。",
+          "caution": "見た目や確認の結果だけで、内容を信じないことが大切です。"
+        },
+        "deep": {
+          "conclusion": "正解は、送信元のサーバーの正当性だけが確認されている、である。",
+          "mechanism": "送信ドメイン認証は送信経路の正当性を確かめるが、送信者の意思は確かめない。",
+          "caution": "正規アカウントの侵害には、業務手順による確認で対処する。"
+        }
+      }
+    },
+    {
+      "id": "q-clue",
+      "type": "multiple",
+      "level": 2,
+      "question": "このメールで、立ち止まるきっかけになるものをすべて選んでください。",
+      "choices": [
+        {
+          "id": "c-account",
+          "text": "振込先の口座を変えてほしいと頼まれている"
+        },
+        {
+          "id": "c-urgent",
+          "text": "「今回の支払いから」と、急ぎで切り替えを求めている"
+        },
+        {
+          "id": "c-name",
+          "text": "新しい口座の名義が、取引先の会社名と違う"
+        },
+        {
+          "id": "c-domain",
+          "text": "送り主のアドレスが、いつもの取引先のものと同じ"
+        }
+      ],
+      "answerIds": [
+        "c-account",
+        "c-urgent",
+        "c-name"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「口座の変更」「急ぎの切り替え」「名義が違う」です。",
+          "mechanism": "アドレスがいつもと同じでも、乗っ取られていれば安心できません。",
+          "caution": "手がかりがあったら、メール以外で確かめます。"
+        },
+        "deep": {
+          "conclusion": "正解は、口座変更の依頼、急ぎの要求、名義の不一致である。",
+          "mechanism": "送信元アドレスの一致は、アカウント侵害の場合は安全の根拠にならない。",
+          "caution": "内容と状況の手がかりで立ち止まり、別経路で確認する。"
+        }
+      }
+    },
+    {
+      "id": "q-procedure",
+      "type": "order",
+      "level": 3,
+      "question": "口座の変更をメールで頼まれたときの手順に、並べてください。",
+      "items": [
+        {
+          "id": "o-pay",
+          "text": "確かめられた後で、二人の承認を経て振り込む"
+        },
+        {
+          "id": "o-hold",
+          "text": "すぐには振り込まず、変更の依頼として受け付ける"
+        },
+        {
+          "id": "o-call",
+          "text": "前から登録している番号に電話して、本人に確かめる"
+        }
+      ],
+      "answerOrder": [
+        "o-hold",
+        "o-call",
+        "o-pay"
+      ],
+      "explanation": {
+        "beginner": {
+          "conclusion": "答えは「受け付ける → 登録済みの番号で確かめる → 二人で承認して振り込む」です。",
+          "mechanism": "メールに書かれた電話番号は、攻撃者のものかもしれません。",
+          "caution": "急がされても、この順番は変えません。"
+        },
+        "deep": {
+          "conclusion": "受付、別経路での確認、二者承認による送金の順である。",
+          "mechanism": "依頼メールに記載された連絡先は、攻撃者が用意したものの可能性がある。",
+          "caution": "手順を省かないことを組織として保証し、担当者が断りやすくする。"
+        }
+      }
+    }
+  ],
+  "keyPoints": [
+    "送信元の確認が合格しても、乗っ取られた本物のメールなら内容は偽物かもしれない。",
+    "口座の変更は、メールに書かれていない、前から知っている連絡先で確かめる。",
+    "振り込みは二人で承認する。取引先とも、メールだけで変更しない約束をする。"
+  ]
+}
